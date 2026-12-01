@@ -23,9 +23,10 @@
   // Non-secret settings. Secrets live in .dev.vars locally and `wrangler secret put` in production.
   //
   // BOT_ENABLED is the master switch. While it is "false" the scheduled job only records a
-  // heartbeat: no checks, no alerts, no orders. A fresh deploy is therefore always OFF.
-  // Turn it on locally by setting BOT_ENABLED=true in .dev.vars.
+  // heartbeat: no checks, no alerts, no orders.
+  // It is "true" here since Dec 1, 2026: the deployed bot paper trades.
+  // Local dev stays off through BOT_ENABLED=false in .dev.vars, so two bots never trade one account.
   //
   // Real money needs BOTH MODE="live" AND ALLOW_LIVE="true". Anything else is paper.
-  "vars": { "MODE": "paper", "BOT_ENABLED": "false", "ALLOW_LIVE": "false" }
+  "vars": { "MODE": "paper", "BOT_ENABLED": "true", "ALLOW_LIVE": "false" }
 }

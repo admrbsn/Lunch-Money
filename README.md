@@ -8,7 +8,7 @@ It's a fun experiment with money I can afford to lose, not an income plan. Nothi
 
 **Four rounds of backtests, one pass.** Twelve ideas were tested, on daily prices back to 2016 and 5-minute prices back to 2024. One passed: buying 3-day dips in an uptrend, with a market filter and no tight stop ("rule C"), on 14 broad sector and index ETFs. Its edge is thin (about +0.25% a trade) and about half of it comes from one ETF, so it has earned paper trading, not real money. Everything else failed or came out flat, including following gaps on 58 individual stocks and both day-trading rules. See [`docs/backtest-results.md`](docs/backtest-results.md).
 
-The bot is **switched off by default**. Since Dec 1, 2026 it can paper trade: when `BOT_ENABLED` is `true` it runs rule C on 20 ETFs against the Alpaca paper account and polls news. It cannot touch real money without two more config changes (see the switches).
+The deployed bot is **on, in paper mode**, since Dec 1, 2026: it runs rule C on 20 ETFs against the Alpaca paper account and polls news. It cannot touch real money without two more config changes (see the switches).
 
 | Phase | What | State |
 |---|---|---|
@@ -196,7 +196,7 @@ What lives where:
 | API keys and tokens | Worker secrets | `npx wrangler secret put <NAME>`, or the dashboard. They survive every deploy. |
 | Limits and settings (max open, loss limits, pause) | The database | The dashboard, or a migration |
 
-Turning the bot on in production is a one-line pull request that sets `BOT_ENABLED` to `"true"`.
+The deployed bot has been paper trading since Dec 1, 2026 (`BOT_ENABLED` is `"true"` in `wrangler.jsonc`). To switch it off, set it back to `"false"` in a pull request, or press Pause on the dashboard for a quick stop. Local dev stays off through `BOT_ENABLED=false` in `.dev.vars`.
 
 ## Secrets
 

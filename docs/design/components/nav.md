@@ -1,7 +1,7 @@
 ---
 name: Nav
 status: beta
-summary: "The side panel: logo, section links, the mode indicator, and Pause."
+summary: "The side column: logo, section links, the mode indicator, and Pause. No panel behind it."
 implementation: dashboard/components.css
 classes: [lm-nav, lm-nav-link]
 tokens: [--surface-raised, --text, --control-height, --radius-control]
@@ -17,6 +17,7 @@ a11y:
 prohibited:
   - The pink tile logo in the nav (it is the tab icon only; the nav uses the mark with no background)
   - Recoloring, cropping or restyling the logo
+  - Putting a card or panel background behind the nav
 examples:
   - dashboard/index.html
 related: [button, segmented]

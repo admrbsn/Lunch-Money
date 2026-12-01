@@ -37,9 +37,10 @@ and a dry line of copy here and there. Retro in color, modern in layout. Never a
 
 ## Brand essentials
 
-**Logo.** The sandwich mark with no background, at the top of the nav, cropped to the art
-so its margins match the card's padding. The pink tile version is the tab icon only. Do not
-recolor or restyle it.
+**Logo.** The sandwich mark with no background, at the top of the nav, cropped to the art.
+In this version the triangle behind the sandwich is pink, so the brand's main color still
+shows without the pink tile. The pink tile version (teal triangle) is the tab icon only. Do
+not recolor or restyle either beyond that.
 
 **Color.** Seven colors, all from the logo, plus shades of its charcoal for surfaces. See
 [docs/design/tokens.md](docs/design/tokens.md).

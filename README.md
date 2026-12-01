@@ -8,18 +8,18 @@ It's a fun experiment with money I can afford to lose, not an income plan. Nothi
 
 **Four rounds of backtests, one pass.** Twelve ideas were tested, on daily prices back to 2016 and 5-minute prices back to 2024. One passed: buying 3-day dips in an uptrend, with a market filter and no tight stop ("rule C"), on 14 broad sector and index ETFs. Its edge is thin (about +0.25% a trade) and about half of it comes from one ETF, so it has earned paper trading, not real money. Everything else failed or came out flat, including following gaps on 58 individual stocks and both day-trading rules. See [`docs/backtest-results.md`](docs/backtest-results.md).
 
-The deployed bot is **on, in paper mode**, since Dec 1, 2026: it runs rule C on 20 ETFs against the Alpaca paper account and polls news. It cannot touch real money without two more config changes (see the switches).
+The deployed bot is **on, in paper mode**, since Dec 1, 2026. It runs rule C on 20 ETFs, polls news, keeps a calendar, and makes Claude's daily call on 151 stocks, all against the Alpaca paper account. It cannot touch real money without two more config changes (see the switches).
 
 | Phase | What | State |
 |---|---|---|
 | 1 | Skeleton: Worker, database, Alpaca client, Telegram alerts | Done |
 | 2 | Guardrails: master switch, entry and exit checks, kill switch, sizing | Done; every order passes them |
 | 3 | Backtest gate | Four rounds on Nov 30, 2026: **rule C passes on broad ETFs**, everything else fails or is flat |
-| 4 | Dashboard on real data | Positions table is live; charts still sample data |
-| 5 | Paper trade until 40+ closed trades | Engine built (rule C + news poll); waiting to be switched on |
-| 5b | Context engine: news, calendar, history lookup, Claude's daily call, scoring | Built Dec 1, 2026. Needs `ANTHROPIC_API_KEY` to make calls; calendar needs Finnhub and FRED keys |
-| 6 | Live at ramp stage 1 | Needs 40+ paper trades that match the backtest |
-| 7 | Review after 40+ closed trades or 3 months | Not started |
+| 4 | Dashboard on real data | Done. Open positions are not priced on the page yet |
+| 5 | Paper trade until 40+ closed trades | Running since Dec 1, 2026 |
+| 5b | Context engine: news, calendar, history lookup, Claude's daily call, scoring | Running since Dec 1, 2026 |
+| 6 | Real money, small | Needs 40+ closed paper trades, reviewed against the backtest |
+| 7 | Weekly review of which context predicted anything | Not built |
 
 ## Run it locally
 
@@ -43,7 +43,7 @@ The first run asks to apply a database migration. Say yes: it creates the tables
 | `npm test` | Runs the tests inside the real Workers runtime |
 | `npm run typecheck` | Regenerates types from `wrangler.jsonc` and type-checks |
 | `npm run db:migrate` | Applies database migrations to the local database |
-| `npm run deploy` | Deploys to Cloudflare (not set up yet, see `docs/SETUP.md`) |
+| `npm run deploy` | Deploys by hand. Normally merging to `main` deploys (see Deploying) |
 
 Local runs are paper mode only.
 
@@ -109,51 +109,42 @@ In paper mode Alpaca hands out $100,000. The bot ignores that balance and keeps 
 
 ## How it works
 
-One Cloudflare Worker does everything, on the free tier.
+One Cloudflare Worker does everything, on the free plan.
 
 | Piece | Role |
 |---|---|
-| Worker | Daily trading rules, minute-by-minute guardrails, receives Telegram approval taps |
-| D1 database | Settings, trades, briefs, headlines, events, settings history |
-| Dashboard | Static page served by the Worker, behind Cloudflare Access in production |
+| Worker | Runs every minute: orders, exits, the daily scan, the daily call, the news poll, the calendar |
+| D1 database | Settings, trades, calls and their scores, headlines, calendar, events |
+| Dashboard | Static page served by the Worker, behind Cloudflare Access |
 | Alpaca | Broker (paper and live), prices, orders, news |
-| Claude API | One daily brief and one weekly review, capped at $5 a month |
-| Telegram | Trade alerts, approve or reject taps |
-
-**The daily loop:** code polls free news and data feeds and filters them by keyword (no AI). Before the open, Claude writes a brief that can only reduce risk. After the close, the rules decide on daily prices, and orders go in the next morning as limit orders. Every minute during market hours, guardrails check stops and limits.
+| Claude API | One request a day: the daily call |
+| Finnhub, FRED | Earnings dates and economic releases |
+| Telegram | Alerts for fills, exits, the daily call, important headlines, and errors |
 
 ## Strategy in one page
 
-**Universe:** JETS, XLE, XOP (oil), ITB, KRE (interest rates), XRT (consumer).
+The full plan is in [`docs/plan.md`](docs/plan.md).
 
-**Five rule sets ("sleeves")**
+**Two kinds of bet**
 
-| # | Sleeve | The bet | Direction |
-|---|---|---|---|
-| 1 | Pullback | ETF in an uptrend dips about 3 days: buy the bounce | Long |
-| 2 | Fade | ETF in a downtrend rallies about 3 days: short it | Short |
-| 3 | Driver lag | Crude moves hard, airlines haven't reacted: trade JETS the other way | Either |
-| 4 | Earnings drift | Follow a sector leader's earnings gap the next day, half size | Either |
-| 5 | Claude side bets | News-driven ideas, $150 cap, 2 a week, approved in Telegram | Either |
+| | Rule C | News bets |
+|---|---|---|
+| What | Buy 3-day dips in an uptrend, while the broad market is in an uptrend too | Claude's daily call from news, calendar, and price history |
+| On | 20 broad ETFs | 151 watched stocks |
+| Size | $100 | $100 |
+| Exit | Close back above the 5-day average, an 8% stop, or 10 trading days | A 5% stop, or 1 to 5 days as Claude chose |
+| A day | Up to 3 | Up to 3 |
+| Why | The one backtested rule that passed | The point of the project, tested forward on paper |
 
-Every position has a stop, a target, and a 5-day time limit. Thresholds are placeholders until the backtest sets them. A sleeve that is net negative after 20 trades gets switched off.
+**Limits**
 
-**Money and limits**
+- The bot's book is $2,500 (pretend, while on paper). At most 10 positions open.
+- Weekly loss limit $60. Kill switch at $300 below peak.
+- Long only. Limit orders only.
 
-- $2,500 in the account, held as cash (shorting needs $2,000 equity). No borrowed money.
-- Ramp, changed by hand, never by the bot:
+**Scorecard:** do Claude's picks beat the stocks it passed on, does it call direction right, and does the whole thing beat rule C alone after costs.
 
-  | Stage | Per bet | Max open | Risk per bet |
-  |---|---|---|---|
-  | 1 | $100 | 2 | $4 |
-  | 2 | $175 | 3 | $7 |
-  | 3 | $250 | 4 | $10 |
-
-- Weekly loss limit $60. Kill switch at $300 below peak. No new shorts under $2,100 equity.
-
-**Claude's role:** a daily brief that returns OK, reduce size, or stand aside per ETF. It can veto or shrink a rule-based trade but never start one. Its calls are graded against a shadow book of what the rules alone would have done.
-
-**Scorecard:** beat buy-and-hold of the same ETFs, and beat cash, after all costs including Claude tokens.
+**Before real money:** 40+ closed paper trades, reviewed against the backtest.
 
 ## Safety rules the code follows
 

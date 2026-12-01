@@ -48,9 +48,8 @@
 <div style="font-size: 14px; color: var(--text-muted)">{{subtitle}}</div>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
-<span class="lm-chip" style="border-color: {{statusColor}}; color: {{statusColor}}">{{statusLabel}}</span>
-<span class="lm-chip">{{chip2}}</span>
 <span class="lm-chip">{{chip3}}</span>
+<span class="lm-chip" style="border-color: {{statusColor}}; color: {{statusColor}}">{{statusLabel}}</span>
 </div>
 </header>
 
@@ -439,7 +438,7 @@ const paused = state.paused;
 const botStatus = state.botStatus || (paused ? 'paused' : 'running');
 return {
 up, down, brand, bets, tabs, brief, rules, days, etfs, weeks,
-subtitle: 'Monday, November 30. Market closed. This is a preview on sample data.', chip2: 'LONG ONLY', chip3: 'CLAUDE $1.12 OF $20', dataChip: 'SAMPLE DATA', dataChipShow: 'block',
+subtitle: 'Monday, November 30. Market closed. This is a preview on sample data.', chip3: 'CLAUDE $1.12 OF $20', dataChip: 'SAMPLE DATA', dataChipShow: 'block',
 paperBg: brand, paperFg: 'var(--text-on-accent)', liveBg: 'transparent', liveFg: 'var(--text-dim)', resetShow: 'none', resetKill: resetKill,
 ranges: ['1W', '1M', '3M', 'ALL'].map(function (r) { var on = state.range === r; return { label: r, on: on ? 'true' : 'false', pick: function () { setState({ range: r }); } }; }),
 editOpen: editOpen, editSave: editSave, editCancel: editCancel, editLabel: 'Edit settings', formShow: 'none', fields: [], formMsg: state.formMsg, formMsgColor: state.formOk ? up : down,
@@ -692,7 +691,7 @@ function liveVals(s, v) {
     killAt: usd(Number(set.peak_equity_cents || start) - Number(set.kill_switch_drawdown_cents || 30000)),
     floorLabel: 'Weekly loss limit', floorAmt: usd(Number(set.weekly_loss_limit_cents || 0)),
     subtitle: new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + '. Market ' + (s.marketOpen === true ? 'open' : s.marketOpen === false ? 'closed' : 'status unknown') + '.' + (s.lastTick ? ' Bot last checked in at ' + new Date(s.lastTick).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '.' : ''),
-    chip2: 'LONG ONLY', chip3: 'CLAUDE ' + usd(Math.round(Number(sc.month_cost_cents || 0))) + ' OF ' + usd(Number(set.claude_budget_cents || 0)).replace('.00', ''),
+    chip3: 'CLAUDE ' + usd(Math.round(Number(sc.month_cost_cents || 0))) + ' OF ' + usd(Number(set.claude_budget_cents || 0)).replace('.00', ''),
     dataChip: '', dataChipShow: 'none', paperBg: s.mode === 'live' ? 'transparent' : v.brand, paperFg: s.mode === 'live' ? 'var(--text-dim)' : 'var(--text-on-accent)', liveBg: s.mode === 'live' ? down : 'transparent', liveFg: s.mode === 'live' ? 'var(--text-on-accent)' : 'var(--text-dim)',
     resetShow: s.killSwitchTripped ? 'block' : 'none',
     editLabel: state.editing ? 'Editing below' : 'Edit settings', formShow: state.editing ? 'flex' : 'none', formMsg: state.formMsg, formMsgColor: state.formOk ? up : down,

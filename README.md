@@ -102,7 +102,7 @@ After the morning call, the bot keeps watching. Every five minutes it checks the
 
 A headline or a sudden move starts a look at once. A big move on its own waits until 45 minutes after the last look, and whatever else crossed the line in the meantime goes into the same look. A look is up to three stocks, the same context packet as the morning, one request to Claude, told what set it off. Picks pass the same guardrails and count against the same daily news-bet limit.
 
-A trigger never buys anything by itself. It only decides when Claude is asked. Looks are capped at 3 a day (`midday_looks_per_day`, 0 to 5, on the settings form). A trigger that arrives after the cap is written to the bot log as "not looked at" with what set it off, so the triggers can be tuned from what they would have caught. Each stock sets off one trigger a day, and no look starts after 3:30 PM Eastern.
+A trigger never buys anything by itself. It only decides when Claude is asked. Looks are capped at 5 a day (`midday_looks_per_day`, 0 to 5, on the settings form). The last two are kept for headlines and sudden moves: a big move on its own can use at most three. A trigger that arrives after the cap is written to the bot log as "not looked at" with what set it off, so the triggers can be tuned from what they would have caught. Each stock sets off one trigger a day, and no look starts after 3:30 PM Eastern.
 
 #### Shorting
 
@@ -162,7 +162,7 @@ One Cloudflare Worker does everything, on the free plan.
 | D1 database | Settings, trades, calls and their scores, headlines, calendar, events |
 | Dashboard | Static page served by the Worker, behind Cloudflare Access |
 | Alpaca | Broker (paper and live), prices, orders, news |
-| Claude API | The morning call, plus up to 3 midday looks a day |
+| Claude API | The morning call, plus up to 5 midday looks a day |
 | Finnhub, FRED | Earnings dates and economic releases. Also the market backdrop (yields, VIX, crude, the dollar, credit), a second news source, and SEC filings for the day's candidates |
 | Telegram | Alerts for fills, exits, the daily call, important headlines, and errors |
 

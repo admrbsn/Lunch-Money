@@ -46,7 +46,7 @@ Each market day, starting 15 minutes after the open:
 
 **The score that matters:** do Claude's picks beat the stocks it passed on, and does it call direction right more often than not. Every view is recorded, picked or not, so both can be measured.
 
-**Midday looks.** After the morning call the bot checks the watched stocks every five minutes. A new alert-level headline, a sudden move (2% or more inside about 15 minutes), or a big move on the day (4% or more than the S&P 500's own move) in a stock not yet looked at starts another look: up to three stocks, one request to Claude. Headlines and sudden moves are looked at right away; big moves wait 45 minutes after the last look and are batched. Capped at 3 looks a day. A trigger only decides when Claude is asked; it never buys by itself. Triggers that arrive after the cap are logged, so the thresholds can be tuned from what they would have caught.
+**Midday looks.** After the morning call the bot checks the watched stocks every five minutes. A new alert-level headline, a sudden move (2% or more inside about 15 minutes), or a big move on the day (4% or more than the S&P 500's own move) in a stock not yet looked at starts another look: up to three stocks, one request to Claude. Headlines and sudden moves are looked at right away; big moves wait 45 minutes after the last look and are batched. Capped at 5 looks a day, with the last two kept for headlines and sudden moves. A trigger only decides when Claude is asked; it never buys by itself. Triggers that arrive after the cap are logged, so the thresholds can be tuned from what they would have caught.
 
 **Shorting.** Off by default, switched on from the settings form. When on, Claude may bet on a stock falling. Rule C never shorts. Whole shares only, so with $100 bets nothing over $150 a share can be shorted. The stop sits 5% above the entry. Every short is checked against the switch, the account's equity, and Alpaca's easy-to-borrow list.
 
@@ -79,7 +79,7 @@ Real money needs two config changes that have not been made: `MODE="live"` and `
 | Runtime | One Cloudflare Worker, cron every minute, D1 database | Free plan |
 | Dashboard | Static page from the same Worker, behind Cloudflare Access | Free |
 | Alerts | Telegram bot | Free |
-| AI | Claude API (Opus 5.5): the morning call plus up to 3 midday looks | Up to about 20 cents a day, covered by the Max plan's monthly API credit |
+| AI | Claude API (Opus 5.5): the morning call plus up to 5 midday looks | Up to about 20 cents a day, covered by the Max plan's monthly API credit |
 | Calendar | Finnhub (earnings), FRED (economic releases), the Fed's published meeting dates (`config/fomc.json`, updated by hand each year) | Free |
 | Market backdrop | FRED end-of-day readings (10-year and 2-year yields, VIX, crude, the dollar, junk bond spread), plus SPY, QQQ and IWM today from Alpaca | Free |
 | Second news source and SEC filings | Finnhub, asked only for the day's candidates. Filings show the form and date, not the contents | Free |

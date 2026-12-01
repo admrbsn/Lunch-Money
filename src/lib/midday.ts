@@ -30,6 +30,8 @@ export const MIDDAY = {
   bigMovePct: 0.04,
   /** A big move on its own waits this long after the last look. Headlines and sudden moves do not wait. */
   bigMoveGapMinutes: 45,
+  /** This many of the day's looks are kept for headlines and sudden moves. Big moves cannot use them. */
+  keptForUrgent: 2,
   /** Stocks per look. */
   perLook: 3,
   /** No new looks after 3:30 PM Eastern: too little time left to act. */
@@ -71,7 +73,7 @@ export async function runMidday(c: CallCtx): Promise<void> {
   const morning = c.settings.call as CallState | undefined;
   if (morning?.date !== today || morning.step !== "done") return; // the morning call goes first
   if (!c.anthropicKey || (c.settings.sleeves as Record<string, boolean> | undefined)?.news_bet !== true) return;
-  const cap = Number(c.settings.midday_looks_per_day ?? 3);
+  const cap = Number(c.settings.midday_looks_per_day ?? 5);
   if (cap <= 0) return;
 
   let st = c.settings.midday as MiddayState | undefined;
@@ -153,8 +155,11 @@ export async function runMidday(c: CallCtx): Promise<void> {
 
   // Reasons not to look. Each is logged with what set it off, so the triggers can be tuned later.
   const budget = Number(c.settings.claude_budget_cents ?? 500);
+  // Big moves may not use the last looks of the day: those are kept for a headline or a sudden move.
+  const kept = Math.min(MIDDAY.keptForUrgent, cap - 1);
   const blocked =
     st.used >= cap ? `today's ${cap} midday looks are used up`
+    : !found.some((x) => x.urgent) && st.used >= cap - kept ? `the last ${kept} of today's ${cap} looks are kept for headlines and sudden moves`
     : (await betsLeft(c)) <= 0 ? "no news bets left today"
     : (await monthSpendCents(c.db, today)) >= budget ? "this month's Claude budget is used up"
     : null;

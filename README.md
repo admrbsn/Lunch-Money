@@ -98,9 +98,9 @@ After the morning call, the bot keeps watching. Every five minutes it checks the
 
 - a new alert-level headline
 - a sudden move: 2% or more inside about 15 minutes
-- a big move on the day (4% or more) in a stock Claude has not looked at yet
+- a big move on the day (4% or more than the S&P 500's own move) in a stock Claude has not looked at yet
 
-Any of them starts a look: up to three stocks, the same context packet as the morning, one request to Claude, told what set it off. Picks pass the same guardrails and count against the same daily news-bet limit.
+A headline or a sudden move starts a look at once. A big move on its own waits until 45 minutes after the last look, and whatever else crossed the line in the meantime goes into the same look. A look is up to three stocks, the same context packet as the morning, one request to Claude, told what set it off. Picks pass the same guardrails and count against the same daily news-bet limit.
 
 A trigger never buys anything by itself. It only decides when Claude is asked. Looks are capped at 3 a day (`midday_looks_per_day`, 0 to 5, on the settings form). A trigger that arrives after the cap is written to the bot log as "not looked at" with what set it off, so the triggers can be tuned from what they would have caught. Each stock sets off one trigger a day, and no look starts after 3:30 PM Eastern.
 

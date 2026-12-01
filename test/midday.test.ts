@@ -138,7 +138,44 @@ describe("midday looks", () => {
     await env.DB.prepare("DELETE FROM settings WHERE key = 'midday'").run();
     px = { XOM: 105 }; // already up 5% at the first check: no anchor yet, so it is a big move, not a sudden one
     await tick(10);
-    expect((await state()).look?.reason).toBe("XOM (a big move not looked at yet today; +5.0% today)");
+    expect((await state()).look?.reason).toBe("XOM (a big move not looked at yet today, +5.0% against the S&P 500; +5.0% today)");
+  });
+
+  it("measures a big move against the market, so a stock rising with everything else does not count", async () => {
+    px = { SPY: 102, XOM: 105 }; // up 5%, but only 3% more than the market
+    await tick(0);
+    expect((await state()).look).toBeUndefined();
+
+    await env.DB.prepare("DELETE FROM settings WHERE key = 'midday'").run();
+    px = { SPY: 102, XOM: 106.5 };
+    await tick(5);
+    expect((await state()).look?.reason).toBe("XOM (a big move not looked at yet today, +4.5% against the S&P 500; +6.5% today)");
+  });
+
+  it("holds a big move until 45 minutes after the last look, then takes everything that crossed in one look", async () => {
+    await setStatus(env.DB, "midday", { date: TODAY, used: 1, missed: 0, seenHeadline: 0, flagged: [], lastLookAt: at(0).getTime() });
+    px = { XOM: 105, DAL: 95 };
+    await tick(5);
+    let st = await state();
+    expect(st.look).toBeUndefined();
+    expect(st.used).toBe(1);
+    expect(st.missed).toBe(0);
+    expect(st.flagged).toEqual([]); // held, not used up
+
+    await tick(40);
+    expect((await state()).look).toBeUndefined();
+    await tick(45);
+    st = await state();
+    expect(st.look?.candidates.map((x) => x.symbol).sort()).toEqual(["DAL", "XOM"]);
+    expect(st.used).toBe(2);
+  });
+
+  it("does not make a headline or a sudden move wait", async () => {
+    await setStatus(env.DB, "midday", { date: TODAY, used: 1, missed: 0, seenHeadline: 0, flagged: [], lastLookAt: at(0).getTime(), anchor: { at: at(0).getTime(), prices: { AMD: 100 } } });
+    px = { AMD: 103, XOM: 105 };
+    await tick(5);
+    // AMD moved suddenly, so the look starts now, and the waiting big move rides along.
+    expect((await state()).look?.candidates.map((x) => x.symbol)).toEqual(["AMD", "XOM"]);
   });
 
   it("takes at most three stocks a look, the strongest first", async () => {

@@ -46,7 +46,7 @@ Each market day, starting 15 minutes after the open:
 
 **The score that matters:** do Claude's picks beat the stocks it passed on, and does it call direction right more often than not. Every view is recorded, picked or not, so both can be measured.
 
-**Midday looks.** After the morning call the bot checks the watched stocks every five minutes. A new alert-level headline, a sudden move (2% or more inside about 15 minutes), or a big move on the day (4% or more) in a stock not yet looked at starts another look: up to three stocks, one request to Claude. Capped at 3 looks a day. A trigger only decides when Claude is asked; it never buys by itself. Triggers that arrive after the cap are logged, so the thresholds can be tuned from what they would have caught.
+**Midday looks.** After the morning call the bot checks the watched stocks every five minutes. A new alert-level headline, a sudden move (2% or more inside about 15 minutes), or a big move on the day (4% or more than the S&P 500's own move) in a stock not yet looked at starts another look: up to three stocks, one request to Claude. Headlines and sudden moves are looked at right away; big moves wait 45 minutes after the last look and are batched. Capped at 3 looks a day. A trigger only decides when Claude is asked; it never buys by itself. Triggers that arrive after the cap are logged, so the thresholds can be tuned from what they would have caught.
 
 **Shorting.** Off by default, switched on from the settings form. When on, Claude may bet on a stock falling. Rule C never shorts. Whole shares only, so with $100 bets nothing over $150 a share can be shorted. The stop sits 5% above the entry. Every short is checked against the switch, the account's equity, and Alpaca's easy-to-borrow list.
 

@@ -8,7 +8,8 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+        // Tests always start with the master switch off, whatever production is set to.
+        miniflare: { bindings: { TEST_MIGRATIONS: migrations, BOT_ENABLED: "false" } },
       }),
     ],
     test: { setupFiles: ["./test/apply-migrations.ts"] },

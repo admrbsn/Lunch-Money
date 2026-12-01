@@ -62,6 +62,16 @@ export interface Bar {
   c: number;
 }
 
+export interface IntradayBar {
+  /** Bar start, UTC milliseconds. */
+  t: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  v: number;
+}
+
 export interface OrderRequest {
   symbol: string;
   qty: number;
@@ -142,6 +152,31 @@ export function alpacaClient(env: AlpacaEnv, fetchFn: typeof fetch = fetch) {
         for (const [sym, rows] of Object.entries(body.bars ?? {})) {
           (out[sym] ??= []).push(...rows.map((r) => ({ t: r.t.slice(0, 10), o: r.o, h: r.h, l: r.l, c: r.c })));
         }
+        pageToken = body.next_page_token;
+        if (!pageToken) break;
+      }
+      return out;
+    },
+
+    /**
+     * Intraday bars for one symbol, oldest first, including volume. Times are UTC milliseconds.
+     * Waits and retries when Alpaca says we are asking too fast.
+     */
+    async intradayBars(symbol: string, timeframe: string, start: string, end: string, feed: "sip" | "iex" = "sip"): Promise<IntradayBar[]> {
+      const out: IntradayBar[] = [];
+      let pageToken: string | null = null;
+      for (let page = 0; page < 400; page++) {
+        const q = new URLSearchParams({ timeframe, start, end, limit: "10000", adjustment: "all", feed, sort: "asc" });
+        if (pageToken) q.set("page_token", pageToken);
+        let res: Response | null = null;
+        for (let attempt = 0; attempt < 20; attempt++) {
+          res = await fetchFn(`${DATA}/v2/stocks/${encodeURIComponent(symbol)}/bars?${q}`, { headers });
+          if (res.status !== 429) break;
+          await new Promise((r) => setTimeout(r, 3000));
+        }
+        if (!res || !res.ok) throw new AlpacaError(res?.status ?? 0, "intraday bars");
+        const body = (await res.json()) as { bars: { t: string; o: number; h: number; l: number; c: number; v: number }[] | null; next_page_token: string | null };
+        for (const r of body.bars ?? []) out.push({ t: Date.parse(r.t), o: r.o, h: r.h, l: r.l, c: r.c, v: r.v });
         pageToken = body.next_page_token;
         if (!pageToken) break;
       }

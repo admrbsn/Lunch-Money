@@ -2,6 +2,7 @@ import { AlpacaError, alpacaClient, checkAlpaca, type Bar } from "./lib/alpaca";
 import { buildReport, buildReportV2, buildReportV3, DEFAULT_REPORT, UNIVERSE } from "./lib/backtest-report";
 import { getSettings, logEvent, setSetting, setStatus } from "./lib/db";
 import { killSwitchShouldTrip } from "./lib/guardrails";
+import { INTRADAY, intradayReport, runSymbol, type SymbolResult } from "./lib/intraday";
 import { notify, notifyThrottled } from "./lib/notify";
 import { stageFor } from "./lib/ramp";
 import { MORE_ETFS, RULE_PARAMS, RULES_V2, STOCKS } from "./lib/rules";
@@ -80,6 +81,37 @@ export default {
         await setSetting(env.DB, "paused", true, "left paused after a kill switch reset");
         await notify(env, "kill_switch_reset", "Kill switch reset. The bot is still paused: press Resume when ready.", "warn");
         return json({ killSwitchTripped: false, paused: true });
+      }
+
+      // The intraday backtest runs one stock per request, so no single request takes minutes.
+      // The page calls these in turn, then asks for the summary. Local dev only.
+      if (pathname.startsWith("/api/backtest/intraday")) {
+        if (!["localhost", "127.0.0.1"].includes(url.hostname)) {
+          return json({ error: "The backtest only runs on a local dev server." }, 404);
+        }
+        if (pathname === "/api/backtest/intraday/summary" && request.method === "POST") {
+          const body = (await request.json()) as { parts: SymbolResult[]; feed?: string };
+          return json(intradayReport(body.parts ?? [], body.feed ?? "sip"));
+        }
+        if (pathname === "/api/backtest/intraday" && request.method === "GET") {
+          const symbol = url.searchParams.get("symbol");
+          if (!symbol) return json({ symbols: INTRADAY.symbols, start: INTRADAY.start, splitDate: INTRADAY.splitDate });
+          if (!(INTRADAY.symbols as readonly string[]).includes(symbol)) return json({ error: "unknown symbol" }, 400);
+          const client = alpacaClient(env);
+          const end = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+          const timeframe = `${INTRADAY.barMinutes}Min`;
+          let feed = "sip";
+          let bars;
+          try {
+            bars = await client.intradayBars(symbol, timeframe, INTRADAY.start, end, "sip");
+          } catch (err) {
+            if (!(err instanceof AlpacaError) || ![403, 422].includes(err.status)) throw err;
+            feed = "iex";
+            bars = await client.intradayBars(symbol, timeframe, INTRADAY.start, end, "iex");
+          }
+          return json({ ...runSymbol(symbol, bars), feed, bars: bars.length });
+        }
+        return json({ error: "not found" }, 404);
       }
 
       // The backtest. Local dev only: it is far too heavy for the free plan's CPU limit.

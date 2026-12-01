@@ -1,6 +1,8 @@
 import { AlpacaError, alpacaClient, checkAlpaca, type Bar } from "./lib/alpaca";
 import { buildReport, buildReportV2, buildReportV3, DEFAULT_REPORT, UNIVERSE } from "./lib/backtest-report";
-import { getSettings, setSetting, setStatus } from "./lib/db";
+import { runDailyCall } from "./lib/call";
+import { fetchEarnings, fetchEconomic, saveCalendar, type CalendarRow } from "./lib/calendar";
+import { getSettings, logEvent, setSetting, setStatus } from "./lib/db";
 import { runTrading } from "./lib/engine";
 import { killSwitchShouldTrip } from "./lib/guardrails";
 import { INTRADAY, intradayReport, runSymbol, type SymbolResult } from "./lib/intraday";
@@ -9,6 +11,7 @@ import { notify, notifyThrottled } from "./lib/notify";
 import { stageFor } from "./lib/ramp";
 import { MORE_ETFS, RULE_PARAMS, RULES_V2, STOCKS } from "./lib/rules";
 import { botEnabled, botStatus, liveTrading } from "./lib/switches";
+import { eastern } from "./lib/time";
 import { checkTelegram } from "./lib/telegram";
 
 // DB, ASSETS, MODE, BOT_ENABLED and ALLOW_LIVE are typed from wrangler.jsonc (run `npm run types`).
@@ -18,6 +21,9 @@ export interface Env extends Cloudflare.Env {
   ALPACA_SECRET_KEY?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
+  ANTHROPIC_API_KEY?: string;
+  FINNHUB_API_KEY?: string;
+  FRED_API_KEY?: string;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -60,7 +66,33 @@ export default {
         const headlines = await env.DB.prepare(
           "SELECT headline, url, group_id, phrase, tier, symbols, published_at FROM headlines ORDER BY id DESC LIMIT 20",
         ).all();
+        const today = eastern(Date.now()).date;
+        const calendar = await env.DB.prepare("SELECT date, kind, symbol, label, detail FROM calendar WHERE date >= ? ORDER BY date, kind LIMIT 12").bind(today).all();
+        const callDays = await env.DB.prepare(
+          "SELECT for_date, market_read, pick, hold_days, thesis, wrong_if, note, cost_cents FROM call_days ORDER BY for_date DESC LIMIT 5",
+        ).all();
+        const calls = await env.DB.prepare(
+          "SELECT for_date, symbol, picked, expected, confidence, reason, ret_1d, ret_3d, ret_5d FROM calls ORDER BY id DESC LIMIT 40",
+        ).all();
+        // The honest score: do Claude's picks beat the stocks it passed on, and does it call direction right?
+        const score = await env.DB.prepare(
+          `SELECT
+             (SELECT COUNT(*) FROM calls) AS views,
+             (SELECT COUNT(*) FROM calls WHERE picked = 1) AS picks,
+             (SELECT AVG(ret_3d) FROM calls WHERE picked = 1 AND ret_3d IS NOT NULL) AS pick_avg_3d,
+             (SELECT AVG(ret_3d) FROM calls WHERE picked = 0 AND ret_3d IS NOT NULL) AS pass_avg_3d,
+             (SELECT COUNT(*) FROM calls WHERE expected IN ('up', 'down') AND ret_3d IS NOT NULL) AS dir_graded,
+             (SELECT COUNT(*) FROM calls WHERE ret_3d IS NOT NULL AND ((expected = 'up' AND ret_3d > 0) OR (expected = 'down' AND ret_3d < 0))) AS dir_right,
+             (SELECT COALESCE(SUM(cost_cents), 0) FROM call_days WHERE for_date >= ?) AS month_cost_cents`,
+        )
+          .bind(`${today.slice(0, 7)}-01`)
+          .first();
         return json({
+          claudeReady: Boolean(env.ANTHROPIC_API_KEY),
+          calendar: calendar.results,
+          callDays: callDays.results,
+          calls: calls.results,
+          score,
           mode: liveTrading(env) ? "live" : "paper",
           enabled: botEnabled(env),
           status: botStatus(env, settings),
@@ -215,7 +247,28 @@ export default {
         return;
       }
       const client = alpacaClient(env);
-      await runTrading({ db: env.DB, broker: client, now, mode: liveTrading(env) ? "live" : "paper", enabled: true, settings, bookEquityCents: equity, notify: say });
+      const ctx = { db: env.DB, broker: client, now, mode: liveTrading(env) ? ("live" as const) : ("paper" as const), enabled: true, settings, bookEquityCents: equity, notify: say };
+      const entriesOpen = await runTrading(ctx);
+
+      // Claude's daily call. Its own try: a failure here must never touch rule C.
+      if (entriesOpen) {
+        try {
+          await runDailyCall({ ...ctx, anthropicKey: env.ANTHROPIC_API_KEY });
+        } catch (err) {
+          await notifyThrottled(env, "call_failed", `The daily call hit an error: ${err instanceof Error ? err.message : String(err)}. Rule C is not affected.`, 6 * 60, "warn").catch(() => {});
+        }
+      }
+
+      // The calendar, once a day from 6 AM Eastern. Each source is optional.
+      const et = eastern(now.getTime());
+      if (settings.calendar_refreshed !== et.date && et.minutes >= 360) {
+        try {
+          await refreshCalendar(env, et.date);
+        } catch (err) {
+          await notifyThrottled(env, "calendar_failed", `Calendar refresh failed: ${err instanceof Error ? err.message : String(err)}. Trading is not affected.`, 12 * 60, "warn").catch(() => {});
+        }
+        await setStatus(env.DB, "calendar_refreshed", et.date).catch(() => {});
+      }
 
       // News runs in its own try: a news failure must never look like a trading failure, or stop one.
       if (now.getUTCMinutes() % NEWS.everyMinutes === 0) {
@@ -231,6 +284,21 @@ export default {
     }
   },
 } satisfies ExportedHandler<Env>;
+
+/** Pulls the next ten days of earnings dates and economic releases. A source with no key is skipped. */
+async function refreshCalendar(env: Env, today: string): Promise<void> {
+  const to = new Date(Date.parse(`${today}T12:00:00Z`) + 10 * 86_400_000).toISOString().slice(0, 10);
+  const rows: CalendarRow[] = [];
+  const problems: string[] = [];
+  if (env.FINNHUB_API_KEY) rows.push(...(await fetchEarnings(env.FINNHUB_API_KEY, today, to).catch((e: Error) => (problems.push(e.message), []))));
+  if (env.FRED_API_KEY) rows.push(...(await fetchEconomic(env.FRED_API_KEY, today, to).catch((e: Error) => (problems.push(e.message), []))));
+  await saveCalendar(env.DB, rows);
+  // The daily call reads this, so it never mistakes "no source" for "nothing scheduled".
+  await setStatus(env.DB, "calendar_sources", { date: today, earnings: Boolean(env.FINNHUB_API_KEY) && problems.length === 0, economic: Boolean(env.FRED_API_KEY) && problems.length === 0 });
+  await logEvent(env.DB, problems.length ? "warn" : "info", "calendar_refreshed", {
+    text: `Calendar: ${rows.length} items for the next 10 days.${!env.FINNHUB_API_KEY ? " No Finnhub key, so no earnings dates." : ""}${!env.FRED_API_KEY ? " No FRED key, so no economic releases." : ""}${problems.length ? ` Problems: ${problems.join("; ")}` : ""}`,
+  });
+}
 
 /** Profit and loss of the bot's own closed trades, in the current mode. Shadow trades don't count. */
 async function realizedPnlCents(env: Env): Promise<number> {

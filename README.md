@@ -17,7 +17,7 @@ The deployed bot is **on, in paper mode**, since Dec 1, 2026: it runs rule C on 
 | 3 | Backtest gate | Four rounds on Nov 30, 2026: **rule C passes on broad ETFs**, everything else fails or is flat |
 | 4 | Dashboard on real data | Positions table is live; charts still sample data |
 | 5 | Paper trade until 40+ closed trades | Engine built (rule C + news poll); waiting to be switched on |
-| 5b | Context layer: calendar, history lookup, Claude's daily call, scoring | News poll done; the rest is next |
+| 5b | Context engine: news, calendar, history lookup, Claude's daily call, scoring | Built Dec 1, 2026. Needs `ANTHROPIC_API_KEY` to make calls; calendar needs Finnhub and FRED keys |
 | 6 | Live at ramp stage 1 | Needs 40+ paper trades that match the backtest |
 | 7 | Review after 40+ closed trades or 3 months | Not started |
 
@@ -68,6 +68,27 @@ Once a minute, while the market is open:
 Every buy passes the guardrails first: allowed symbol, at most 8 open, at most 3 new a day, weekly loss limit, fresh data, and all the switches. A refused buy is written to the event log with the reason.
 
 Every 10 minutes, around the clock, it pulls new headlines for about 75 company tickers from Alpaca, runs them through the keyword watchlist (plain code, no AI cost), stores the matches, and sends the important ones to Telegram (at most 12 a day).
+
+### The context engine: Claude's daily call
+
+This is the point of the project. A price rule can't see why a stock is moving. The context engine gathers that, asks Claude for a call, and keeps an honest score.
+
+Each market day, starting 15 minutes after the open:
+
+1. **Grade.** Earlier calls are scored against what the price did: same day, then 1, 3, and 5 trading days on.
+2. **Pick candidates.** Up to five of the 58 watched stocks: any with a watchlist headline since yesterday afternoon, plus any moving 2% or more today.
+3. **Build context,** one stock a minute:
+   - *How it behaved before:* past days with a similar move, and what the stock did over the next 1, 3, and 5 days (`src/lib/history.ts`, plain arithmetic).
+   - *The news:* its latest headlines.
+   - *The calendar:* its earnings date and any big economic release in the next week.
+   - *The trend:* above or below its 50 and 200-day averages, and how far off its high.
+4. **Ask Claude once.** It must give a direction and confidence for every candidate, and may pick at most one to buy. "No bet" is expected on most days.
+5. **Act.** A pick becomes a $100 paper buy with a 5% stop, held 1 to 5 days as Claude chose. It passes the same guardrails as every other order.
+6. **Tell you.** One Telegram message with the call, the thesis, what would prove it wrong, and the view on each stock.
+
+Every view is recorded, picked or not, so the score answers two questions: do the picks beat the stocks it passed on, and does it call direction right more often than not. The dashboard shows both, plus the month's cost.
+
+Guardrails on Claude itself: it only sees the packet (no account details, no keys), its answer must fit a fixed form, anything malformed becomes "no bet", and a monthly budget (`claude_budget_cents`, default $5) stops the calls when spent. One call costs about a cent or two.
 
 The one known gap between paper and the backtest: the backtest buys at the open, the bot buys about 15 minutes later.
 
@@ -151,6 +172,10 @@ Every position has a stop, a target, and a 5-day time limit. Thresholds are plac
 | `src/index.ts` | The Worker: dashboard API and the scheduled job |
 | `src/lib/switches.ts` | The on/off switches |
 | `src/lib/engine.ts` | The paper trading engine: order tracking, exits, the daily scan, entries |
+| `src/lib/call.ts` | Claude's daily call: grade, pick candidates, build context, ask, act |
+| `src/lib/history.ts` | "How it behaved before": what a stock did after similar moves |
+| `src/lib/claude.ts` | The request to Claude and the checks on its answer |
+| `src/lib/calendar.ts` | Earnings dates (Finnhub) and economic releases (FRED) |
 | `src/lib/news.ts` | News poll: Alpaca headlines through the watchlist filter, stored and alerted |
 | `src/lib/time.ts` | Eastern time helpers |
 | `src/lib/guardrails.ts` | Every reason the bot must not act: entry checks, exit checks, kill switch |

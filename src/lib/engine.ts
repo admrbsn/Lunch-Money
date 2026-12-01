@@ -1,0 +1,354 @@
+// The paper trading engine: rule C entries, exits, and order tracking.
+// It runs once a minute. Every step is safe to repeat, so a crash halfway never doubles an order.
+// Nothing here decides whether the bot is on: the caller does that. Entries still pass every guardrail.
+
+import type { AlpacaClock, AlpacaOrder, Bar, OrderRequest, PricePoint } from "./alpaca";
+import { logEvent, setStatus } from "./db";
+import { checkEntry, tradingDaysHeld, type GuardLimits, type GuardState } from "./guardrails";
+import { stageFor } from "./ramp";
+import { pullbackSignal, RULE_C_LIVE as C, RULE_PARAMS, sma } from "./rules";
+import { eastern, easternDayStart, easternWeekStart } from "./time";
+
+/** The parts of the Alpaca client the engine uses. Tests pass a fake. */
+export interface Broker {
+  clock(): Promise<AlpacaClock>;
+  dailyBars(symbols: string[], start: string, end: string, feed?: "sip" | "iex"): Promise<Record<string, Bar[]>>;
+  latestPrices(symbols: string[]): Promise<Record<string, PricePoint>>;
+  placeOrder(req: OrderRequest): Promise<AlpacaOrder>;
+  order(id: string): Promise<AlpacaOrder>;
+  orderByClientId(clientOrderId: string): Promise<AlpacaOrder | null>;
+  cancelOrder(id: string): Promise<void>;
+}
+
+export interface EngineCtx {
+  db: D1Database;
+  broker: Broker;
+  now: Date;
+  mode: "paper" | "live";
+  /** The master switch. Passed through to the guardrails. */
+  enabled: boolean;
+  settings: Record<string, unknown>;
+  /** Starting capital plus realized profit and loss. */
+  bookEquityCents: number;
+  notify(kind: string, text: string, level?: "info" | "warn" | "error"): Promise<unknown>;
+}
+
+interface TradeRow {
+  id: number;
+  sleeve: string;
+  symbol: string;
+  qty: number;
+  entry_cents: number | null;
+  stop_cents: number | null;
+  status: "pending_entry" | "open" | "pending_exit" | "closed" | "cancelled";
+  broker_order_id: string | null;
+  exit_order_id: string | null;
+  exit_reason: string | null;
+  order_sent_at: string | null;
+  opened_at: string | null;
+  pnl_cents: number | null;
+}
+
+interface ScanState {
+  date: string;
+  next: number;
+  marketUp: boolean;
+}
+
+const money = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toFixed(2)}`;
+const signed = (cents: number) => (cents >= 0 ? "+" : "") + money(cents);
+const DONE = ["filled", "canceled", "expired", "rejected", "done_for_day"];
+const ACTIVE = "('pending_entry', 'open', 'pending_exit')";
+
+const entryOrderId = (c: EngineCtx, id: number) => `lm-${c.mode}-${id}-in`;
+const exitOrderId = (c: EngineCtx, t: TradeRow) => `lm-${c.mode}-${t.id}-out-${Math.floor(Date.parse(t.order_sent_at ?? "") / 1000)}`;
+
+export async function runTrading(c: EngineCtx): Promise<void> {
+  await syncOrders(c);
+
+  const clock = await c.broker.clock();
+  if (!clock.is_open) return;
+  const minutesToClose = (Date.parse(clock.next_close) - c.now.getTime()) / 60_000;
+
+  await manageExits(c, minutesToClose);
+
+  const delay = Number(c.settings.open_delay_minutes ?? 15);
+  if (eastern(c.now.getTime()).sinceOpen < delay) return;
+  await scanStep(c);
+}
+
+// ---- 1. Orders already sent: did they fill? -------------------------------------------------
+
+async function syncOrders(c: EngineCtx): Promise<void> {
+  const { results } = await c.db
+    .prepare("SELECT * FROM trades WHERE mode = ? AND shadow = 0 AND status IN ('pending_entry', 'pending_exit')")
+    .bind(c.mode)
+    .all<TradeRow>();
+  const nowIso = c.now.toISOString();
+
+  for (const t of results) {
+    const isEntry = t.status === "pending_entry";
+    const brokerId = isEntry ? t.broker_order_id : t.exit_order_id;
+    const order = brokerId ? await c.broker.order(brokerId) : await c.broker.orderByClientId(isEntry ? entryOrderId(c, t.id) : exitOrderId(c, t));
+
+    if (!order) {
+      // The order never reached Alpaca. Entry: drop it. Exit: back to open, the exit check will try again.
+      if (isEntry) await c.db.prepare("UPDATE trades SET status = 'cancelled', exit_reason = 'never_sent', closed_at = ? WHERE id = ?").bind(nowIso, t.id).run();
+      else await c.db.prepare("UPDATE trades SET status = 'open', exit_order_id = NULL WHERE id = ?").bind(t.id).run();
+      continue;
+    }
+
+    const filled = Number(order.filled_qty) || 0;
+    const price = Number(order.filled_avg_price) || 0;
+    const done = DONE.includes(order.status);
+
+    if (!done) {
+      const ageMin = (c.now.getTime() - Date.parse(t.order_sent_at ?? nowIso)) / 60_000;
+      if (ageMin >= C.orderTimeoutMinutes) await c.broker.cancelOrder(order.id); // the next tick sees the result
+      continue;
+    }
+
+    if (isEntry) {
+      if (filled > 0 && price > 0) {
+        const entryCents = Math.round(price * 100);
+        const stopCents = Math.round(entryCents * (1 - C.stopPct));
+        const notional = Math.round(price * filled * 100);
+        await c.db
+          .prepare("UPDATE trades SET status = 'open', qty = ?, entry_cents = ?, stop_cents = ?, notional_cents = ?, broker_order_id = ?, opened_at = ? WHERE id = ?")
+          .bind(filled, entryCents, stopCents, notional, order.id, nowIso, t.id)
+          .run();
+        await c.notify("trade_opened", `BOUGHT ${filled} ${t.symbol} at ${money(entryCents)} (${money(notional)}). Rule C: uptrend, 3 down closes. Disaster stop ${money(stopCents)}. ${c.mode.toUpperCase()}.`);
+      } else {
+        await c.db.prepare("UPDATE trades SET status = 'cancelled', exit_reason = 'unfilled', broker_order_id = ?, closed_at = ? WHERE id = ?").bind(order.id, nowIso, t.id).run();
+        await logEvent(c.db, "info", "entry_unfilled", { symbol: t.symbol, orderStatus: order.status });
+      }
+      continue;
+    }
+
+    // Exit order finished.
+    if (filled > 0 && price > 0 && t.entry_cents !== null) {
+      const part = Math.round((price * 100 - t.entry_cents) * filled);
+      const pnl = (t.pnl_cents ?? 0) + part;
+      const left = Math.round((t.qty - filled) * 1e6) / 1e6;
+      if (left <= 0) {
+        const exitCents = Math.round(price * 100);
+        await c.db
+          .prepare("UPDATE trades SET status = 'closed', exit_cents = ?, pnl_cents = ?, exit_order_id = ?, closed_at = ? WHERE id = ?")
+          .bind(exitCents, pnl, order.id, nowIso, t.id)
+          .run();
+        const days = t.opened_at ? tradingDaysHeld(new Date(t.opened_at), c.now) + 1 : 0;
+        const pct = ((exitCents / t.entry_cents - 1) * 100).toFixed(1);
+        await c.notify("trade_closed", `SOLD ${t.symbol} at ${money(exitCents)}: ${signed(pnl)} (${pct}%), day ${days}. Reason: ${t.exit_reason}. ${c.mode.toUpperCase()}.`);
+      } else {
+        // Part of it sold. Keep the rest open; the exit check sells it on the next pass.
+        await c.db.prepare("UPDATE trades SET status = 'open', qty = ?, pnl_cents = ?, exit_order_id = NULL WHERE id = ?").bind(left, pnl, t.id).run();
+      }
+    } else {
+      await c.db.prepare("UPDATE trades SET status = 'open', exit_order_id = NULL WHERE id = ?").bind(t.id).run();
+    }
+  }
+}
+
+// ---- 2. Open positions: stop and time exits, checked every minute ---------------------------
+
+async function manageExits(c: EngineCtx, minutesToClose: number): Promise<void> {
+  const { results } = await c.db.prepare("SELECT * FROM trades WHERE mode = ? AND shadow = 0 AND status = 'open'").bind(c.mode).all<TradeRow>();
+  if (results.length === 0) return;
+  const prices = await c.broker.latestPrices([...new Set(results.map((t) => t.symbol))]);
+
+  for (const t of results) {
+    const p = fresh(c, prices[t.symbol]);
+    if (!p) {
+      await logEvent(c.db, "warn", "stale_price", { symbol: t.symbol, tradeId: t.id });
+      continue;
+    }
+    const held = t.opened_at ? tradingDaysHeld(new Date(t.opened_at), c.now) : 0;
+    const lastDay = held >= C.maxHoldDays - 1 && minutesToClose <= C.timeExitMinutesBeforeClose;
+    const reason = t.stop_cents !== null && p.price * 100 <= t.stop_cents ? "stop" : lastDay || held >= C.maxHoldDays ? "time" : null;
+    if (reason) await sendExit(c, t, reason, p.price);
+  }
+}
+
+function fresh(c: EngineCtx, p: PricePoint | undefined): PricePoint | null {
+  if (!p || !(p.price > 0)) return null;
+  return c.now.getTime() - p.at <= C.maxPriceAgeMinutes * 60_000 ? p : null;
+}
+
+async function sendExit(c: EngineCtx, t: TradeRow, reason: string, price: number): Promise<void> {
+  const sentAt = c.now.toISOString();
+  // Mark first, send second: if the Worker dies in between, syncOrders finds the order by its ID.
+  await c.db.prepare("UPDATE trades SET status = 'pending_exit', exit_reason = ?, order_sent_at = ?, exit_order_id = NULL WHERE id = ?").bind(reason, sentAt, t.id).run();
+  const row = { ...t, order_sent_at: sentAt };
+  try {
+    const order = await c.broker.placeOrder({
+      symbol: t.symbol,
+      qty: t.qty,
+      side: "sell",
+      limitPrice: Math.floor(price * (1 - C.slipPct) * 100) / 100,
+      clientOrderId: exitOrderId(c, row),
+    });
+    await c.db.prepare("UPDATE trades SET exit_order_id = ? WHERE id = ?").bind(order.id, t.id).run();
+  } catch (err) {
+    // Left as pending on purpose: the request may have reached Alpaca. syncOrders looks it up by ID next minute.
+    await c.notify("order_failed", `The sell order for ${t.symbol} (${reason}) may not have gone through: ${(err as Error).message}. Checking again next minute.`, "error");
+  }
+}
+
+// ---- 3. The daily scan: a few symbols per tick ----------------------------------------------
+
+async function loadBars(c: EngineCtx, symbols: string[]): Promise<Record<string, Bar[]>> {
+  const start = new Date(c.now.getTime() - 420 * 86_400_000).toISOString().slice(0, 10);
+  const end = new Date(c.now.getTime() - 16 * 60_000).toISOString();
+  const today = eastern(c.now.getTime()).date;
+  let bars: Record<string, Bar[]>;
+  try {
+    bars = await c.broker.dailyBars(symbols, start, end, "sip");
+  } catch (err) {
+    const status = (err as { status?: number }).status;
+    if (status !== 403 && status !== 422) throw err;
+    bars = await c.broker.dailyBars(symbols, start, end, "iex");
+  }
+  // Signals come from finished days only. Today's half-built bar is dropped.
+  return Object.fromEntries(Object.entries(bars).map(([s, b]) => [s, b.filter((x) => x.t < today)]));
+}
+
+/** Trading days between the newest finished bar and today, minus one. 0 = the bar is yesterday's. */
+const barAge = (lastBar: string, today: string) => tradingDaysHeld(new Date(`${lastBar}T00:00:00Z`), new Date(`${today}T00:00:00Z`)) - 1;
+
+async function scanStep(c: EngineCtx): Promise<void> {
+  const today = eastern(c.now.getTime()).date;
+  const scan = c.settings.scan as ScanState | undefined;
+
+  if (!scan || scan.date !== today) {
+    // First step of the day: is the broad market in an uptrend?
+    const spy = (await loadBars(c, [C.marketSymbol]))[C.marketSymbol] ?? [];
+    const i = spy.length - 1;
+    const trend = i >= 0 ? sma(spy, i, RULE_PARAMS.trendDays) : null;
+    const usable = trend !== null && barAge(spy[i].t, today) <= 1;
+    const marketUp = usable && spy[i].c > (trend as number);
+    await setStatus(c.db, "scan", { date: today, next: 0, marketUp } satisfies ScanState);
+    await logEvent(c.db, usable ? "info" : "warn", "scan_started", usable ? { marketUp, lastBar: spy[i].t } : { problem: "market data missing or stale; no entries today" });
+    return;
+  }
+  if (scan.next >= C.symbols.length) return;
+
+  const batch = C.symbols.slice(scan.next, scan.next + C.batch);
+  const bars = await loadBars(c, [...batch]);
+  const { results: active } = await c.db
+    .prepare(`SELECT * FROM trades WHERE mode = ? AND shadow = 0 AND status IN ${ACTIVE}`)
+    .bind(c.mode)
+    .all<TradeRow>();
+  const bySymbol = new Map(active.map((t) => [t.symbol, t]));
+
+  const exits: TradeRow[] = [];
+  const entries: { symbol: string; age: number; close: number; trend: number }[] = [];
+  for (const symbol of batch) {
+    const b = bars[symbol] ?? [];
+    const i = b.length - 1;
+    if (i < 0) continue;
+    const held = bySymbol.get(symbol);
+    if (held) {
+      // Bounce exit: yesterday closed back above its 5-day average, on or after the entry day.
+      const avg = sma(b, i, C.bounceDays);
+      const enteredBy = held.opened_at ? eastern(Date.parse(held.opened_at)).date <= b[i].t : false;
+      if (held.status === "open" && enteredBy && avg !== null && b[i].c > avg) exits.push(held);
+      continue;
+    }
+    const trend = sma(b, i, RULE_PARAMS.trendDays);
+    if (scan.marketUp && trend !== null && pullbackSignal(b, i) === "long") entries.push({ symbol, age: barAge(b[i].t, today), close: b[i].c, trend });
+  }
+
+  if (exits.length + entries.length > 0) {
+    const prices = await c.broker.latestPrices([...exits.map((t) => t.symbol), ...entries.map((e) => e.symbol)]);
+    for (const t of exits) {
+      const p = fresh(c, prices[t.symbol]);
+      if (p) await sendExit(c, t, "bounce", p.price);
+      else await logEvent(c.db, "warn", "stale_price", { symbol: t.symbol, tradeId: t.id });
+    }
+    for (const e of entries) {
+      const p = fresh(c, prices[e.symbol]);
+      if (!p) {
+        await logEvent(c.db, "warn", "entry_skipped", { symbol: e.symbol, reason: "no fresh price" });
+        continue;
+      }
+      await tryEntry(c, e, p.price);
+    }
+  }
+
+  // Advance last. If anything above threw, this batch runs again next minute, and repeats are harmless.
+  await setStatus(c.db, "scan", { ...scan, next: scan.next + C.batch } satisfies ScanState);
+}
+
+async function tryEntry(c: EngineCtx, e: { symbol: string; age: number; close: number; trend: number }, price: number): Promise<void> {
+  const stage = stageFor(Number(c.settings.ramp_stage));
+  const priceCents = price * 100;
+  const qty = Math.floor((stage.positionCents / priceCents) * 1000) / 1000;
+  const notional = Math.round(qty * priceCents);
+
+  const now = c.now.getTime();
+  const counts = await c.db
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM trades WHERE mode = ?1 AND shadow = 0 AND status IN ${ACTIVE}) AS open_count,
+         (SELECT COALESCE(SUM(notional_cents), 0) FROM trades WHERE mode = ?1 AND shadow = 0 AND status IN ${ACTIVE}) AS open_notional,
+         (SELECT COUNT(*) FROM trades WHERE mode = ?1 AND shadow = 0 AND status != 'cancelled' AND created_at >= ?2) AS new_today,
+         (SELECT COALESCE(SUM(pnl_cents), 0) FROM trades WHERE mode = ?1 AND shadow = 0 AND status = 'closed' AND closed_at >= ?3) AS week_pnl`,
+    )
+    .bind(c.mode, easternDayStart(now).toISOString(), easternWeekStart(now).toISOString())
+    .first<{ open_count: number; open_notional: number; new_today: number; week_pnl: number }>();
+
+  const state: GuardState = {
+    enabled: c.enabled,
+    paused: c.settings.paused === true,
+    killSwitchTripped: c.settings.kill_switch_tripped === true,
+    marketOpen: true,
+    minutesSinceOpen: eastern(now).sinceOpen,
+    bookEquityCents: c.bookEquityCents,
+    accountEquityCents: 0, // only matters for shorts, and rule C never shorts
+    weekPnlCents: counts?.week_pnl ?? 0,
+    openCount: counts?.open_count ?? 0,
+    openNotionalCents: counts?.open_notional ?? 0,
+    newTradesToday: counts?.new_today ?? 0,
+  };
+  const limits: GuardLimits = {
+    maxOpen: Number(c.settings.max_open ?? stage.maxOpen),
+    maxNewPerDay: Number(c.settings.max_new_trades_per_day ?? 3),
+    weeklyLossLimitCents: Number(c.settings.weekly_loss_limit_cents ?? 6000),
+    shortFloorEquityCents: Number(c.settings.short_floor_equity_cents ?? 210_000),
+    openDelayMinutes: Number(c.settings.open_delay_minutes ?? 15),
+    allowedSymbols: Array.isArray(c.settings.allowed_symbols) ? (c.settings.allowed_symbols as string[]) : [],
+    sleeves: (c.settings.sleeves ?? {}) as Record<string, boolean>,
+    maxPositionCents: stage.positionCents,
+  };
+
+  const verdict = checkEntry(state, limits, { symbol: e.symbol, side: "long", sleeve: C.sleeve, notionalCents: notional, dataAgeDays: e.age });
+  if (!verdict.allowed) {
+    await logEvent(c.db, "info", "entry_refused", { symbol: e.symbol, reasons: verdict.reasons });
+    return;
+  }
+
+  const sentAt = c.now.toISOString();
+  const signal = JSON.stringify({ rule: "C", close: e.close, avg200: Math.round(e.trend * 100) / 100, price });
+  const row = await c.db
+    .prepare(
+      "INSERT INTO trades (mode, shadow, sleeve, symbol, side, qty, stop_cents, signal, status, order_sent_at, created_at, notional_cents) " +
+        "VALUES (?, 0, ?, ?, 'long', ?, ?, ?, 'pending_entry', ?, ?, ?) RETURNING id",
+    )
+    .bind(c.mode, C.sleeve, e.symbol, qty, Math.round(priceCents * (1 - C.stopPct)), signal, sentAt, sentAt, notional)
+    .first<{ id: number }>();
+  if (!row) throw new Error("could not record the trade");
+
+  try {
+    const order = await c.broker.placeOrder({
+      symbol: e.symbol,
+      qty,
+      side: "buy",
+      limitPrice: Math.ceil(price * (1 + C.slipPct) * 100) / 100,
+      clientOrderId: entryOrderId(c, row.id),
+    });
+    await c.db.prepare("UPDATE trades SET broker_order_id = ? WHERE id = ?").bind(order.id, row.id).run();
+  } catch (err) {
+    // Left as pending on purpose: the request may have reached Alpaca. syncOrders looks it up by ID next minute.
+    await c.notify("order_failed", `The buy order for ${e.symbol} may not have gone through: ${(err as Error).message}. Checking again next minute.`, "error");
+  }
+}

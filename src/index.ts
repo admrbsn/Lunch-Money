@@ -1,8 +1,10 @@
 import { AlpacaError, alpacaClient, checkAlpaca, type Bar } from "./lib/alpaca";
 import { buildReport, buildReportV2, buildReportV3, DEFAULT_REPORT, UNIVERSE } from "./lib/backtest-report";
-import { getSettings, logEvent, setSetting, setStatus } from "./lib/db";
+import { getSettings, setSetting, setStatus } from "./lib/db";
+import { runTrading } from "./lib/engine";
 import { killSwitchShouldTrip } from "./lib/guardrails";
 import { INTRADAY, intradayReport, runSymbol, type SymbolResult } from "./lib/intraday";
+import { NEWS, pollNews } from "./lib/news";
 import { notify, notifyThrottled } from "./lib/notify";
 import { stageFor } from "./lib/ramp";
 import { MORE_ETFS, RULE_PARAMS, RULES_V2, STOCKS } from "./lib/rules";
@@ -49,6 +51,15 @@ export default {
         const events = await env.DB.prepare(
           "SELECT level, kind, detail, created_at FROM events ORDER BY id DESC LIMIT 20",
         ).all();
+        const trades = await env.DB.prepare(
+          "SELECT id, sleeve, symbol, side, qty, status, entry_cents, stop_cents, exit_cents, exit_reason, pnl_cents, notional_cents, opened_at, closed_at, created_at " +
+            "FROM trades WHERE shadow = 0 AND mode = ? AND status != 'cancelled' ORDER BY id DESC LIMIT 60",
+        )
+          .bind(liveTrading(env) ? "live" : "paper")
+          .all();
+        const headlines = await env.DB.prepare(
+          "SELECT headline, url, group_id, phrase, tier, symbols, published_at FROM headlines ORDER BY id DESC LIMIT 20",
+        ).all();
         return json({
           mode: liveTrading(env) ? "live" : "paper",
           enabled: botEnabled(env),
@@ -60,6 +71,8 @@ export default {
           lastTick: settings.last_tick ?? null,
           settings,
           events: events.results,
+          trades: trades.results,
+          headlines: headlines.results,
         });
       }
 
@@ -157,40 +170,64 @@ export default {
   /**
    * Runs every minute.
    * - Always: records a heartbeat, so the dashboard can show the job is alive.
-   * - Only when BOT_ENABLED is "true" and the bot is not paused: tracks the book and the kill switch.
-   * Entries and exits get added here after the backtest gate.
+   * - Only when BOT_ENABLED is "true": the kill switch check, the trading engine, and the news poll.
+   * Pause and the kill switch stop NEW trades. Open positions keep their exits either way,
+   * because a stop-loss that switches off when you pause is worse than no pause at all.
    * Rule for everything in here: if anything fails, do nothing and say so. Never trade on an error.
    */
   async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    const now = new Date(controller.scheduledTime);
     try {
-      await setStatus(env.DB, "last_tick", new Date(controller.scheduledTime).toISOString());
+      await setStatus(env.DB, "last_tick", now.toISOString());
+    } catch {
+      return;
+    }
+    if (!botEnabled(env)) return; // master switch off: heartbeat only
 
-      if (!botEnabled(env)) return; // master switch off: heartbeat only
+    const say = (kind: string, text: string, level: "info" | "warn" | "error" = "info") => notify(env, kind, text, level);
+
+    try {
       const settings = await getSettings(env.DB);
-      if (settings.kill_switch_tripped === true || settings.paused === true) return;
 
       // The bot keeps score against its own book, not the broker balance (paper accounts start at $100,000).
       const start = Number(settings.starting_capital_cents ?? 250_000);
       const equity = start + (await realizedPnlCents(env));
-      const peak = Math.max(Number(settings.peak_equity_cents ?? start), equity);
-      if (peak !== Number(settings.peak_equity_cents)) await setStatus(env.DB, "peak_equity_cents", peak);
 
-      const limit = Number(settings.kill_switch_drawdown_cents ?? 30_000);
-      if (killSwitchShouldTrip(equity, peak, limit)) {
-        await setSetting(env.DB, "kill_switch_tripped", true, `book ${dollars(equity)} is ${dollars(peak - equity)} below its peak`);
-        await notify(
-          env,
-          "kill_switch_tripped",
-          `KILL SWITCH. Lunch Money's book is ${dollars(equity)}, which is ${dollars(peak - equity)} below its peak of ${dollars(peak)}. The bot has stopped and will not restart on its own.`,
-          "error",
-        );
-        return;
+      if (settings.kill_switch_tripped !== true && settings.paused !== true) {
+        const peak = Math.max(Number(settings.peak_equity_cents ?? start), equity);
+        if (peak !== Number(settings.peak_equity_cents)) await setStatus(env.DB, "peak_equity_cents", peak);
+
+        const limit = Number(settings.kill_switch_drawdown_cents ?? 30_000);
+        if (killSwitchShouldTrip(equity, peak, limit)) {
+          await setSetting(env.DB, "kill_switch_tripped", true, `book ${dollars(equity)} is ${dollars(peak - equity)} below its peak`);
+          settings.kill_switch_tripped = true;
+          await say(
+            "kill_switch_tripped",
+            `KILL SWITCH. Lunch Money's book is ${dollars(equity)}, which is ${dollars(peak - equity)} below its peak of ${dollars(peak)}. No new trades until you reset it. Open positions still exit by their rules.`,
+            "error",
+          );
+        }
       }
 
-      // TODO after the backtest gate: manage exits on open trades, then once-a-day entries.
+      // No broker keys means nothing to trade with. Say so once a day instead of failing every minute.
+      if (!env.ALPACA_KEY_ID || !env.ALPACA_SECRET_KEY) {
+        await notifyThrottled(env, "keys_missing", "Lunch Money is switched on but has no Alpaca keys, so it is not trading.", 24 * 60, "warn");
+        return;
+      }
+      const client = alpacaClient(env);
+      await runTrading({ db: env.DB, broker: client, now, mode: liveTrading(env) ? "live" : "paper", enabled: true, settings, bookEquityCents: equity, notify: say });
+
+      // News runs in its own try: a news failure must never look like a trading failure, or stop one.
+      if (now.getUTCMinutes() % NEWS.everyMinutes === 0) {
+        try {
+          await pollNews({ db: env.DB, now, settings, fetchNews: (symbols, n, opts) => client.news(symbols, n, opts), notify: say });
+        } catch (err) {
+          await notifyThrottled(env, "news_failed", `News poll failed: ${err instanceof Error ? err.message : String(err)}. Trading is not affected.`, 6 * 60, "warn").catch(() => {});
+        }
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      await notifyThrottled(env, "tick_failed", `Lunch Money's scheduled job failed: ${message}. Nothing was traded.`, 60, "error").catch(() => {});
+      await notifyThrottled(env, "tick_failed", `Lunch Money's scheduled job failed: ${message}. Nothing was traded on this pass.`, 60, "error").catch(() => {});
     }
   },
 } satisfies ExportedHandler<Env>;

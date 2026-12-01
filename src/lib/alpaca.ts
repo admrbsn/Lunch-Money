@@ -72,6 +72,13 @@ export interface IntradayBar {
   v: number;
 }
 
+export interface PricePoint {
+  /** Dollars. */
+  price: number;
+  /** When that trade happened, UTC milliseconds. */
+  at: number;
+}
+
 export interface OrderRequest {
   symbol: string;
   qty: number;
@@ -129,8 +136,11 @@ export function alpacaClient(env: AlpacaEnv, fetchFn: typeof fetch = fetch) {
     account: () => get<AlpacaAccount>(`${base}/v2/account`, "account"),
     clock: () => get<AlpacaClock>(`${base}/v2/clock`, "clock"),
     positions: () => get<AlpacaPosition[]>(`${base}/v2/positions`, "positions"),
-    async news(symbols: string[], limit = 10): Promise<AlpacaNewsItem[]> {
+    /** `start` (an ISO time) plus `sort: "asc"` returns only what is newer than a saved cursor. */
+    async news(symbols: string[], limit = 10, opts: { start?: string; sort?: "asc" | "desc" } = {}): Promise<AlpacaNewsItem[]> {
       const q = new URLSearchParams({ symbols: symbols.join(","), limit: String(limit) });
+      if (opts.start) q.set("start", opts.start);
+      if (opts.sort) q.set("sort", opts.sort);
       const body = await get<{ news: AlpacaNewsItem[] }>(`${DATA}/v1beta1/news?${q}`, "news");
       return body.news ?? [];
     },
@@ -202,6 +212,35 @@ export function alpacaClient(env: AlpacaEnv, fetchFn: typeof fetch = fetch) {
     },
 
     order: (id: string) => get<AlpacaOrder>(`${base}/v2/orders/${encodeURIComponent(id)}`, "order lookup"),
+
+    /** Finds an order by our own ID. Returns null when Alpaca has never seen it. */
+    async orderByClientId(clientOrderId: string): Promise<AlpacaOrder | null> {
+      try {
+        return await get<AlpacaOrder>(`${base}/v2/orders:by_client_order_id?client_order_id=${encodeURIComponent(clientOrderId)}`, "order lookup");
+      } catch (err) {
+        if (err instanceof AlpacaError && err.status === 404) return null;
+        throw err;
+      }
+    },
+
+    /** Asks Alpaca to cancel an order. An order that already finished (422) is not an error. */
+    async cancelOrder(id: string): Promise<void> {
+      const res = await fetchFn(`${base}/v2/orders/${encodeURIComponent(id)}`, { method: "DELETE", headers });
+      if (!res.ok && res.status !== 422 && res.status !== 404) throw new AlpacaError(res.status, "order cancel");
+    },
+
+    /** Latest trade price for each symbol, with its age. Free plan: the IEX feed, which is real time. */
+    async latestPrices(symbols: string[], feed: "sip" | "iex" = "iex"): Promise<Record<string, PricePoint>> {
+      if (symbols.length === 0) return {};
+      const q = new URLSearchParams({ symbols: symbols.join(","), feed });
+      const body = await get<Record<string, { latestTrade?: { t: string; p: number } } | null>>(`${DATA}/v2/stocks/snapshots?${q}`, "snapshots");
+      const out: Record<string, PricePoint> = {};
+      for (const [sym, snap] of Object.entries(body ?? {})) {
+        const t = snap?.latestTrade;
+        if (t && t.p > 0) out[sym] = { price: t.p, at: Date.parse(t.t) };
+      }
+      return out;
+    },
   };
 }
 

@@ -1,6 +1,6 @@
 # Lunch Money
 
-A small-bets trading bot experiment. It makes many small directional bets across six sector ETFs, long and short, with hard risk limits and a human in the approval seat.
+A small-bets trading bot experiment. At its core it is a context engine: it gathers why a stock is moving (news, calendar, how it behaved before), makes a call, and keeps an honest score. A simple tested rule runs underneath as the baseline. Hard risk limits throughout.
 
 It's a fun experiment with money I can afford to lose, not an income plan. Nothing here is investment advice.
 
@@ -8,15 +8,16 @@ It's a fun experiment with money I can afford to lose, not an income plan. Nothi
 
 **Four rounds of backtests, one pass.** Twelve ideas were tested, on daily prices back to 2016 and 5-minute prices back to 2024. One passed: buying 3-day dips in an uptrend, with a market filter and no tight stop ("rule C"), on 14 broad sector and index ETFs. Its edge is thin (about +0.25% a trade) and about half of it comes from one ETF, so it has earned paper trading, not real money. Everything else failed or came out flat, including following gaps on 58 individual stocks and both day-trading rules. See [`docs/backtest-results.md`](docs/backtest-results.md).
 
-The bot is **switched off by default** and cannot place a trade yet: the order code exists but nothing calls it.
+The bot is **switched off by default**. Since Dec 1, 2026 it can paper trade: when `BOT_ENABLED` is `true` it runs rule C on 20 ETFs against the Alpaca paper account and polls news. It cannot touch real money without two more config changes (see the switches).
 
 | Phase | What | State |
 |---|---|---|
 | 1 | Skeleton: Worker, database, Alpaca client, Telegram alerts | Done |
-| 2 | Guardrails: master switch, entry and exit checks, kill switch, sizing | Built and tested; not yet wired to orders |
+| 2 | Guardrails: master switch, entry and exit checks, kill switch, sizing | Done; every order passes them |
 | 3 | Backtest gate | Four rounds on Nov 30, 2026: **rule C passes on broad ETFs**, everything else fails or is flat |
-| 4 | Dashboard on real data | Design done, sample data |
-| 5 | Paper trade 2 to 4 weeks | Not started |
+| 4 | Dashboard on real data | Positions table is live; charts still sample data |
+| 5 | Paper trade until 40+ closed trades | Engine built (rule C + news poll); waiting to be switched on |
+| 5b | Context layer: calendar, history lookup, Claude's daily call, scoring | News poll done; the rest is next |
 | 6 | Live at ramp stage 1 | Needs 40+ paper trades that match the backtest |
 | 7 | Review after 40+ closed trades or 3 months | Not started |
 
@@ -54,7 +55,21 @@ Local runs are paper mode only.
 - `GET /api/check/alpaca`: confirms your Alpaca paper keys work (account, market clock, news) without showing them.
 - `GET /api/check/telegram`: walks Telegram setup (token, chat ID, test message) without showing the token.
 - **The backtest:** open http://localhost:8787/backtest.html. It pulls about ten years of daily prices with your Alpaca keys and judges each rule set. It only runs locally.
-- The scheduled job records a heartbeat each minute. When switched on, it also tracks the book and the kill switch.
+- The scheduled job records a heartbeat each minute. When switched on, it also tracks the book and the kill switch, runs the paper trading engine, and polls news every 10 minutes.
+
+### What the bot does when switched on
+
+Once a minute, while the market is open:
+
+1. **Checks orders it already sent.** Fills become open trades (Telegram alert). An order still unfilled after 5 minutes is cancelled.
+2. **Checks every open trade's stop**, and sells near the close on the 10th trading day.
+3. **From 15 minutes after the open, scans the 20 ETFs** (five per minute). If SPY is above its 200-day average and an ETF is in an uptrend with three down closes in a row, it buys $100 of it. If a held ETF closed back above its 5-day average yesterday, it sells.
+
+Every buy passes the guardrails first: allowed symbol, at most 8 open, at most 3 new a day, weekly loss limit, fresh data, and all the switches. A refused buy is written to the event log with the reason.
+
+Every 10 minutes, around the clock, it pulls new headlines for about 75 company tickers from Alpaca, runs them through the keyword watchlist (plain code, no AI cost), stores the matches, and sends the important ones to Telegram (at most 12 a day).
+
+The one known gap between paper and the backtest: the backtest buys at the open, the bot buys about 15 minutes later.
 
 ## The switches
 
@@ -63,8 +78,8 @@ There are four, from broadest to narrowest. The bot acts only when all of them a
 | Switch | Where | Default | What it does |
 |---|---|---|---|
 | `BOT_ENABLED` | `wrangler.jsonc` vars, or `.dev.vars` locally | `false` | Master switch. While off, the job only records a heartbeat. A fresh deploy is always off. |
-| Pause | Dashboard button (database) | not paused | Quick runtime stop. |
-| Kill switch | Trips itself (database) | not tripped | Trips when the book falls $300 below its peak. Stays tripped until a human resets it, and the bot stays paused after the reset. |
+| Pause | Dashboard button (database) | not paused | Stops new trades. Open positions keep their stops and exits. |
+| Kill switch | Trips itself (database) | not tripped | Trips when the book falls $300 below its peak. Stops new trades (open positions still exit by their rules). Stays tripped until a human resets it, and the bot stays paused after the reset. |
 | `MODE` + `ALLOW_LIVE` | `wrangler.jsonc` vars | `paper`, `false` | Real money needs **both** `MODE="live"` and `ALLOW_LIVE="true"`. Anything else is paper. |
 
 To let the local bot run its checks and send alerts, set `BOT_ENABLED=true` in `.dev.vars` and restart.
@@ -135,6 +150,9 @@ Every position has a stop, a target, and a 5-day time limit. Thresholds are plac
 |---|---|
 | `src/index.ts` | The Worker: dashboard API and the scheduled job |
 | `src/lib/switches.ts` | The on/off switches |
+| `src/lib/engine.ts` | The paper trading engine: order tracking, exits, the daily scan, entries |
+| `src/lib/news.ts` | News poll: Alpaca headlines through the watchlist filter, stored and alerted |
+| `src/lib/time.ts` | Eastern time helpers |
 | `src/lib/guardrails.ts` | Every reason the bot must not act: entry checks, exit checks, kill switch |
 | `src/lib/rules.ts` | The trading rules, shared by the backtest and the live bot |
 | `src/lib/backtest.ts`, `backtest-report.ts` | Daily backtest engine and reports |

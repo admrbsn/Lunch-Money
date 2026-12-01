@@ -160,3 +160,28 @@ export function eventGapSignal(bars: Bar[], i: number): Side | null {
   if (gap <= -RULES_V3.gapPct && bars[i].c <= bars[i].o) return "short";
   return null;
 }
+
+// ---------------------------------------------------------------------------------------------
+// What runs on paper (from Dec 2026). Rule C is the only rule that passed its gate, so it is the
+// mechanical baseline. Same signal and exits as the backtest. The one known difference: the
+// backtest buys at the open, the bot waits out the first minutes of trading before it buys.
+// ---------------------------------------------------------------------------------------------
+
+export const RULE_C_LIVE = {
+  sleeve: "rule_c",
+  symbols: ["JETS", "XLE", "XOP", "ITB", "KRE", "XRT", ...MORE_ETFS] as readonly string[],
+  marketSymbol: RULES_V2.marketSymbol,
+  stopPct: RULES_V2.disasterStopPct,
+  bounceDays: RULES_V2.bounceDays,
+  maxHoldDays: RULES_V2.maxHoldDays,
+  /** Symbols scanned per one-minute tick, to stay inside the free plan's CPU limit. */
+  batch: 5,
+  /** A price older than this is not traded on. */
+  maxPriceAgeMinutes: 15,
+  /** Limit orders are placed this far through the last price, so they fill like a market order but can't fill wildly. */
+  slipPct: 0.002,
+  /** An order still unfilled after this long is cancelled and retried or dropped. */
+  orderTimeoutMinutes: 5,
+  /** On the last day of a hold, sell this close to the bell. */
+  timeExitMinutesBeforeClose: 15,
+} as const;

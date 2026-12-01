@@ -89,7 +89,7 @@
       "id": "nav",
       "name": "Nav",
       "status": "beta",
-      "summary": "The side panel: logo, section links, the mode indicator, and Pause.",
+      "summary": "The side column: logo, section links, the mode indicator, and Pause. No panel behind it.",
       "implementation": "dashboard/components.css",
       "doc": "docs/design/components/nav.md",
       "related": [

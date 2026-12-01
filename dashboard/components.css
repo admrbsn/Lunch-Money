@@ -61,7 +61,8 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 .lm-seg--mono[aria-pressed="true"] { background: var(--color-action); color: var(--text-on-accent); font-weight: 700; box-shadow: none; }
 
 /* nav: docs/design/components/nav.md */
-.lm-nav { gap: 2px; }
+/* The nav sits straight on the page: it borrows the card's layout but not its panel. */
+.lm-nav { gap: 2px; background: none; border-color: transparent; box-shadow: none; padding: 8px 4px; }
 .lm-nav-link { min-height: var(--control-height); display: flex; align-items: center; padding: 0 12px; border-radius: var(--radius-control); }
 /* Beside the cards (a wide screen, a mouse): stay in view while the page scrolls, and pack the links tighter. */
 @media (min-width: 840px) {

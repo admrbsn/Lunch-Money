@@ -370,7 +370,12 @@ function loadState() {
   if (state.editing) return; // never redraw the form while someone is typing in it
   fetch('/api/state')
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-    .then(function (s) { live = true; setState({ paused: s.paused, botStatus: s.status, live: s }); })
+    .then(function (s) {
+      var show = function () { live = true; setState({ paused: s.paused, botStatus: s.status, live: s }); };
+      // First load: keep the loading bar up long enough to finish filling. Later refreshes swap in at once.
+      var wait = drawn ? 0 : Math.max(0, LOADER_MS - (Date.now() - startedAt));
+      if (wait) setTimeout(show, wait); else show();
+    })
     // No bot to ask (the page was opened as a plain file, or the request failed): show the sample preview, once.
     .catch(function () { if (!drawn) render(); });
 }
@@ -788,7 +793,7 @@ function fill(str, scope) {
     .replace(/onClick="\{\{\s*([\w.]+)\s*\}\}"/g, function (_, p) { handlers.push(look(scope, p)); return 'data-h="' + (handlers.length - 1) + '"'; })
     .replace(/\{\{\s*([\w.$]+)\s*\}\}/g, function (_, p) { var v = look(scope, p); return v == null ? '' : esc(v); });
 }
-var modalWasOpen = false, drawn = false;
+var modalWasOpen = false, drawn = false, startedAt = Date.now(), LOADER_MS = 1100;
 function render() {
   drawn = true;
   var v = vals();
@@ -831,7 +836,7 @@ document.getElementById('root').addEventListener('click', function (e) {
 // Served by the bot, wait for the real numbers before drawing anything: drawing the sample first made
 // sample figures flash on every refresh. Opened as a plain file, there is nothing to wait for.
 if (location.protocol === 'file:') render();
-else document.getElementById('root').innerHTML = '<p role="status" class="lm-meta" style="padding: 24px">Loading the dashboard.</p>';
+else document.getElementById('root').innerHTML = '<div class="lm-loader" role="status"><div class="lm-loader__bar" aria-hidden="true"><div class="lm-loader__fill"></div></div><div class="lm-loader__text">Loading<span aria-hidden="true">...</span></div></div>';
 loadState();
 setInterval(loadState, 60000); // keep the page current without a reload
 </script>

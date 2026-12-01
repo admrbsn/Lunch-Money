@@ -208,3 +208,58 @@ export const RULE_C_LIVE = {
   /** On the last day of a hold, sell this close to the bell. */
   timeExitMinutesBeforeClose: 15,
 } as const;
+
+// ---------------------------------------------------------------------------------------------
+// Version 4, written on Dec 1, 2026, before running it. Question: does rule C work on individual
+// stocks, and if a single-stock dip tends to keep falling, is the short side the better bet?
+// Rule C has only ever been tested on ETFs. The 151 watched stocks are the universe; 93 of them
+// have never been in any test. Three results are judged, so the bar stays at a t-stat of 2.5.
+// ---------------------------------------------------------------------------------------------
+
+export const RULES_V4 = {
+  betDollars: 100,
+  // G1. Rule C exactly as it trades on ETFs: stock in an uptrend, 3 down closes, market in an uptrend. Buy.
+  //     Uses rule C's own exits (RULES_V2: 8% stop, close back over the 5-day average, 10 days).
+  // G2. The same signal, taken the other way: short the dip, betting a single-stock dip keeps going.
+  //     Rule C's bounce exit makes no sense for a short (it would exit at once), so: 5% stop, 5 days.
+  dipShortStopPct: 0.05,
+  dipShortHoldDays: 5,
+  // G3. Rule C's mirror image: stock in a downtrend, 3 up closes, market in a downtrend. Short the rally.
+  //     Mirrored exits: 8% stop above, close back under the 5-day average, 10 days.
+  minTStat: 2.5,
+} as const;
+
+/** G2. Rule C's entry, as a short. */
+export function dipShortSignal(bars: Bar[], i: number, marketUp: Set<string>): Side | null {
+  return filteredPullbackSignal(bars, i, marketUp) ? "short" : null;
+}
+
+/** G3. Downtrend, 3 up closes, and the market itself below its 200-day average (a known day, not a missing one). */
+export function filteredFadeSignal(bars: Bar[], i: number, marketUp: Set<string>, marketKnown: Set<string>): Side | null {
+  return marketKnown.has(bars[i].t) && !marketUp.has(bars[i].t) ? fadeSignal(bars, i) : null;
+}
+
+/** Dates on which the market has a 200-day average at all. */
+export function trendKnownDates(market: Bar[]): Set<string> {
+  const out = new Set<string>();
+  for (let i = RULE_PARAMS.trendDays - 1; i < market.length; i++) out.add(market[i].t);
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rule C on individual stocks, live on paper from Dec 2026 by Adam's call, BEFORE the version 4
+// backtest was run. These two are experiments, not tested rules: their paper results are the test.
+// Each has its own sleeve so its score never mixes with rule C on ETFs, which did pass.
+//   - rule_c_stocks: rule C unchanged on the watched stocks (uptrend, 3 down closes, market up). Buy.
+//   - rule_c_short:  its mirror image (downtrend, 3 up closes, market down). Short. Needs the Shorting switch.
+// Both use rule C's exits: 8% stop, out once the close crosses back over the 5-day average, 10 days.
+// ---------------------------------------------------------------------------------------------
+
+export const STOCK_RULES = {
+  longSleeve: "rule_c_stocks",
+  shortSleeve: "rule_c_short",
+  symbols: WATCHED as readonly string[],
+} as const;
+
+/** Sleeves whose positions are closed by rule C's "back over the 5-day average" exit. */
+export const MECHANICAL_SLEEVES: readonly string[] = [RULE_C_LIVE.sleeve, STOCK_RULES.longSleeve, STOCK_RULES.shortSleeve];

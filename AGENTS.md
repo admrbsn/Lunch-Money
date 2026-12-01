@@ -21,7 +21,7 @@ Only Adam moves a contract to `stable` or `deprecated`.
 
 ## Before changing how the bot trades
 
-- Rules live in `src/lib/rules.ts` and are tested before they trade. Do not tune a number
+- Rules live in `src/lib/rules.ts` and are tested before they trade. Two are a recorded exception: rule C on stocks and its mirror went on paper untested, by Adam's call. Do not add a third without being asked, and never let an untested rule near real money. Do not tune a number
   after seeing a result; a changed rule gets a new name and a fresh test.
 - Every order goes through `enter()` in `src/lib/engine.ts`, which runs the guardrails.
   Nothing else may call `placeOrder` for an entry.

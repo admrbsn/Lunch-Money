@@ -23,9 +23,9 @@
 <a class="lm-nav-link" href="#overview" aria-current="page">Overview</a>
 <a class="lm-nav-link" href="#rules">Rule sets</a>
 <a class="lm-nav-link" href="#bets">Bets</a>
-<a class="lm-nav-link" href="#brief">Brief and news</a>
-<a class="lm-nav-link" href="#stats">Stats</a>
-<a class="lm-nav-link" href="#drivers">Market drivers</a>
+<a class="lm-nav-link" href="#brief">Log and news</a>
+<a class="lm-nav-link" href="#stats">Results</a>
+<a class="lm-nav-link" href="#drivers">Market backdrop</a>
 <a class="lm-nav-link" href="#settings">Settings</a>
 <a class="lm-nav-link" href="/backtest.html">Backtest</a>
 <div style="margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line-card); display: flex; flex-direction: column; gap: 8px">
@@ -123,9 +123,9 @@
 
 <section class="lm-card" id="rules">
 <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="lm-title">Rule sets</h2><span style="font-size: 13px; color: var(--text-muted)">Each gets reviewed at 20 trades</span></div>
-<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px">
 <sc-for list="{{rules}}" as="r" hint-placeholder-count="5">
-<div class="lm-well" style="flex: 1 1 200px">
+<div class="lm-well">
 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="font-weight: 600; font-size: 15px">{{r.name}}</span><span class="lm-chip" style="padding: 4px 8px; border-color: {{r.statusColor}}; color: {{r.statusColor}}">{{r.status}}</span></div>
 <div class="lm-figure" style="color: {{r.netColor}}">{{r.net}}</div>
 <div style="display: flex; gap: 18px; font-size: 13px; color: var(--text-muted)"><span>Won <span style="font-family: var(--font-mono); color: var(--text)">{{r.wins}}</span></span><span>Side <span style="font-family: var(--font-mono); color: var(--text)">{{r.side}}</span></span></div>
@@ -148,7 +148,7 @@
 </div>
 <div style="overflow-x: auto">
 <table>
-<thead><tr><th>Symbol</th><th>Side</th><th>Rule</th><th>Size</th><th>Stop</th><th>Target</th><th>{{dayHead}}</th><th style="text-align: right">P/L</th><th style="padding-right: 0"></th></tr></thead>
+<thead><tr><th>Symbol</th><th>Side</th><th>Rule</th><th>Size</th><th>Stop</th><th>{{dayHead}}</th><th style="text-align: right">P/L</th><th style="padding-right: 0"></th></tr></thead>
 <tbody>
 <sc-for list="{{bets}}" as="b" hint-placeholder-count="3">
 <tr>
@@ -157,7 +157,7 @@
 <td style="color: var(--text-body)">{{b.rule}}</td>
 <td style="font-family: var(--font-mono)">{{b.size}}</td>
 <td style="font-family: var(--font-mono)">{{b.stop}}</td>
-<td style="font-family: var(--font-mono)">{{b.target}}</td>
+
 <td style="font-family: var(--font-mono); color: var(--text-body)">{{b.day}}</td>
 <td style="font-family: var(--font-mono); text-align: right; color: {{b.plColor}}">{{b.pl}}</td>
 <td style="text-align: right; padding-right: 0"><button onClick="{{b.sell}}" class="lm-btn lm-btn--small {{b.sellClass}}" style="display: {{b.sellShow}}">{{b.sellLabel}}</button></td>
@@ -251,7 +251,7 @@
 <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)"><span>20 DAYS AGO</span><span>{{dayBest}}</span><span>{{dayWorst}}</span><span>TODAY</span></div>
 </div>
 <div class="lm-card lm-span-2">
-<h2 class="lm-title">Profit by ETF</h2>
+<h2 class="lm-title">Profit by symbol</h2>
 <sc-for list="{{etfs}}" as="t" hint-placeholder-count="6">
 <div style="display: flex; align-items: center; gap: 12px">
 <span style="flex: 0 0 44px; font-family: var(--font-mono); font-weight: 700; font-size: 13px">{{t.etf}}</span>
@@ -289,7 +289,7 @@
 </section>
 
 <section class="lm-card" id="drivers">
-<h2 class="lm-title">What's moving our sectors</h2>
+<h2 class="lm-title">Market backdrop</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 14px">
 <sc-for list="{{drivers}}" as="m" hint-placeholder-count="4">
 <div class="lm-well" style="flex: 1 1 210px; gap: 10px">
@@ -406,21 +406,25 @@ function sell(id) {
 var FORM = [
   ['position_cents', 'Bet size', 'Dollars per bet.'],
   ['max_open', 'Max open positions', 'Across both kinds of bet.'],
-  ['max_new_trades_per_day', 'Rule C bets a day', '0 stops new rule C bets.'],
+  ['max_new_trades_per_day', 'Rule bets a day', 'For each mechanical rule. 0 stops them.'],
   ['news_bets_per_day', 'News bets a day', "The most Claude may pick. 0 stops them."],
   ['midday_looks_per_day', 'Midday looks a day', 'Extra looks by Claude when news hits or a stock jumps. 0 stops them.'],
   ['weekly_loss_limit_cents', 'Weekly loss limit', 'No new bets for the week once lost.'],
   ['kill_switch_drawdown_cents', 'Kill switch drop', 'Below the peak. Stops new bets until reset.'],
   ['claude_budget_cents', 'Claude monthly budget', 'Calls stop for the month once reached.'],
-  ['rule_c_on', 'Rule C', 'The mechanical ETF dip rule.'],
+  ['rule_c_on', 'Rule C on ETFs', 'Buys dips in 20 ETFs. The one rule that passed its backtest.'],
+  ['stock_dips_on', 'Rule C on stocks', 'Buys the same dips in the 151 watched stocks. An experiment: not backtested.'],
+  ['stock_shorts_on', 'Rule C mirror (shorts)', 'Shorts rallies in falling stocks. Needs Shorting on. An experiment: not backtested.'],
   ['news_bets_on', 'News bets', "Claude's daily call."],
   ['approve_news_bets', 'Approve news bets', 'On: each pick waits for your tap in Telegram.'],
-  ['shorts_on', 'Shorting', 'On: Claude may bet on a stock falling. Whole shares only, so pricey stocks are skipped.']
+  ['shorts_on', 'Shorting', 'The master switch for every short. Whole shares only, so pricey stocks are skipped.']
 ];
 function currentValue(key) {
   var set = (state.live && state.live.settings) || {};
   if (key === 'rule_c_on') return (set.sleeves || {}).rule_c === true;
   if (key === 'news_bets_on') return (set.sleeves || {}).news_bet === true;
+  if (key === 'stock_dips_on') return (set.sleeves || {}).rule_c_stocks === true;
+  if (key === 'stock_shorts_on') return (set.sleeves || {}).rule_c_short === true;
   // Any other switch is stored under its own name.
   if (((state.live || {}).editable || {})[key] && state.live.editable[key].kind === 'flag') return set[key] === true;
   return /_cents$/.test(key) ? Number(set[key] || 0) / 100 : Number(set[key] || 0);
@@ -628,7 +632,7 @@ function liveVals(s, v) {
   var symList = Object.keys(bySymbol).map(function (k) { return [k, bySymbol[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 8);
   var symMax = Math.max.apply(null, symList.map(function (x) { return Math.abs(x[1]); })) || 1;
 
-  var why = { stop: 'Hit stop', bounce: 'Bounced back', time: 'Ran out of time', target: 'Hit target', manual: 'Sold by hand' };
+  var why = { stop: 'Hit stop', bounce: 'Bounced back', time: 'Ran out of time', target: 'Hit target', manual: 'Closed by hand' };
   var reasons = ['bounce', 'time', 'stop', 'manual'].map(function (r) {
     var n = closed.filter(function (t) { return t.exit_reason === r; }).length;
     return { label: why[r], count: String(n), w: (closed.length ? Math.round(n / closed.length * 100) : 0) + '%', color: r === 'stop' ? down : r === 'time' ? 'var(--color-info)' : up };
@@ -640,7 +644,7 @@ function liveVals(s, v) {
     var net = sum(mine, function (t) { return t.pnl_cents || 0; });
     var won = mine.filter(function (t) { return (t.pnl_cents || 0) > 0; }).length;
     var status = note || (sleeves[id] ? 'ON' : 'OFF');
-    return { name: name, trades: mine.length, wins: won + ' of ' + mine.length, side: id === 'news_bet' && set.shorts_on === true ? 'Long or short' : 'Long', net: mine.length ? signed(net) : '$0.00', status: status,
+    return { name: name, trades: mine.length, wins: won + ' of ' + mine.length, side: id === 'rule_c_short' ? 'Short' : id === 'news_bet' && set.shorts_on === true ? 'Long or short' : 'Long', net: mine.length ? signed(net) : '$0.00', status: status,
       w: Math.min(100, mine.length / 20 * 100) + '%', netColor: !mine.length ? quiet : net < 0 ? down : up, barColor: net < 0 ? down : up, statusColor: status === 'ON' ? up : quiet };
   };
 
@@ -648,7 +652,7 @@ function liveVals(s, v) {
   var row = function (t) {
     var isClosed = t.status === 'closed';
     return { etf: t.symbol, name: '', side: t.side === 'short' ? 'SHORT' : 'LONG', sideColor: t.side === 'short' ? down : up,
-      rule: ({ rule_c: 'Rule C', news_bet: 'News bet' })[t.sleeve] || t.sleeve,
+      rule: ({ rule_c: 'Rule C', rule_c_stocks: 'Rule C stocks', rule_c_short: 'Rule C mirror', news_bet: 'News bet' })[t.sleeve] || t.sleeve,
       size: usd(t.notional_cents || 0), stop: t.stop_cents ? usd(t.stop_cents) : NA, target: 'None',
       day: isClosed ? (why[t.exit_reason] || t.exit_reason || 'Closed') : statusWord[t.status] || t.status,
       pl: isClosed ? signed(t.pnl_cents || 0) : openPnl(t) === null ? NA : signed(openPnl(t)),
@@ -725,7 +729,7 @@ function liveVals(s, v) {
       { label: 'Profit factor', value: grossLoss > 0 ? (grossWin / grossLoss).toFixed(1) : NA, color: 'var(--text)' },
       { label: 'Worst drop', value: worst ? signed(-worst) : NA, color: worst ? down : quiet }
     ],
-    rules: [ruleCard('rule_c', 'Rule C: ETF dips'), ruleCard('news_bet', 'News bets (Claude)', s.claudeReady ? null : 'NO KEY')],
+    rules: [ruleCard('rule_c', 'Rule C: ETF dips'), ruleCard('rule_c_stocks', 'Rule C: stock dips'), ruleCard('rule_c_short', 'Rule C mirror: shorts', set.shorts_on === true ? null : 'SHORTING OFF'), ruleCard('news_bet', 'News bets (Claude)', s.claudeReady ? null : 'NO KEY')],
     bets: shown, tabs: tabs, dayHead: tab === 'open' ? 'Status' : 'Exit',
     donutLong: (frac * C).toFixed(1) + ' ' + (C - frac * C).toFixed(1), donutShort: '0 ' + C, donutShortOff: '0',
     cashPct: Math.round((1 - frac) * 100) + '%', cashAmt: usd(book - longOut), longAmt: usd(sum(open, function (t) { return t.side === 'short' ? 0 : t.notional_cents || 0; })), shortAmt: usd(sum(open, function (t) { return t.side === 'short' ? t.notional_cents || 0 : 0; })),
@@ -776,7 +780,7 @@ function liveVals(s, v) {
     // Every setting on the form as it stands now, in three groups.
     setBets: settingRows(['position_cents', 'max_open', 'max_new_trades_per_day', 'news_bets_per_day', 'midday_looks_per_day']),
     setLimits: settingRows(['weekly_loss_limit_cents', 'kill_switch_drawdown_cents', 'claude_budget_cents']),
-    setSwitches: settingRows(['rule_c_on', 'news_bets_on', 'approve_news_bets', 'shorts_on'])
+    setSwitches: settingRows(['rule_c_on', 'stock_dips_on', 'stock_shorts_on', 'news_bets_on', 'approve_news_bets', 'shorts_on'])
   };
 }
 function vals() {

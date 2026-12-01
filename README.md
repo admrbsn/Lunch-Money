@@ -104,6 +104,15 @@ A headline or a sudden move starts a look at once. A big move on its own waits u
 
 A trigger never buys anything by itself. It only decides when Claude is asked. Looks are capped at 5 a day (`midday_looks_per_day`, 0 to 5, on the settings form). The last two are kept for headlines and sudden moves: a big move on its own can use at most three. A trigger that arrives after the cap is written to the bot log as "not looked at" with what set it off, so the triggers can be tuned from what they would have caught. Each stock sets off one trigger a day, and no look starts after 3:30 PM Eastern.
 
+#### Rule C on individual stocks, and its mirror
+
+Two more mechanical rules run on the 151 watched stocks. Both went on paper on Dec 1, 2026 **before any backtest of them was run**, by Adam's call. They are experiments: their paper results are the test. Each has its own sleeve, switch and score, so they never mix with rule C on ETFs, which did pass its backtest.
+
+- **Rule C on stocks** (`rule_c_stocks`): rule C unchanged. Stock in an uptrend, three down closes, market in an uptrend: buy.
+- **Rule C mirror** (`rule_c_short`): stock in a downtrend, three up closes, market in a downtrend: short. It needs the Shorting switch on as well as its own.
+
+Both use rule C's exits: an 8% stop, out once the close crosses back over the 5-day average, or after 10 days. Each rule may open up to "Rule bets a day" (3) a day. The daily scan now covers the 20 ETFs and then the 151 stocks, five a minute, starting at a different stock each day so the same names are not always first in line. `npm run dev` and `/backtest.html?rules=v4` runs the backtest of both whenever you want the numbers.
+
 #### Shorting
 
 Off by default. The Shorting switch on the settings form (`shorts_on`) lets Claude bet on a stock falling as well as rising. Rule C never shorts.

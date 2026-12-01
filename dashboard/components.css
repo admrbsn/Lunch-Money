@@ -47,7 +47,9 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
   min-height: var(--control-height); padding: 0 18px; border-radius: var(--radius-control);
   border: 1px solid var(--line-control); background: transparent; color: var(--text-body);
   font-weight: 600; font-size: var(--fs-body);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
 }
+a.lm-btn:hover { color: var(--text); border-color: var(--line-strong); }
 .lm-btn--primary { border: 0; background: var(--color-action); color: var(--text-on-accent); font-weight: 700; }
 .lm-btn--danger { border: 0; background: var(--color-loss); color: var(--text-on-accent); font-weight: 700; }
 .lm-btn--danger-quiet { border-color: var(--color-loss); color: var(--color-loss); }
@@ -58,6 +60,8 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 .lm-seg { min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-body); font-size: var(--fs-small); font-weight: 600; }
 .lm-seg[aria-pressed="true"] { background: var(--surface-raised); color: var(--text); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1); }
 .lm-seg--mono { min-width: 44px; min-height: 32px; padding: 0; font-family: var(--font-mono); font-size: 11px; font-weight: 400; }
+.lm-seg--chip { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-control); font-size: 12px; }
+.lm-seg--chip[aria-pressed="true"] { border-color: var(--line-strong); }
 .lm-seg--mono[aria-pressed="true"] { background: var(--color-action); color: var(--text-on-accent); font-weight: 700; box-shadow: none; }
 
 /* nav: docs/design/components/nav.md */
@@ -83,3 +87,29 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 table { border-collapse: collapse; width: 100%; }
 th { font-family: var(--font-mono); font-size: var(--fs-label); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); text-align: left; padding: 0 12px 10px 0; white-space: nowrap; }
 td { padding: 13px 12px 13px 0; border-top: 1px solid var(--line-row); font-size: var(--fs-body); white-space: nowrap; }
+
+/* icon: docs/design/components/icon.md */
+.lm-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* list: docs/design/components/list.md */
+.lm-scroll { max-height: 440px; overflow-y: auto; padding-right: 8px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; border-radius: 4px; }
+.lm-scroll:focus-visible { outline: 2px solid var(--color-info); outline-offset: 4px; }
+.lm-row { padding: 12px 0; border-top: 1px solid var(--line-row); font-size: var(--fs-body); line-height: 1.5; color: var(--text-body); }
+.lm-row:first-child { padding-top: 0; border-top: 0; }
+.lm-row:last-child { padding-bottom: 0; }
+.lm-meta { font-family: var(--font-mono); font-size: var(--fs-label); line-height: 1.5; color: var(--text-muted); }
+.lm-log-row { display: flex; gap: 12px; align-items: flex-start; }
+.lm-log-tag { flex: 0 0 96px; font-family: var(--font-mono); font-size: 10px; line-height: 1.3; letter-spacing: .04em; text-align: center; padding: 5px 4px; border-radius: 6px; }
+.lm-log-text { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.lm-log-when { display: block; margin-bottom: 2px; }
+
+/* modal: docs/design/components/modal.md */
+.lm-modal {
+  width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; box-sizing: border-box;
+  margin: auto; padding: var(--pad-card); color: var(--text);
+  background: linear-gradient(180deg, var(--surface-card-top) 0%, var(--surface-card-bottom) 100%);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-card);
+  box-shadow: 0 40px 80px -20px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.06);
+}
+.lm-modal::backdrop { background: rgba(12,9,13,0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+html:has(.lm-modal[open]) { overflow: hidden; }

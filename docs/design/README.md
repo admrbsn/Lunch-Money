@@ -23,8 +23,10 @@
 | A small caption, or anything in mono | [components/label.md](./components/label.md) |
 | A progress bar | [components/meter.md](./components/meter.md) |
 | The bets table, or any table | [components/table.md](./components/table.md) |
-| The settings form | [components/field.md](./components/field.md) |
+| The settings form | [components/field.md](./components/field.md) and [components/modal.md](./components/modal.md) |
 | A chart | [components/chart.md](./components/chart.md) |
+| A list of entries in a card (bot log, calendar, news) | [components/list.md](./components/list.md) |
+| An icon | [components/icon.md](./components/icon.md) |
 | The side nav or the logo | [components/nav.md](./components/nav.md) |
 | What a card shows and where its numbers come from (`liveVals()` in `dashboard/index.html`) | No doc yet. Follow the card you are editing, and principle 1 in DESIGN.md |
 | `dashboard/backtest.html` | [tokens.md](./tokens.md) and [components/table.md](./components/table.md). It has its own small stylesheet; tokens only |

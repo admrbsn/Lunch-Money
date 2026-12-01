@@ -189,32 +189,49 @@
 
 <section id="brief" style="display: flex; flex-wrap: wrap; gap: 20px">
 <div class="lm-card" style="flex: 1 1 300px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between">
 <h2 class="lm-title">{{briefTitle}}</h2>
+<div style="display: {{logToolsShow}}; gap: 8px; align-items: center">
+<button onClick="{{toggleLogFilters}}" class="lm-btn lm-btn--small" aria-expanded="{{logFiltersOpen}}" aria-controls="log-filters"><svg class="lm-icon" aria-hidden="true"><use href="icons.svg#filter-lines"></use></svg>{{logFilterName}}</button>
+<a href="/log.html" class="lm-btn lm-btn--small">View all<svg class="lm-icon" aria-hidden="true"><use href="icons.svg#arrow-right"></use></svg></a>
+</div>
+</div>
+<div id="log-filters" role="group" aria-label="Show in the bot log" style="display: {{logFiltersShow}}; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{logFilters}}" as="f" hint-placeholder-count="6">
+<button onClick="{{f.pick}}" aria-pressed="{{f.on}}" class="lm-seg lm-seg--chip">{{f.label}}</button>
+</sc-for>
+</div>
+<div class="lm-scroll" data-scroll="botlog" tabindex="0" role="region" aria-label="{{briefTitle}}">
 <sc-for list="{{brief}}" as="v" hint-placeholder-count="4">
-<div style="display: flex; gap: 12px; align-items: flex-start">
-<span style="flex: 0 0 92px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; text-align: center; padding: 5px 0; border-radius: 6px; background: {{v.bg}}; color: {{v.fg}}">{{v.verdict}}</span>
-<div style="min-width: 0; font-size: 14px; line-height: 1.4"><span style="font-family: var(--font-mono); font-weight: 700">{{v.etf}}</span> <span style="color: var(--text-body)">{{v.reason}}</span></div>
+<div class="lm-row lm-log-row">
+<span class="lm-log-tag" style="background: {{v.bg}}; color: {{v.fg}}">{{v.verdict}}</span>
+<div class="lm-log-text"><span class="lm-meta lm-log-when">{{v.etf}}</span>{{v.reason}}</div>
 </div>
 </sc-for>
+</div>
 </div>
 <div class="lm-card" style="flex: 1 1 300px">
 <h2 class="lm-title">On the calendar</h2>
+<div class="lm-scroll" data-scroll="calendar" tabindex="0" role="region" aria-label="On the calendar">
 <sc-for list="{{events}}" as="e" hint-placeholder-count="4">
-<div style="display: flex; gap: 12px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--line-row)">
-<div style="flex: 0 0 64px; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); line-height: 1.5">{{e.day}}<br>{{e.time}}</div>
-<div style="flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 1.35">{{e.what}}<div style="font-family: var(--font-mono); font-size: 10.5px; color: var(--color-info)">{{e.etfs}}</div></div>
-<span style="font-family: var(--font-mono); font-size: 10.5px; color: {{e.color}}">{{e.impact}}</span>
+<div class="lm-row" style="display: flex; gap: 12px; align-items: center">
+<div class="lm-meta" style="flex: 0 0 56px">{{e.day}}<br>{{e.time}}</div>
+<div style="flex: 1 1 0; min-width: 0; color: var(--text)">{{e.what}}<div class="lm-meta" style="color: var(--color-info)">{{e.etfs}}</div></div>
+<span class="lm-meta" style="color: {{e.color}}">{{e.impact}}</span>
 </div>
 </sc-for>
+</div>
 </div>
 <div class="lm-card" style="flex: 1 1 300px">
 <h2 class="lm-title">News that got through</h2>
+<div class="lm-scroll" data-scroll="news" tabindex="0" role="region" aria-label="News that got through">
 <sc-for list="{{news}}" as="n" hint-placeholder-count="3">
-<div style="display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line-row)">
-<div style="display: flex; flex-wrap: wrap; gap: 10px; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)"><span>{{n.time}}</span><span style="color: {{up}}">{{n.match}}</span><span>{{n.etfs}}</span></div>
-<div style="font-size: 14px; line-height: 1.35">{{n.headline}}</div>
+<div class="lm-row">
+<div class="lm-meta" style="display: flex; flex-wrap: wrap; column-gap: 10px; margin-bottom: 2px"><span>{{n.time}}</span><span style="color: var(--color-info)">{{n.match}}</span><span>{{n.etfs}}</span></div>
+<div style="color: var(--text)">{{n.headline}}</div>
 </div>
 </sc-for>
+</div>
 </div>
 </section>
 
@@ -284,37 +301,48 @@
 <div style="font-size: 13px; color: var(--text-muted)">{{driversNote}}</div>
 </section>
 
-<section class="lm-card" id="settings" style="flex-direction: row; flex-wrap: wrap; gap: 32px; align-items: flex-end">
+<section class="lm-card" id="settings">
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+<h2 class="lm-title">Settings</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+<span role="status" style="font-size: var(--fs-small); color: {{formMsgColor}}">{{settingsMsg}}</span>
+<button onClick="{{editOpen}}" class="lm-btn lm-btn--primary"><svg class="lm-icon" aria-hidden="true"><use href="icons.svg#settings-04"></use></svg>Edit settings</button>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 24px">
 <sc-for list="{{limits}}" as="l" hint-placeholder-count="5">
-<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-direction: column; gap: 6px">
 <div class="lm-label">{{l.label}}</div>
-<div style="font-family: var(--font-mono); font-size: 20px">{{l.value}}</div>
+<div style="font-family: var(--font-mono); font-size: 20px; line-height: 1.2; color: {{l.color}}">{{l.value}}</div>
 </div>
 </sc-for>
-<button onClick="{{editOpen}}" class="lm-btn lm-btn--primary" style="margin-left: auto">{{editLabel}}</button>
+</div>
 </section>
 
-<section id="edit" class="lm-card" style="display: {{formShow}}; gap: 20px">
-<div style="display: flex; flex-direction: column; gap: 6px"><h2 class="lm-title">Edit settings</h2><div style="font-size: 13px; color: var(--text-muted)">Changes apply to the next bet. Every change is saved to the history and sent to Telegram.</div></div>
-<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<dialog id="edit" class="lm-modal" data-open="{{modalOpen}}" aria-labelledby="edit-title">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px"><h2 class="lm-title" id="edit-title">Edit settings</h2><div style="font-size: var(--fs-small); line-height: 1.5; color: var(--text-muted)">Changes apply to the next bet. Every change is saved to the history and sent to Telegram.</div></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px">
 <sc-for list="{{fields}}" as="f" hint-placeholder-count="8">
-<label style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<label style="min-width: 0; display: flex; flex-direction: column; gap: 8px">
 <span class="lm-label">{{f.label}}</span>
-<span style="display: flex; align-items: center; gap: 8px"><span style="font-family: var(--font-mono); color: var(--text-muted)">{{f.prefix}}</span><input data-key="{{f.key}}" type="{{f.type}}" value="{{f.value}}" {{f.checked}} min="{{f.min}}" max="{{f.max}}" step="1" class="{{f.cls}}"></span>
-<span style="font-size: 12px; color: var(--text-muted)">{{f.hint}}</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="display: {{f.prefixShow}}; font-family: var(--font-mono); color: var(--text-muted)">{{f.prefix}}</span><input data-key="{{f.key}}" type="{{f.type}}" value="{{f.value}}" {{f.checked}} min="{{f.min}}" max="{{f.max}}" step="1" class="{{f.cls}}"></span>
+<span style="font-size: 12px; line-height: 1.45; color: var(--text-muted)">{{f.hint}}</span>
 </label>
 </sc-for>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
 <button onClick="{{editSave}}" class="lm-btn lm-btn--primary">Save changes</button>
 <button onClick="{{editCancel}}" class="lm-btn">Cancel</button>
-<span style="font-size: 14px; color: {{formMsgColor}}">{{formMsg}}</span>
+<span role="status" style="font-size: var(--fs-body); color: {{formMsgColor}}">{{formMsg}}</span>
 </div>
-</section>
+</div>
+</dialog>
 
 </main>
 </div>
 </script>
+<script src="log.js"></script>
 <script>
 // State the page can change. Later this comes from the Worker's API.
 var state = { tab: 'open', paused: false, range: 'ALL', editing: false, form: {}, formMsg: '', formOk: false, confirmSell: null };
@@ -372,7 +400,8 @@ function currentValue(key) {
   var set = (state.live && state.live.settings) || {};
   if (key === 'rule_c_on') return (set.sleeves || {}).rule_c === true;
   if (key === 'news_bets_on') return (set.sleeves || {}).news_bet === true;
-  if (key === 'approve_news_bets') return set.approve_news_bets === true;
+  // Any other switch is stored under its own name.
+  if (((state.live || {}).editable || {})[key] && state.live.editable[key].kind === 'flag') return set[key] === true;
   return /_cents$/.test(key) ? Number(set[key] || 0) / 100 : Number(set[key] || 0);
 }
 function editOpen() {
@@ -442,7 +471,7 @@ up, down, brand, bets, tabs, brief, rules, days, etfs, weeks,
 subtitle: 'Monday, November 30. Market closed. This is a preview on sample data.', chip3: 'CLAUDE $1.12 OF $20', dataChip: 'SAMPLE DATA', dataChipShow: 'block',
 paperBg: brand, paperFg: 'var(--text-on-accent)', liveBg: 'transparent', liveFg: 'var(--text-dim)', resetShow: 'none', resetKill: resetKill,
 ranges: ['1W', '1M', '3M', 'ALL'].map(function (r) { var on = state.range === r; return { label: r, on: on ? 'true' : 'false', pick: function () { setState({ range: r }); } }; }),
-editOpen: editOpen, editSave: editSave, editCancel: editCancel, editLabel: 'Edit settings', formShow: 'none', fields: [], formMsg: state.formMsg, formMsgColor: state.formOk ? up : down,
+editOpen: editOpen, editSave: editSave, editCancel: editCancel, modalOpen: 'false', settingsMsg: state.formMsg, fields: [], formMsg: state.formMsg, formMsgColor: state.formOk ? up : down,
 // Sample values for the plain-file preview. Served by the Worker, liveVals() replaces all of these.
 todayColor: up, todayWhole: '+$6', todayCents: '.40', openChip: '2 BETS OPEN', todayLine: 'Enough for a taco. Not the drink.',
 bookWhole: '$2,523', bookCents: '.10', sinceColor: up, sinceStart: '+$23.10', bookNote: 'Sample data.',
@@ -456,7 +485,7 @@ ddWorst: 'WORST -$11.40', ddArea: '0,0 80,5 160,0 240,12 320,0 400,9 480,0 560,1
 winRate: '63%', winOf: '12 of 19 bets',
 donutLong: '13.6 325.7', donutShort: '13.4 325.9', donutShortOff: '-15.6', cashPct: '92%', cashAmt: '$2,324.50', longAmt: '$99.80', shortAmt: '$98.80',
 killAt: '$2,223.10', floorLabel: 'Shorting floor', floorAmt: '$2,100.00',
-briefTitle: "This morning's brief", dayBest: 'BEST +$8.90', dayWorst: 'WORST -$7.20',
+briefTitle: "This morning's brief", logToolsShow: 'none', logFilters: [], logFilterName: '', logFiltersOpen: 'false', logFiltersShow: 'none', toggleLogFilters: function () {}, dayBest: 'BEST +$8.90', dayWorst: 'WORST -$7.20',
 claudeChartShow: 'block', claudeL1: 'With Claude', claudeL2: 'Rules alone', claudeL3: 'Token cost', withClaude: '+$23.10', rulesAlone: '+$19.40', tokenCost: '$1.12',
 claudeLineA: '0,64 70,61 140,52 210,54 280,42 350,38 420,30 490,26 560,18', claudeLineB: '0,64 70,60 140,54 210,57 280,46 350,44 420,36 490,34 560,28',
 claudeNote: 'Net effect +$2.58 after cost. Too early to call: 19 trades.', exitNote: 'Average loss -$4.67 against a $4 risk per bet.', driversNote: '',
@@ -494,11 +523,11 @@ drivers: [
 { label: 'TSA passengers', etfs: 'JETS', value: '2.61M', change: '+3.1% vs. last year', color: up, spark: '0,26 25,22 50,24 75,18 100,20 125,14 150,16 175,10 200,8', note: '7-day average, yesterday.' }
 ],
 limits: [
-{ label: 'Risk per bet', value: '$4' },
-{ label: 'Max open', value: '2' },
-{ label: 'Weekly loss limit', value: '$60' },
-{ label: 'Kill switch', value: '-$300' },
-{ label: 'Side-bet cap', value: '$150' }
+{ label: 'Risk per bet', value: '$4', color: 'var(--text)' },
+{ label: 'Max open', value: '2', color: 'var(--text)' },
+{ label: 'Weekly loss limit', value: '$60', color: 'var(--text)' },
+{ label: 'Kill switch', value: '-$300', color: 'var(--text)' },
+{ label: 'Side-bet cap', value: '$150', color: 'var(--text)' }
 ]
 };
 }
@@ -609,28 +638,14 @@ function liveVals(s, v) {
     return { label: x[1], on: on ? 'true' : 'false', bg: on ? 'var(--line-card)' : 'transparent', fg: on ? 'var(--text)' : quiet, shadow: on ? 'inset 0 1px 0 rgba(255,255,255,0.1)' : 'none', pick: function () { setState({ tab: x[0] }); } };
   });
 
-  // The bot's own log: what it did and why, newest first.
-  var kindWord = { scan_started: 'SCAN', entry_refused: 'REFUSED', entry_skipped: 'SKIPPED', entry_unfilled: 'UNFILLED', trade_opened: 'BOUGHT', trade_closed: 'SOLD', news_alert: 'NEWS',
-    daily_call: 'CALL', call_skipped: 'NO CALL', call_failed: 'CALL ERROR', calendar_refreshed: 'CALENDAR', calendar_failed: 'CAL ERROR',
-    settings_changed: 'SETTINGS', close_requested: 'SELL', bet_waiting: 'APPROVE?', telegram_control_failed: 'TG ERROR',
-    tick_failed: 'ERROR', news_failed: 'NEWS ERROR', order_failed: 'ORDER', stale_price: 'STALE', paused: 'PAUSED', resumed: 'RESUMED', keys_missing: 'NO KEYS', kill_switch_tripped: 'KILL SWITCH', kill_switch_reset: 'RESET' };
-  var tone = { info: { bg: 'var(--surface-raised)', fg: 'var(--text)' }, warn: { bg: 'var(--color-warn)', fg: 'var(--text-on-accent)' }, error: { bg: down, fg: 'var(--text-on-accent)' } };
-  var explain = function (e) {
-    var dt = {};
-    try { dt = JSON.parse(e.detail) || {}; } catch (err) { return e.detail || ''; }
-    if (dt.text) return dt.text;
-    if (e.kind === 'scan_started') return dt.problem ? dt.problem : 'Market ' + (dt.marketUp ? 'is above its 200-day average: looking for dips.' : 'is below its 200-day average: no new buys today.');
-    if (dt.reasons) return (dt.symbol || '') + ': ' + dt.reasons.join(', ');
-    if (dt.symbol) return dt.symbol + (dt.reason ? ': ' + dt.reason : '');
-    return e.detail || '';
-  };
-  var log = (s.events || []).slice(0, 8).map(function (e) {
-    var l = tone[e.level] || tone.info;
-    return { verdict: kindWord[e.kind] || e.kind.replace(/_/g, ' ').toUpperCase(), etf: clock(Date.parse(e.created_at.replace(' ', 'T') + 'Z')), reason: explain(e), bg: l.bg, fg: l.fg };
-  });
-  if (!log.length) log = [{ verdict: 'QUIET', etf: '', reason: 'Nothing logged yet.', bg: tone.info.bg, fg: tone.info.fg }];
+  // The bot's own log: what it did and why, newest first. How an entry reads lives in log.js.
+  var logFilter = state.logFilter || 'all';
+  var log = (s.events || []).filter(function (e) { return LM_LOG.matches(e, logFilter); }).map(LM_LOG.row);
+  if (!log.length) log = [{ verdict: 'QUIET', etf: '', reason: logFilter === 'all' ? 'Nothing logged yet.' : 'Nothing of this kind in the last ' + (s.events || []).length + ' entries. View all looks further back.', bg: 'var(--surface-raised)', fg: 'var(--text)' }];
+  var logFilters = (s.logFilters || []).map(function (f) { return { label: f.label, on: logFilter === f.id ? 'true' : 'false', pick: function () { setState({ logFilter: f.id }); } }; });
+  var logFilterName = ((s.logFilters || []).filter(function (f) { return f.id === logFilter; })[0] || { label: 'All' }).label;
 
-  var news = (s.headlines || []).slice(0, 5).map(function (h) {
+  var news = (s.headlines || []).slice(0, 30).map(function (h) {
     var syms = [];
     try { syms = JSON.parse(h.symbols) || []; } catch (err) {}
     return { time: h.published_at ? clock(Date.parse(h.published_at)) : '', match: h.phrase, etfs: syms.slice(0, 4).join(' '), headline: h.headline };
@@ -695,16 +710,17 @@ function liveVals(s, v) {
     chip3: 'CLAUDE ' + usd(Math.round(Number(sc.month_cost_cents || 0))) + ' OF ' + usd(Number(set.claude_budget_cents || 0)).replace('.00', ''),
     dataChip: '', dataChipShow: 'none', paperBg: s.mode === 'live' ? 'transparent' : v.brand, paperFg: s.mode === 'live' ? 'var(--text-dim)' : 'var(--text-on-accent)', liveBg: s.mode === 'live' ? down : 'transparent', liveFg: s.mode === 'live' ? 'var(--text-on-accent)' : 'var(--text-dim)',
     resetShow: s.killSwitchTripped ? 'block' : 'none',
-    editLabel: state.editing ? 'Editing below' : 'Edit settings', formShow: state.editing ? 'flex' : 'none', formMsg: state.formMsg, formMsgColor: state.formOk ? up : down,
+    modalOpen: state.editing ? 'true' : 'false', settingsMsg: state.editing ? '' : state.formMsg, formMsg: state.editing ? state.formMsg : '', formMsgColor: state.formOk ? up : down,
     fields: FORM.map(function (f) {
       var rule = (s.editable || {})[f[0]] || {}, flag = rule.kind === 'flag', cents = /_cents$/.test(f[0]);
       var val = state.form[f[0]];
-      return { key: f[0], label: f[1], hint: f[2], type: flag ? 'checkbox' : 'number', prefix: cents ? '$' : '',
+      return { key: f[0], label: f[1], hint: f[2], type: flag ? 'checkbox' : 'number', prefix: cents ? '$' : '', prefixShow: cents ? 'inline' : 'none',
         value: flag ? 'on' : val, checked: flag && val === true ? 'checked' : '',
         min: flag ? '' : (cents ? rule.min / 100 : rule.min), max: flag ? '' : (cents ? rule.max / 100 : rule.max),
         cls: flag ? 'lm-check' : 'lm-input' };
     }),
-    briefTitle: 'Bot log', brief: log,
+    briefTitle: 'Bot log', brief: log, logToolsShow: 'flex', logFilters: logFilters, logFilterName: logFilterName,
+    logFiltersOpen: state.logFiltersOpen ? 'true' : 'false', logFiltersShow: state.logFiltersOpen ? 'flex' : 'none', toggleLogFilters: function () { setState({ logFiltersOpen: !state.logFiltersOpen }); },
     events: cal,
     news: news,
     days: dayList.map(function (val) { return { upH: (val > 0 ? Math.max(2, Math.round(val / dayMax * 70)) : 0) + 'px', downH: (val < 0 ? Math.max(2, Math.round(-val / dayMax * 70)) : 0) + 'px' }; }),
@@ -732,13 +748,12 @@ function liveVals(s, v) {
     }),
     driversNote: (s.drivers || []).length ? 'End-of-day readings from FRED, a day or so behind. Claude sees these with each daily call.'
       : s.driversReady ? 'No readings yet. They load from 6 AM Eastern, one a minute.' : 'No FRED key, so there are no number feeds.',
-    limits: [
-      { label: 'Bet size', value: usd(betCents).replace('.00', '') },
-      { label: 'Max open', value: String(maxOpen) },
-      { label: 'New bets a day', value: String(set.max_new_trades_per_day || NA) },
-      { label: 'Weekly loss limit', value: usd(Number(set.weekly_loss_limit_cents || 0)).replace('.00', '') },
-      { label: 'Kill switch', value: '-' + usd(Number(set.kill_switch_drawdown_cents || 0)).replace('.00', '') }
-    ]
+    // Every setting on the form, as it stands now. Switches read On or Off.
+    limits: FORM.map(function (f) {
+      var val = currentValue(f[0]);
+      if (typeof val === 'boolean') return { label: f[1], value: val ? 'On' : 'Off', color: val ? up : 'var(--text-dim)' };
+      return { label: f[1], value: /_cents$/.test(f[0]) ? usd(Math.round(val * 100)).replace('.00', '') : String(val), color: 'var(--text)' };
+    })
   };
 }
 function vals() {
@@ -763,7 +778,14 @@ function render() {
     function (_, list, as, inner) {
       return (look(v, list) || []).map(function (item) { var s = Object.assign({}, v); s[as] = item; return fill(inner, s); }).join('');
     });
-  document.getElementById('root').innerHTML = fill(html, v);
+  // The whole page is redrawn each time, so remember how far each scrolling list was scrolled and put it back.
+  var root = document.getElementById('root'), kept = {};
+  root.querySelectorAll('[data-scroll]').forEach(function (el) { kept[el.dataset.scroll] = el.scrollTop; });
+  root.innerHTML = fill(html, v);
+  root.querySelectorAll('[data-scroll]').forEach(function (el) { if (kept[el.dataset.scroll]) el.scrollTop = kept[el.dataset.scroll]; });
+  // A redraw rebuilds the dialog, so open it again. showModal() gives the blurred backdrop, Escape, and keeps focus inside.
+  var modal = root.querySelector('dialog[data-open="true"]');
+  if (modal && !modal.open) modal.showModal();
 }
 // Remember what is typed into the settings form, without redrawing the page under the cursor.
 ['input', 'change'].forEach(function (evt) {
@@ -772,7 +794,10 @@ function render() {
     if (key) state.form[key] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   });
 });
+// Escape, or a click on the blurred area outside the dialog, cancels the edit.
+document.getElementById('root').addEventListener('cancel', function (e) { e.preventDefault(); editCancel(); }, true);
 document.getElementById('root').addEventListener('click', function (e) {
+  if (e.target.tagName === 'DIALOG') return editCancel();
   var el = e.target.closest('[data-h]');
   if (el && handlers[el.dataset.h]) handlers[el.dataset.h]();
 });

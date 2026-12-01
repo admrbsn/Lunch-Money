@@ -7,10 +7,10 @@
   // The dashboard is plain static files. Anything under /api/ goes to the Worker.
   "assets": { "directory": "./dashboard", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
 
-  // Local dev uses a local SQLite copy, so the placeholder ID is fine until you run
-  // `npx wrangler d1 create lunch-money` and paste the real ID here.
+  // The real D1 database (created Nov 30). Local dev still uses a local SQLite copy
+  // under .wrangler/, so nothing you do locally touches it.
   "d1_databases": [
-    { "binding": "DB", "database_name": "lunch-money", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "lunch-money", "database_id": "86ab8c90-90f5-49ab-91b9-46a4b3ec7ad4", "migrations_dir": "migrations" }
   ],
 
   // Every minute. The Worker itself decides whether there is anything to do.

@@ -50,6 +50,7 @@ Local runs are paper mode only.
 - The **Pause** button is real: it saves to the database, logs the change, and the scheduled job respects it.
 - `GET /api/health`, `GET /api/state`, `POST /api/pause`.
 - `GET /api/check/alpaca`: confirms your Alpaca paper keys work (account, market clock, news) without showing them.
+- `GET /api/check/telegram`: walks Telegram setup (token, chat ID, test message) without showing the token.
 - The scheduled job records a heartbeat each minute.
 
 ## How it works
@@ -118,6 +119,7 @@ Every position has a stop, a target, and a 5-day time limit. Thresholds are plac
 | `src/lib/sizing.ts` | Bet sizing from risk per bet and stop distance |
 | `src/lib/watchlist.ts` | Headline keyword filter |
 | `src/lib/alpaca.ts` | Alpaca client (read-only so far) and the keys check |
+| `src/lib/telegram.ts` | Telegram client and the setup check |
 | `src/lib/ramp.ts` | The three ramp stages |
 | `src/lib/db.ts` | Settings, settings history, and event log helpers |
 | `migrations/` | Database tables and default settings |

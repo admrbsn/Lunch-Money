@@ -1,6 +1,7 @@
 import { checkAlpaca } from "./lib/alpaca";
 import { getSettings, logEvent, setSetting } from "./lib/db";
 import { stageFor } from "./lib/ramp";
+import { checkTelegram } from "./lib/telegram";
 
 // DB, ASSETS and MODE are typed from wrangler.jsonc (run `npm run types`).
 // Secrets come from .dev.vars locally and stay optional until each integration is built.
@@ -25,6 +26,12 @@ export default {
       // Open this in a browser after adding keys to .dev.vars. It never returns the keys.
       if (pathname === "/api/check/alpaca" && request.method === "GET") {
         const result = await checkAlpaca(env);
+        return json(result, result.ok ? 200 : 503);
+      }
+
+      // Walks Telegram setup step by step. Sends one test message once everything is set.
+      if (pathname === "/api/check/telegram" && request.method === "GET") {
+        const result = await checkTelegram(env);
         return json(result, result.ok ? 200 : 503);
       }
 

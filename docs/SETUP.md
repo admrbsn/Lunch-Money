@@ -29,7 +29,9 @@ Keys never go in chat or the repo: local dev uses `.dev.vars`, production uses `
 ## 4. Telegram
 
 - [ ] Message @BotFather, send `/newbot`, save the bot token
-- [ ] Send the new bot any message, then get the chat ID
+- [ ] Put the token in `.dev.vars` as `TELEGRAM_BOT_TOKEN`
+- [ ] Send the new bot any message, then open http://localhost:8787/api/check/telegram to get the chat ID
+- [ ] Put the chat ID in `.dev.vars`, restart, and reload that page for a test message
 - [ ] Point the bot's webhook at the Worker URL with a secret token
 
 ## 5. Data and AI keys

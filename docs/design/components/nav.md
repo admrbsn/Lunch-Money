@@ -15,7 +15,7 @@ a11y:
   known_gaps:
     - aria-current does not move as you scroll; it always marks Overview.
 prohibited:
-  - The transparent logo on the dark page (its charcoal outlines vanish; use the pink tile)
+  - The pink tile logo in the nav (it is the tab icon only; the nav uses the mark with no background)
   - Recoloring, cropping or restyling the logo
 examples:
   - dashboard/index.html

@@ -33,8 +33,8 @@ when anything uses a token that does not exist.
 | `--color-info` | Teal | A second series, a tag, the focus ring | A gain |
 | `--color-warn` | Orange | Needs attention, not a loss | A loss |
 
-Pink is both the brand's main color and the loss color. The logo tile is the only place
-pink appears as pure brand. Everywhere else on the page, pink means loss or stop.
+Pink is both the brand's main color and the loss color. The tab icon is the only place
+pink appears as pure brand. On the page itself, pink always means loss or stop.
 
 ## Rules
 

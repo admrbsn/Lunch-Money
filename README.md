@@ -6,16 +6,18 @@ It's a fun experiment with money I can afford to lose, not an income plan. Nothi
 
 ## Status
 
-**Phase 1, in progress.** The local dev environment, database tables, bet sizing, and headline filter are built and tested. The bot cannot place a trade yet: there are no broker, Telegram, or Claude calls.
+**The first backtest failed the gate.** All three rule sets that could be tested lost money on held-back data (2022 onward), while buy and hold of the same ETFs made about 9.5% a year. See [`docs/backtest-results.md`](docs/backtest-results.md). No money goes live on these rules.
+
+The bot is **switched off by default** and cannot place a trade yet: the order code exists but nothing calls it.
 
 | Phase | What | State |
 |---|---|---|
-| 1 | Skeleton: Worker, database, Alpaca paper client, Telegram alerts | In progress |
-| 2 | Guardrails: risk sizing, loss limits, kill switch, approvals | Sizing done |
-| 3 | Backtest gate: no edge on held-back data means stop or rethink | Not started |
+| 1 | Skeleton: Worker, database, Alpaca client, Telegram alerts | Done |
+| 2 | Guardrails: master switch, entry and exit checks, kill switch, sizing | Built and tested; not yet wired to orders |
+| 3 | Backtest gate | Run on Nov 30, 2026: **failed** |
 | 4 | Dashboard on real data | Design done, sample data |
 | 5 | Paper trade 2 to 4 weeks | Not started |
-| 6 | Live at ramp stage 1 | Not started |
+| 6 | Live at ramp stage 1 | Blocked by the gate |
 | 7 | Review after 40+ closed trades or 3 months | Not started |
 
 ## Run it locally
@@ -46,12 +48,28 @@ Local runs are paper mode only.
 
 ### What works today
 
-- The dashboard loads, on sample data.
-- The **Pause** button is real: it saves to the database, logs the change, and the scheduled job respects it.
-- `GET /api/health`, `GET /api/state`, `POST /api/pause`.
+- The dashboard loads, on sample data, and shows whether the bot is switched off, paused, or running.
+- The **Pause** button is real: it saves to the database, sends a Telegram alert, and the scheduled job respects it.
+- `GET /api/health`, `GET /api/state`, `POST /api/pause`, `POST /api/kill-switch/reset`.
 - `GET /api/check/alpaca`: confirms your Alpaca paper keys work (account, market clock, news) without showing them.
 - `GET /api/check/telegram`: walks Telegram setup (token, chat ID, test message) without showing the token.
-- The scheduled job records a heartbeat each minute.
+- **The backtest:** open http://localhost:8787/backtest.html. It pulls about ten years of daily prices with your Alpaca keys and judges each rule set. It only runs locally.
+- The scheduled job records a heartbeat each minute. When switched on, it also tracks the book and the kill switch.
+
+## The switches
+
+There are four, from broadest to narrowest. The bot acts only when all of them allow it.
+
+| Switch | Where | Default | What it does |
+|---|---|---|---|
+| `BOT_ENABLED` | `wrangler.jsonc` vars, or `.dev.vars` locally | `false` | Master switch. While off, the job only records a heartbeat. A fresh deploy is always off. |
+| Pause | Dashboard button (database) | not paused | Quick runtime stop. |
+| Kill switch | Trips itself (database) | not tripped | Trips when the book falls $300 below its peak. Stays tripped until a human resets it, and the bot stays paused after the reset. |
+| `MODE` + `ALLOW_LIVE` | `wrangler.jsonc` vars | `paper`, `false` | Real money needs **both** `MODE="live"` and `ALLOW_LIVE="true"`. Anything else is paper. |
+
+To let the local bot run its checks and send alerts, set `BOT_ENABLED=true` in `.dev.vars` and restart.
+
+In paper mode Alpaca hands out $100,000. The bot ignores that balance and keeps score against its own $2,500 book, so paper results look like live ones would.
 
 ## How it works
 
@@ -103,7 +121,7 @@ Every position has a stop, a target, and a 5-day time limit. Thresholds are plac
 
 ## Safety rules the code follows
 
-- Paper mode until the backtest and paper gates pass.
+- Switched off by default. Paper mode until the backtest and paper gates pass.
 - Limit orders only.
 - Any database, data, or API error means "don't trade," and gets logged.
 - No trading on stale data.
@@ -116,18 +134,25 @@ Every position has a stop, a target, and a 5-day time limit. Thresholds are plac
 | Path | What's there |
 |---|---|
 | `src/index.ts` | The Worker: dashboard API and the scheduled job |
+| `src/lib/switches.ts` | The on/off switches |
+| `src/lib/guardrails.ts` | Every reason the bot must not act: entry checks, exit checks, kill switch |
+| `src/lib/rules.ts` | The trading rules, shared by the backtest and the live bot |
+| `src/lib/backtest.ts`, `backtest-report.ts` | Backtest engine and report |
+| `src/lib/notify.ts` | Telegram alerts that never break the job that raised them |
 | `src/lib/sizing.ts` | Bet sizing from risk per bet and stop distance |
 | `src/lib/watchlist.ts` | Headline keyword filter |
-| `src/lib/alpaca.ts` | Alpaca client (read-only so far) and the keys check |
+| `src/lib/alpaca.ts` | Alpaca client: account, clock, news, daily bars, limit orders, keys check |
 | `src/lib/telegram.ts` | Telegram client and the setup check |
 | `src/lib/ramp.ts` | The three ramp stages |
 | `src/lib/db.ts` | Settings, settings history, and event log helpers |
 | `migrations/` | Database tables and default settings |
 | `dashboard/index.html` | The dashboard: one file, one template, a tiny renderer |
+| `dashboard/backtest.html` | The backtest report page |
 | `config/watchlist.json` | 271 keyword phrases in five groups, plus a mute list |
 | `config/sources.json` | Feeds, expert sources, and number alerts (links filled in as each is verified) |
 | `test/` | Tests for sizing, the headline filter, and the Worker |
 | `docs/plan.md` | The full plan and strategy |
+| `docs/backtest-results.md` | What the backtest found |
 | `docs/SETUP.md` | Account setup checklist |
 | `PLAN.md` | One-page plan summary |
 | `wrangler.jsonc` | Worker config: database, schedule, static files |
@@ -144,6 +169,7 @@ Use Alpaca **paper** keys until the go-live gates pass.
 ## Docs
 
 - Full plan and strategy: [`docs/plan.md`](docs/plan.md)
+- Backtest results: [`docs/backtest-results.md`](docs/backtest-results.md)
 - Setup checklist: [`docs/SETUP.md`](docs/SETUP.md)
 - Live plan doc (source of truth for decisions): https://claude.ai/artifact/G9Q1EHPUFJw6qqwrnsq9vu
 - Dashboard design canvas: https://claude.ai/artifact/D5BphCnAUXuWXWDzSghUuU

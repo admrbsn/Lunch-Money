@@ -82,8 +82,8 @@
 </sc-for>
 </div>
 </div>
-<div style="position: relative">
-<svg viewBox="0 0 1200 240" preserveAspectRatio="none" role="img" aria-label="Sample chart: the bot's line ends above the buy and hold line" style="width: 100%; height: 240px; display: block">
+<div style="position: relative; flex: 1 1 170px; min-height: 170px">
+<svg viewBox="0 0 1200 240" preserveAspectRatio="none" role="img" aria-label="Sample chart: the bot's line ends above the buy and hold line" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block">
 <defs><linearGradient id="lmfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{up}}" stop-opacity="0.28"></stop><stop offset="1" stop-color="{{up}}" stop-opacity="0"></stop></linearGradient></defs>
 <line x1="0" y1="60" x2="1200" y2="60" stroke="var(--surface-raised)" stroke-width="1"></line>
 <line x1="0" y1="120" x2="1200" y2="120" stroke="var(--surface-raised)" stroke-width="1"></line>
@@ -96,16 +96,16 @@
 <div style="position: absolute; right: {{eqTipRight}}; top: 2px; padding: 8px 12px; border-radius: 10px; background: var(--surface-raised); border: 1px solid var(--line-strong); box-shadow: 0 10px 20px -8px rgba(0,0,0,0.8); font-family: var(--font-mono); font-size: 12px"><span style="color: {{eqTipColor}}">{{eqTip}}</span> <span style="color: var(--text-muted)">{{eqTipDate}}</span></div>
 </div>
 <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)"><span>{{ax0}}</span><span>{{ax1}}</span><span>{{ax2}}</span><span>{{ax3}}</span><span>{{ax4}}</span></div>
-<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line-row)">
+<div style="display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line-row)">
 <div style="display: flex; justify-content: space-between"><span class="lm-label">Drop from peak</span><span style="font-family: var(--font-mono); font-size: 11px; color: {{down}}">{{ddWorst}}</span></div>
-<svg viewBox="0 0 1200 44" preserveAspectRatio="none" role="img" aria-label="Sample chart: drop from the account's peak over the month" style="width: 100%; height: 44px; display: block"><polygon fill="{{down}}" fill-opacity="0.3" stroke="{{down}}" stroke-width="2" points="{{ddArea}}"></polygon></svg>
+<svg viewBox="0 0 1200 44" preserveAspectRatio="none" role="img" aria-label="Sample chart: drop from the account's peak over the month" style="width: 100%; height: 28px; display: block"><polygon fill="{{down}}" fill-opacity="0.3" stroke="{{down}}" stroke-width="2" points="{{ddArea}}"></polygon></svg>
 </div>
 </div>
 
 <div class="lm-card lm-card--glow" style="flex: 1 1 300px">
 <div class="lm-label">Win rate</div>
 <div style="display: flex; align-items: baseline; gap: 10px"><span class="lm-stat">{{winRate}}<span class="lm-stat-unit">{{winUnit}}</span></span><span style="font-size: 14px; color: var(--text-body)">{{winOf}}</span></div>
-<div role="img" aria-label="Sample chart: bets won each week, best in the latest week" style="display: flex; align-items: flex-end; gap: 10px; height: 110px">
+<div role="img" aria-label="Sample chart: bets won each week, best in the latest week" style="display: flex; align-items: flex-end; gap: 10px; height: 76px">
 <sc-for list="{{weeks}}" as="w" hint-placeholder-count="4">
 <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: flex-end; height: 100%">
 <div style="width: 100%; height: {{w.h}}; border-radius: 12px 12px 6px 6px; background: {{w.bg}}; border: 1px solid var(--line-control); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08)"></div>
@@ -113,9 +113,11 @@
 </div>
 </sc-for>
 </div>
+<div style="border-top: 1px solid var(--line-row); padding-top: 10px">
 <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
-<div style="display: flex; justify-content: space-between; align-items: baseline; padding-top: 12px; border-top: 1px solid var(--line-row)"><span style="font-size: 14px; color: var(--text-body)">{{k.label}}</span><span style="font-family: var(--font-mono); font-size: 15px; color: {{k.color}}">{{k.value}}</span></div>
+<div class="lm-row" style="display: flex; justify-content: space-between; align-items: baseline; padding-top: 8px; padding-bottom: 8px"><span>{{k.label}}</span><span style="font-family: var(--font-mono); color: {{k.color}}">{{k.value}}</span></div>
 </sc-for>
+</div>
 </div>
 </section>
 
@@ -462,7 +464,7 @@ const rules = [
 const dayVals = [2.1, -3.4, 4.8, 1.2, -7.2, 3.3, 5.6, -1.8, 8.9, 2.4, -4.1, 0.9, 3.7, -2.6, 6.2, 1.5, -5.3, 4.4, -0.8, 6.4];
 const days = dayVals.map((v) => ({ upH: (v > 0 ? Math.round(v / 8.9 * 70) : 0) + 'px', downH: (v < 0 ? Math.round(-v / 8.9 * 70) : 0) + 'px' }));
 const etfs = [['JETS', 9.4], ['XLE', 6.2], ['ITB', 5.3], ['KRE', 3.1], ['XRT', 1.2], ['XOP', -2.1]].map(([etf, v]) => ({ etf, w: Math.round(Math.abs(v) / 9.4 * 100) + '%', color: v < 0 ? down : up, net: (v < 0 ? '-$' : '+$') + Math.abs(v).toFixed(2) }));
-const weeks = [['WK 1', 2], ['WK 2', 3], ['WK 3', 3], ['WK 4', 4]].map(([label, n], i) => ({ label, h: (n * 20) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : 'var(--surface-raised)' }));
+const weeks = [['WK 1', 2], ['WK 2', 3], ['WK 3', 3], ['WK 4', 4]].map(([label, n], i) => ({ label, h: (n * 13) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : 'var(--surface-raised)' }));
 const paused = state.paused;
 // From the Worker when served by it; a simple guess when opened as a plain file.
 const botStatus = state.botStatus || (paused ? 'paused' : 'running');
@@ -693,7 +695,7 @@ function liveVals(s, v) {
     ddWorst: 'WORST ' + (worst ? signed(-worst) : '$0.00'), ddArea: ddPts.join(' '),
     winRate: closed.length ? String(Math.round(wins.length / closed.length * 100)) : NA, winUnit: closed.length ? '%' : '',
     winOf: closed.length ? wins.length + ' of ' + closed.length + ' bets' : 'No closed bets yet',
-    weeks: weekWins.map(function (n, i) { return { label: i === 3 ? 'THIS WK' : (3 - i) + ' AGO', h: Math.max(4, Math.round(n / weekMax * 100)) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : 'var(--surface-raised)' }; }),
+    weeks: weekWins.map(function (n, i) { return { label: i === 3 ? 'THIS WK' : (3 - i) + ' AGO', h: Math.max(4, Math.round(n / weekMax * 52)) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : 'var(--surface-raised)' }; }),
     kpis: [
       { label: 'Average win', value: avgWin === null ? NA : signed(avgWin), color: avgWin === null ? quiet : up },
       { label: 'Average loss', value: avgLoss === null ? NA : signed(avgLoss), color: avgLoss === null ? quiet : down },

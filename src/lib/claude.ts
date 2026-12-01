@@ -102,7 +102,7 @@ const TOOL = {
 } as const;
 
 export function buildPrompt(date: string, packets: Packet[], maxPicks: number): string {
-  return `Today is ${date}. You may pick at most ${maxPicks} today. Here are today's candidates.\n\n${JSON.stringify(packets, null, 1)}\n\nMake the call with the submit_call tool.`;
+  return `Today is ${date}. You may pick at most ${maxPicks} today. Here are today's candidates.\n\n${JSON.stringify(packets, null, 1)}\n\nAnswer only by calling the submit_call tool, exactly once. Do not answer in plain text.`;
 }
 
 /** Checks Claude's answer against what was asked. Anything off becomes "no bet" rather than a guess. */
@@ -143,8 +143,11 @@ export function parseCall(input: unknown, symbols: string[], maxPicks = 1): Dail
 }
 
 export class ClaudeError extends Error {
-  constructor(public status: number) {
-    super(`Claude request failed with HTTP ${status}`);
+  constructor(
+    public status: number,
+    detail = "",
+  ) {
+    super(`Claude request failed with HTTP ${status}${detail ? `: ${detail}` : ""}`);
   }
 }
 
@@ -154,17 +157,24 @@ export async function askClaude(apiKey: string, model: string, date: string, pac
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
       model,
-      max_tokens: 2500,
+      // Room for the model's own thinking as well as the answer.
+      max_tokens: 8000,
       system: SYSTEM,
       tools: [TOOL],
-      tool_choice: { type: "tool", name: TOOL.name },
+      // Current models refuse a forced tool call (HTTP 400), so the tool is offered and the prompt asks for it.
+      // An answer that does not use the tool counts as a failed try.
+      tool_choice: { type: "auto" },
       messages: [{ role: "user", content: buildPrompt(date, packets, maxPicks) }],
     }),
   });
-  // Errors carry the status only, never the key or the response body.
-  if (!res.ok) throw new ClaudeError(res.status);
+  // Errors carry the status and Anthropic's own short reason, never the key.
+  if (!res.ok) {
+    const reason = await res.json().then((b) => String((b as { error?: { message?: string } }).error?.message ?? "").slice(0, 200)).catch(() => "");
+    throw new ClaudeError(res.status, reason);
+  }
   const body = (await res.json()) as { model?: string; content?: { type: string; input?: unknown }[]; usage?: { input_tokens?: number; output_tokens?: number } };
   const tool = (body.content ?? []).find((b) => b.type === "tool_use");
+  if (!tool) throw new Error("Claude answered without using the call form");
   return {
     call: parseCall(tool?.input, packets.map((p) => p.symbol), maxPicks),
     model: body.model ?? model,

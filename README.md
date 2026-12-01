@@ -2,7 +2,7 @@
 
 A small-bets trading bot experiment. Many small directional bets across six sector ETFs, with hard risk limits and a human in the approval seat.
 
-- Plan and strategy: https://claude.ai/artifact/G9Q1EHPUFJw6qqwrnsq9vu
+- Full plan and strategy: `docs/plan.md` (live doc: https://claude.ai/artifact/G9Q1EHPUFJw6qqwrnsq9vu)
 - Dashboard: `dashboard/index.html` (open it in a browser; sample data for now)
 - Dashboard design canvas: https://claude.ai/artifact/D5BphCnAUXuWXWDzSghUuU
 - Plan summary: `PLAN.md`
@@ -44,6 +44,7 @@ Local runs are paper mode only. No broker or Telegram calls exist yet.
 | `dashboard/` | The dashboard page |
 | `config/watchlist.json` | Keywords the filter uses |
 | `config/sources.json` | Feeds, expert sources, and number alerts (URLs filled in as each is verified) |
+| `docs/plan.md` | The full plan and strategy |
 | `docs/SETUP.md` | Account setup checklist |
 | `test/` | Tests |
 

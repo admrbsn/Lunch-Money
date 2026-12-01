@@ -1,6 +1,6 @@
 # Lunch Money: Plan (summary)
 
-The full plan lives in the doc: https://claude.ai/artifact/G9Q1EHPUFJw6qqwrnsq9vu
+The full plan is in `docs/plan.md` (live doc: https://claude.ai/artifact/G9Q1EHPUFJw6qqwrnsq9vu).
 This file is the short version, current as of Nov 30, 2026.
 
 ## What it is

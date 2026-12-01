@@ -30,7 +30,8 @@ export interface EngineCtx {
   settings: Record<string, unknown>;
   /** Starting capital plus realized profit and loss. */
   bookEquityCents: number;
-  notify(kind: string, text: string, level?: "info" | "warn" | "error"): Promise<unknown>;
+  /** `buttons` adds tappable Telegram buttons under the message, one row per inner list. */
+  notify(kind: string, text: string, level?: "info" | "warn" | "error", buttons?: Button[][]): Promise<unknown>;
 }
 
 interface TradeRow {
@@ -50,7 +51,10 @@ interface TradeRow {
   stop_pct: number | null;
   max_hold_days: number | null;
   label: string | null;
+  close_requested: number;
 }
+
+export type Button = { text: string; data: string };
 
 /** A request to open a position. Every one goes through the guardrails. */
 export interface EntryPlan {
@@ -143,7 +147,7 @@ async function syncOrders(c: EngineCtx): Promise<void> {
           .prepare("UPDATE trades SET status = 'open', qty = ?, entry_cents = ?, stop_cents = ?, notional_cents = ?, broker_order_id = ?, opened_at = ? WHERE id = ?")
           .bind(filled, entryCents, stopCents, notional, order.id, nowIso, t.id)
           .run();
-        await c.notify("trade_opened", `BOUGHT ${filled} ${t.symbol} at ${money(entryCents)} (${money(notional)}). ${t.label ?? "Rule C: uptrend, 3 down closes"}. Stop ${money(stopCents)}. ${c.mode.toUpperCase()}.`);
+        await c.notify("trade_opened", `BOUGHT ${filled} ${t.symbol} at ${money(entryCents)} (${money(notional)}). ${t.label ?? "Rule C: uptrend, 3 down closes"}. Stop ${money(stopCents)}. ${c.mode.toUpperCase()}.`, "info", [[{ text: `Sell ${t.symbol} now`, data: `sell:${t.id}` }]]);
       } else {
         await c.db.prepare("UPDATE trades SET status = 'cancelled', exit_reason = 'unfilled', broker_order_id = ?, closed_at = ? WHERE id = ?").bind(order.id, nowIso, t.id).run();
         await logEvent(c.db, "info", "entry_unfilled", { symbol: t.symbol, orderStatus: order.status });
@@ -191,7 +195,7 @@ async function manageExits(c: EngineCtx, minutesToClose: number): Promise<void> 
     const held = t.opened_at ? tradingDaysHeld(new Date(t.opened_at), c.now) : 0;
     const maxHold = t.max_hold_days ?? C.maxHoldDays;
     const lastDay = held >= maxHold - 1 && minutesToClose <= C.timeExitMinutesBeforeClose;
-    const reason = t.stop_cents !== null && p.price * 100 <= t.stop_cents ? "stop" : lastDay || held >= maxHold ? "time" : null;
+    const reason = t.close_requested ? "manual" : t.stop_cents !== null && p.price * 100 <= t.stop_cents ? "stop" : lastDay || held >= maxHold ? "time" : null;
     if (reason) await sendExit(c, t, reason, p.price);
   }
 }
@@ -317,8 +321,9 @@ async function scanStep(c: EngineCtx): Promise<void> {
 /** Sizes a position, runs every guardrail, and only then sends the order. Used by every kind of bet. */
 export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<EntryResult> {
   const stage = stageFor(Number(c.settings.ramp_stage));
+  const betCents = Number(c.settings.position_cents ?? stage.positionCents);
   const priceCents = price * 100;
-  const qty = Math.floor((stage.positionCents / priceCents) * 1000) / 1000;
+  const qty = Math.floor((betCents / priceCents) * 1000) / 1000;
   const notional = Math.round(qty * priceCents);
 
   const now = c.now.getTime();
@@ -355,7 +360,7 @@ export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<
     openDelayMinutes: Number(c.settings.open_delay_minutes ?? 15),
     allowedSymbols: Array.isArray(c.settings.allowed_symbols) ? (c.settings.allowed_symbols as string[]) : [],
     sleeves: (c.settings.sleeves ?? {}) as Record<string, boolean>,
-    maxPositionCents: stage.positionCents,
+    maxPositionCents: betCents,
   };
 
   const verdict = checkEntry(state, limits, { symbol: e.symbol, side: "long", sleeve: e.sleeve, notionalCents: notional, dataAgeDays: e.dataAgeDays });

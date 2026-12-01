@@ -34,11 +34,12 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 <div style="margin-top: 18px; padding-top: 18px; border-top: 1px solid #262A21; display: flex; flex-direction: column; gap: 12px">
 <div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase; padding: 0 10px">Mode</div>
 <div style="display: flex; gap: 6px; padding: 4px; background: #0B0C09; border: 1px solid #262A21; border-radius: 12px">
-<button aria-pressed="true" style="flex: 1 1 0; min-height: 40px; border: 0; border-radius: 9px; background: {{up}}; color: #0B0C0A; font-family: 'Martian Mono', monospace; font-size: 11px; font-weight: 700">PAPER</button>
-<button aria-pressed="false" style="flex: 1 1 0; min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: #C9CDBD; font-family: 'Martian Mono', monospace; font-size: 11px">LIVE</button>
+<span title="Set in the config file, not here" style="flex: 1 1 0; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: {{paperBg}}; color: {{paperFg}}; font-family: 'Martian Mono', monospace; font-size: 11px; font-weight: 700">PAPER</span>
+<span title="Set in the config file, not here" style="flex: 1 1 0; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: {{liveBg}}; color: {{liveFg}}; font-family: 'Martian Mono', monospace; font-size: 11px; font-weight: 700">LIVE</span>
 </div>
 <button onClick="{{togglePause}}" style="min-height: 44px; border-radius: 12px; border: 1px solid {{down}}; background: transparent; color: {{down}}; font-weight: 600; font-size: 14px">{{pauseLabel}}</button>
-<div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #333829; color: #C9CDBD; white-space: nowrap; text-align: center">SAMPLE DATA</div>
+<button onClick="{{resetKill}}" style="display: {{resetShow}}; min-height: 44px; border-radius: 12px; border: 0; background: {{down}}; color: #0B0C0A; font-weight: 700; font-size: 14px">Reset kill switch</button>
+<div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #333829; color: #C9CDBD; white-space: nowrap; text-align: center">{{dataChip}}</div>
 </div>
 </nav>
 
@@ -47,12 +48,12 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 <header id="overview" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 6px 4px 0">
 <div style="display: flex; flex-direction: column; gap: 4px">
 <h1 style="margin: 0; font-size: 24px; font-weight: 600">Overview</h1>
-<div style="font-size: 14px; color: #9BA08F">Monday, November 30. Market closed. Next decision after tomorrow's close.</div>
+<div style="font-size: 14px; color: #9BA08F">{{subtitle}}</div>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #333829; color: #C9CDBD; white-space: nowrap; border-color: {{statusColor}}; color: {{statusColor}}">{{statusLabel}}</span>
-<span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #333829; color: #C9CDBD; white-space: nowrap">SHORTING ON</span>
-<span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #333829; color: #C9CDBD; white-space: nowrap">CLAUDE $1.12 OF $5</span>
+<span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #333829; color: #C9CDBD; white-space: nowrap">{{chip2}}</span>
+<span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #333829; color: #C9CDBD; white-space: nowrap">{{chip3}}</span>
 </div>
 </header>
 
@@ -80,10 +81,9 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center">
 <div style="display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0; font-size: 17px; font-weight: 600">{{eqTitle}}</h2><div style="display: flex; gap: 16px; font-family: 'Martian Mono', monospace; font-size: 10.5px; color: #C9CDBD"><span><span style="color: {{up}}">&#9632;</span> Lunch Money</span><span style="display: {{holdShow}}"><span style="color: #6FD3FF">&#9632;</span> Buy and hold</span></div></div>
 <div style="display: flex; gap: 4px; padding: 4px; background: #0B0C09; border: 1px solid #262A21; border-radius: 999px">
-<button aria-pressed="false" style="min-width: 44px; min-height: 32px; border: 0; border-radius: 999px; background: transparent; color: #C9CDBD; font-family: 'Martian Mono', monospace; font-size: 11px">1W</button>
-<button aria-pressed="true" style="min-width: 44px; min-height: 32px; border: 0; border-radius: 999px; background: {{up}}; color: #0B0C0A; font-family: 'Martian Mono', monospace; font-size: 11px; font-weight: 700">1M</button>
-<button aria-pressed="false" style="min-width: 44px; min-height: 32px; border: 0; border-radius: 999px; background: transparent; color: #C9CDBD; font-family: 'Martian Mono', monospace; font-size: 11px">3M</button>
-<button aria-pressed="false" style="min-width: 44px; min-height: 32px; border: 0; border-radius: 999px; background: transparent; color: #C9CDBD; font-family: 'Martian Mono', monospace; font-size: 11px">ALL</button>
+<sc-for list="{{ranges}}" as="r" hint-placeholder-count="4">
+<button onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="min-width: 44px; min-height: 32px; border: 0; border-radius: 999px; background: {{r.bg}}; color: {{r.fg}}; font-family: 'Martian Mono', monospace; font-size: 11px; font-weight: {{r.weight}}">{{r.label}}</button>
+</sc-for>
 </div>
 </div>
 <div style="position: relative">
@@ -150,7 +150,7 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 </div>
 <div style="overflow-x: auto">
 <table>
-<thead><tr><th>ETF</th><th>Side</th><th>Rule</th><th>Size</th><th>Stop</th><th>Target</th><th>{{dayHead}}</th><th style="text-align: right; padding-right: 0">P/L</th></tr></thead>
+<thead><tr><th>ETF</th><th>Side</th><th>Rule</th><th>Size</th><th>Stop</th><th>Target</th><th>{{dayHead}}</th><th style="text-align: right">P/L</th><th style="padding-right: 0"></th></tr></thead>
 <tbody>
 <sc-for list="{{bets}}" as="b" hint-placeholder-count="3">
 <tr>
@@ -161,7 +161,8 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 <td style="font-family: 'Martian Mono', monospace">{{b.stop}}</td>
 <td style="font-family: 'Martian Mono', monospace">{{b.target}}</td>
 <td style="font-family: 'Martian Mono', monospace; color: #C9CDBD">{{b.day}}</td>
-<td style="font-family: 'Martian Mono', monospace; text-align: right; padding-right: 0; color: {{b.plColor}}">{{b.pl}}</td>
+<td style="font-family: 'Martian Mono', monospace; text-align: right; color: {{b.plColor}}">{{b.pl}}</td>
+<td style="text-align: right; padding-right: 0"><button onClick="{{b.sell}}" style="display: {{b.sellShow}}; min-height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid {{b.sellColor}}; background: transparent; color: {{b.sellColor}}; font-size: 12px; font-weight: 600; white-space: nowrap">{{b.sellLabel}}</button></td>
 </tr>
 </sc-for>
 </tbody>
@@ -294,7 +295,25 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 <div style="font-family: 'Martian Mono', monospace; font-size: 20px">{{l.value}}</div>
 </div>
 </sc-for>
-<a href="#settings" style="margin-left: auto; min-height: 44px; display: flex; align-items: center; padding: 0 18px; border-radius: 12px; background: {{up}}; color: #0B0C0A; font-weight: 600; font-size: 14px">Edit settings</a>
+<button onClick="{{editOpen}}" style="margin-left: auto; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: {{up}}; color: #0B0C0A; font-weight: 600; font-size: 14px">{{editLabel}}</button>
+</section>
+
+<section id="edit" style="display: {{formShow}}; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #171A14 0%, #0F110D 100%); border: 1px solid #262A21; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0; font-size: 17px; font-weight: 600">Edit settings</h2><div style="font-size: 13px; color: #9BA08F">Changes apply to the next bet. Every change is saved to the history and sent to Telegram.</div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<sc-for list="{{fields}}" as="f" hint-placeholder-count="8">
+<label style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">{{f.label}}</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="font-family: 'Martian Mono', monospace; color: #9BA08F">{{f.prefix}}</span><input data-key="{{f.key}}" type="{{f.type}}" value="{{f.value}}" {{f.checked}} min="{{f.min}}" max="{{f.max}}" step="1" style="{{f.style}}"></span>
+<span style="font-size: 12px; color: #9BA08F">{{f.hint}}</span>
+</label>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+<button onClick="{{editSave}}" style="min-height: 44px; padding: 0 22px; border: 0; border-radius: 12px; background: {{up}}; color: #0B0C0A; font-weight: 700; font-size: 14px">Save changes</button>
+<button onClick="{{editCancel}}" style="min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid #333829; background: transparent; color: #C9CDBD; font-weight: 600; font-size: 14px">Cancel</button>
+<span style="font-size: 14px; color: {{formMsgColor}}">{{formMsg}}</span>
+</div>
 </section>
 
 </main>
@@ -302,13 +321,14 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 </script>
 <script>
 // State the page can change. Later this comes from the Worker's API.
-var state = { tab: 'open', paused: false };
+var state = { tab: 'open', paused: false, range: 'ALL', editing: false, form: {}, formMsg: '', formOk: false, confirmSell: null };
 function setState(patch) { Object.assign(state, patch); render(); }
 
 // When served by the Worker (npm run dev), the pause switch is real and saved in the database.
 // Opened as a plain file, the fetch fails and the button just toggles on screen.
 var live = false;
 function loadState() {
+  if (state.editing) return; // never redraw the form while someone is typing in it
   fetch('/api/state')
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
     .then(function (s) { live = true; setState({ paused: s.paused, botStatus: s.status, live: s }); })
@@ -321,6 +341,61 @@ function togglePause() {
   fetch('/api/pause', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ paused: next }) })
     .then(function (r) { if (!r.ok) throw new Error(); loadState(); })
     .catch(function () { setState({ paused: !next }); });
+}
+
+function post(path, body) {
+  return fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Request failed'); return j; }); });
+}
+function resetKill() {
+  if (!live) return;
+  post('/api/kill-switch/reset').then(loadState).catch(function () {});
+}
+// Selling takes two clicks on the same button, so a stray click never sells anything.
+function sell(id) {
+  if (state.confirmSell !== id) return setState({ confirmSell: id });
+  setState({ confirmSell: null });
+  post('/api/trades/' + id + '/close').then(loadState).catch(function () {});
+}
+// Money settings are shown in dollars and stored in cents.
+var FORM = [
+  ['position_cents', 'Bet size', 'Dollars per bet.'],
+  ['max_open', 'Max open positions', 'Across both kinds of bet.'],
+  ['max_new_trades_per_day', 'Rule C bets a day', '0 stops new rule C bets.'],
+  ['news_bets_per_day', 'News bets a day', "The most Claude may pick. 0 stops them."],
+  ['weekly_loss_limit_cents', 'Weekly loss limit', 'No new bets for the week once lost.'],
+  ['kill_switch_drawdown_cents', 'Kill switch drop', 'Below the peak. Stops new bets until reset.'],
+  ['claude_budget_cents', 'Claude monthly budget', 'Calls stop for the month once reached.'],
+  ['rule_c_on', 'Rule C', 'The mechanical ETF dip rule.'],
+  ['news_bets_on', 'News bets', "Claude's daily call."],
+  ['approve_news_bets', 'Approve news bets', 'On: each pick waits for your tap in Telegram.']
+];
+function currentValue(key) {
+  var set = (state.live && state.live.settings) || {};
+  if (key === 'rule_c_on') return (set.sleeves || {}).rule_c === true;
+  if (key === 'news_bets_on') return (set.sleeves || {}).news_bet === true;
+  if (key === 'approve_news_bets') return set.approve_news_bets === true;
+  return /_cents$/.test(key) ? Number(set[key] || 0) / 100 : Number(set[key] || 0);
+}
+function editOpen() {
+  if (!live || !state.live) return setState({ formMsg: 'Settings can be edited when the page is served by the bot.', formOk: false });
+  var form = {};
+  FORM.forEach(function (f) { form[f[0]] = currentValue(f[0]); });
+  setState({ editing: true, form: form, formMsg: '', formOk: false });
+}
+function editCancel() { setState({ editing: false, formMsg: '' }); loadState(); }
+function editSave() {
+  var changes = {};
+  FORM.forEach(function (f) {
+    var key = f[0], now = state.form[key], was = currentValue(key);
+    if (typeof was === 'boolean') { if (now !== was) changes[key] = now === true; return; }
+    if (String(now).trim() === '' || Number(now) === was) return;
+    changes[key] = /_cents$/.test(key) ? Math.round(Number(now) * 100) : Number(now);
+  });
+  if (!Object.keys(changes).length) return setState({ formMsg: 'Nothing changed.', formOk: false });
+  post('/api/settings', { changes: changes })
+    .then(function () { state.editing = false; state.formMsg = 'Saved.'; state.formOk = true; loadState(); })
+    .catch(function (e) { setState({ formMsg: e.message, formOk: false }); });
 }
 
 // Everything the template shows. Replace with fetch('/api/...') results later.
@@ -340,7 +415,7 @@ const closed = [
 { etf: 'JETS', name: 'Airlines', side: 'LONG', rule: 'Driver lag', size: '$99.90', stop: '-3.5%', target: '+4%', day: 'Hit target', pl: '+$4.00' }
 ];
 const tab = state.tab;
-const bets = (tab === 'open' ? open : closed).map((b) => ({ ...b, sideColor: b.side === 'LONG' ? up : down, plColor: pl(b.pl) }));
+const bets = (tab === 'open' ? open : closed).map((b) => ({ ...b, sideColor: b.side === 'LONG' ? up : down, plColor: pl(b.pl), sellShow: 'none' }));
 const tabs = [['open', 'Open (2)'], ['closed', 'Closed (19)']].map(([id, label]) => ({ label, on: tab === id ? 'true' : 'false', bg: tab === id ? '#262A21' : 'transparent', fg: tab === id ? '#EDEFE6' : quiet, shadow: tab === id ? 'inset 0 1px 0 rgba(255,255,255,0.1)' : 'none', pick: () => setState({ tab: id }) }));
 const verdictLook = { OK: { bg: up, fg: '#0B0C0A' }, REDUCE: { bg: '#FFC53D', fg: '#0B0C0A' }, 'STAND ASIDE': { bg: down, fg: '#0B0C0A' } };
 const brief = [
@@ -365,6 +440,10 @@ const paused = state.paused;
 const botStatus = state.botStatus || (paused ? 'paused' : 'running');
 return {
 up, down, bets, tabs, brief, rules, days, etfs, weeks,
+subtitle: 'Monday, November 30. Market closed. This is a preview on sample data.', chip2: 'LONG ONLY', chip3: 'CLAUDE $1.12 OF $20', dataChip: 'SAMPLE DATA',
+paperBg: up, paperFg: '#0B0C0A', liveBg: 'transparent', liveFg: '#6E7364', resetShow: 'none', resetKill: resetKill,
+ranges: ['1W', '1M', '3M', 'ALL'].map(function (r) { var on = state.range === r; return { label: r, on: on ? 'true' : 'false', bg: on ? up : 'transparent', fg: on ? '#0B0C0A' : '#C9CDBD', weight: on ? '700' : '400', pick: function () { setState({ range: r }); } }; }),
+editOpen: editOpen, editSave: editSave, editCancel: editCancel, editLabel: 'Edit settings', formShow: 'none', fields: [], formMsg: state.formMsg, formMsgColor: state.formOk ? up : down,
 // Sample values for the plain-file preview. Served by the Worker, liveVals() replaces all of these.
 todayColor: up, todayWhole: '+$6', todayCents: '.40', openChip: '2 BETS OPEN', todayLine: 'Enough for a taco. Not the drink.',
 bookWhole: '$2,523', bookCents: '.10', sinceColor: up, sinceStart: '+$23.10', bookNote: 'Sample data.',
@@ -451,12 +530,19 @@ function liveVals(s, v) {
   var todayPnl = sum(closed.filter(function (t) { return dayOf(t.closed_at) === today; }), function (t) { return t.pnl_cents || 0; });
   var longOut = sum(open, function (t) { return t.notional_cents || 0; });
   var maxOpen = Number(set.max_open || (s.stage && s.stage.maxOpen) || 0);
-  var betCents = (s.stage && s.stage.positionCents) || 10000;
+  var betCents = Number(set.position_cents || (s.stage && s.stage.positionCents) || 10000);
+  var quotes = s.quotes || {};
+  var openPnl = function (t) { var q = quotes[t.symbol]; return q && t.entry_cents && t.status !== 'pending_entry' ? Math.round((q * 100 - t.entry_cents) * t.qty) : null; };
+  var unrealized = sum(open, function (t) { return openPnl(t) || 0; });
   var GOAL = 40;
 
   // Book value after each closed trade, as chart points.
+  // The range buttons choose how far back the chart looks.
+  var days = { '1W': 7, '1M': 30, '3M': 90 }[state.range];
+  var since = days ? new Date(Date.now() - days * 86400000).toISOString() : '';
+  var charted = closed.filter(function (t) { return t.closed_at >= since; });
   var curve = [0];
-  closed.forEach(function (t) { curve.push(curve[curve.length - 1] + (t.pnl_cents || 0)); });
+  charted.forEach(function (t) { curve.push(curve[curve.length - 1] + (t.pnl_cents || 0)); });
   var lo = Math.min.apply(null, curve), hi = Math.max.apply(null, curve);
   var span = hi - lo || 1;
   var xy = function (list, y) { return list.map(function (val, i) { return Math.round(list.length < 2 ? 0 : i / (list.length - 1) * 1200) + ',' + y(val); }); };
@@ -489,8 +575,8 @@ function liveVals(s, v) {
   var symList = Object.keys(bySymbol).map(function (k) { return [k, bySymbol[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 8);
   var symMax = Math.max.apply(null, symList.map(function (x) { return Math.abs(x[1]); })) || 1;
 
-  var why = { stop: 'Hit stop', bounce: 'Bounced back', time: 'Ran out of time (10 days)', target: 'Hit target' };
-  var reasons = ['bounce', 'time', 'stop'].map(function (r) {
+  var why = { stop: 'Hit stop', bounce: 'Bounced back', time: 'Ran out of time', target: 'Hit target', manual: 'Sold by hand' };
+  var reasons = ['bounce', 'time', 'stop', 'manual'].map(function (r) {
     var n = closed.filter(function (t) { return t.exit_reason === r; }).length;
     return { label: why[r], count: String(n), w: (closed.length ? Math.round(n / closed.length * 100) : 0) + '%', color: r === 'stop' ? down : r === 'time' ? '#6FD3FF' : up };
   });
@@ -512,7 +598,10 @@ function liveVals(s, v) {
       rule: ({ rule_c: 'Rule C', news_bet: 'News bet' })[t.sleeve] || t.sleeve,
       size: usd(t.notional_cents || 0), stop: t.stop_cents ? usd(t.stop_cents) : NA, target: 'None',
       day: isClosed ? (why[t.exit_reason] || t.exit_reason || 'Closed') : statusWord[t.status] || t.status,
-      pl: isClosed ? signed(t.pnl_cents || 0) : NA, plColor: !isClosed ? quiet : (t.pnl_cents || 0) < 0 ? down : up };
+      pl: isClosed ? signed(t.pnl_cents || 0) : openPnl(t) === null ? NA : signed(openPnl(t)),
+      plColor: isClosed ? ((t.pnl_cents || 0) < 0 ? down : up) : openPnl(t) === null ? quiet : openPnl(t) < 0 ? down : up,
+      sellShow: t.status === 'open' && !t.close_requested ? 'inline-block' : 'none', sellLabel: state.confirmSell === t.id ? 'Confirm sell' : 'Sell',
+      sellColor: state.confirmSell === t.id ? down : quiet, sell: function () { sell(t.id); } };
   };
   var tab = state.tab;
   var shown = (tab === 'open' ? open : closed.slice().reverse()).map(row);
@@ -524,6 +613,7 @@ function liveVals(s, v) {
   // The bot's own log: what it did and why, newest first.
   var kindWord = { scan_started: 'SCAN', entry_refused: 'REFUSED', entry_skipped: 'SKIPPED', entry_unfilled: 'UNFILLED', trade_opened: 'BOUGHT', trade_closed: 'SOLD', news_alert: 'NEWS',
     daily_call: 'CALL', call_skipped: 'NO CALL', call_failed: 'CALL ERROR', calendar_refreshed: 'CALENDAR', calendar_failed: 'CAL ERROR',
+    settings_changed: 'SETTINGS', close_requested: 'SELL', bet_waiting: 'APPROVE?', telegram_control_failed: 'TG ERROR',
     tick_failed: 'ERROR', news_failed: 'NEWS ERROR', order_failed: 'ORDER', stale_price: 'STALE', paused: 'PAUSED', resumed: 'RESUMED', keys_missing: 'NO KEYS', kill_switch_tripped: 'KILL SWITCH', kill_switch_reset: 'RESET' };
   var tone = { info: { bg: '#20241B', fg: '#EDEFE6' }, warn: { bg: '#FFC53D', fg: '#0B0C0A' }, error: { bg: down, fg: '#0B0C0A' } };
   var explain = function (e) {
@@ -563,7 +653,9 @@ function liveVals(s, v) {
     : lastCall.for_date + ': ' + (lastCall.picks ? 'BUY ' + lastCall.picks.split(',').join(', ') + '. ' + (s.calls || []).filter(function (x) { return x.picked && x.for_date === lastCall.for_date; }).map(function (x) { return x.symbol + ': ' + (x.thesis || ''); }).join(' ') : 'No bet. ' + (lastCall.note || lastCall.market_read || ''));
   if (sc.dir_graded) callNote += ' Direction right on ' + sc.dir_right + ' of ' + sc.dir_graded + ' graded views.';
 
-  var bookStr = split(usd(book)), todayStr = split(signed(todayPnl));
+  var bookStr = split(usd(book)), todayStr = split(signed(todayPnl + unrealized));
+  var chartNet = curve[curve.length - 1];
+  var firstCharted = charted.length ? new Date(Date.parse(charted[0].closed_at)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase() : (state.range === 'ALL' ? 'START' : state.range + ' AGO');
   var frac = book > 0 ? Math.min(1, longOut / book) : 0, C = 339.3;
   var avg = function (list) { return list.length ? Math.round(sum(list, function (t) { return t.pnl_cents || 0; }) / list.length) : null; };
   var avgWin = avg(wins), avgLoss = avg(losses);
@@ -571,9 +663,9 @@ function liveVals(s, v) {
   var firstDay = closed.length ? new Date(Date.parse(closed[0].closed_at)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase() : 'START';
 
   return {
-    todayColor: todayPnl < 0 ? down : up, todayWhole: todayStr[0], todayCents: todayStr[1],
+    todayColor: todayPnl + unrealized < 0 ? down : up, todayWhole: todayStr[0], todayCents: todayStr[1],
     openChip: open.length + (open.length === 1 ? ' BET OPEN' : ' BETS OPEN'),
-    todayLine: 'Closed bets only. Open bets are not priced on this page yet.',
+    todayLine: open.length ? 'Closed today ' + signed(todayPnl) + ', open bets ' + signed(unrealized) + ' at current prices.' : 'Bets closed today. Nothing is open.',
     bookWhole: bookStr[0], bookCents: bookStr[1], sinceColor: realized < 0 ? down : up, sinceStart: signed(realized),
     bookNote: (s.mode === 'live' ? 'Real money.' : 'Paper money.') + ' ' + closed.length + ' closed ' + (closed.length === 1 ? 'bet.' : 'bets.'),
     rampLabel: s.mode === 'live' ? 'Ramp stage ' + s.rampStage + ' of 3' : 'Paper phase', rampCount: closed.length + ' / ' + GOAL,
@@ -582,8 +674,8 @@ function liveVals(s, v) {
     rampLine: closed.length >= GOAL ? GOAL + ' closed bets reached. Time to review against the backtest.' : (GOAL - closed.length) + ' more closed bets before real money is on the table.',
     eqTitle: 'Book value, bet by bet', holdShow: 'none', holdLine: '', eqMarkX: 1200, eqTipRight: '1%',
     eqLine: eqPts.join(' '), eqArea: eqPts.join(' ') + ' 1200,240 0,240',
-    eqTipColor: realized < 0 ? down : up, eqTip: closed.length ? signed(realized) : 'No closed bets yet', eqTipDate: closed.length ? 'so far' : '',
-    ax0: firstDay, ax1: '', ax2: '', ax3: '', ax4: 'NOW',
+    eqTipColor: chartNet < 0 ? down : up, eqTip: charted.length ? signed(chartNet) : 'No closed bets in this range', eqTipDate: charted.length ? (state.range === 'ALL' ? 'so far' : 'last ' + state.range) : '',
+    ax0: firstCharted, ax1: '', ax2: '', ax3: '', ax4: 'NOW',
     ddWorst: 'WORST ' + (worst ? signed(-worst) : '$0.00'), ddArea: ddPts.join(' '),
     winRate: closed.length ? Math.round(wins.length / closed.length * 100) + '%' : NA,
     winOf: closed.length ? wins.length + ' of ' + closed.length + ' bets' : 'No closed bets yet',
@@ -600,6 +692,19 @@ function liveVals(s, v) {
     cashPct: Math.round((1 - frac) * 100) + '%', cashAmt: usd(book - longOut), longAmt: usd(longOut), shortAmt: usd(0),
     killAt: usd(Number(set.peak_equity_cents || start) - Number(set.kill_switch_drawdown_cents || 30000)),
     floorLabel: 'Weekly loss limit', floorAmt: usd(Number(set.weekly_loss_limit_cents || 0)),
+    subtitle: new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + '. Market ' + (s.marketOpen === true ? 'open' : s.marketOpen === false ? 'closed' : 'status unknown') + '.' + (s.lastTick ? ' Bot last checked in at ' + new Date(s.lastTick).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '.' : ''),
+    chip2: 'LONG ONLY', chip3: 'CLAUDE ' + usd(Math.round(Number(sc.month_cost_cents || 0))) + ' OF ' + usd(Number(set.claude_budget_cents || 0)).replace('.00', ''),
+    dataChip: 'REAL DATA', paperBg: s.mode === 'live' ? 'transparent' : up, paperFg: s.mode === 'live' ? '#6E7364' : '#0B0C0A', liveBg: s.mode === 'live' ? down : 'transparent', liveFg: s.mode === 'live' ? '#0B0C0A' : '#6E7364',
+    resetShow: s.killSwitchTripped ? 'block' : 'none',
+    editLabel: state.editing ? 'Editing below' : 'Edit settings', formShow: state.editing ? 'flex' : 'none', formMsg: state.formMsg, formMsgColor: state.formOk ? up : down,
+    fields: FORM.map(function (f) {
+      var rule = (s.editable || {})[f[0]] || {}, flag = rule.kind === 'flag', cents = /_cents$/.test(f[0]);
+      var val = state.form[f[0]];
+      return { key: f[0], label: f[1], hint: f[2], type: flag ? 'checkbox' : 'number', prefix: cents ? '$' : '',
+        value: flag ? 'on' : val, checked: flag && val === true ? 'checked' : '',
+        min: flag ? '' : (cents ? rule.min / 100 : rule.min), max: flag ? '' : (cents ? rule.max / 100 : rule.max),
+        style: flag ? 'width: 24px; height: 24px; accent-color: ' + up : "width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; border: 1px solid #333829; background: #0B0C09; color: #EDEFE6; font-family: 'Martian Mono', monospace; font-size: 16px" };
+    }),
     briefTitle: 'Bot log', brief: log,
     events: cal,
     news: news,
@@ -644,6 +749,13 @@ function render() {
     });
   document.getElementById('root').innerHTML = fill(html, v);
 }
+// Remember what is typed into the settings form, without redrawing the page under the cursor.
+['input', 'change'].forEach(function (evt) {
+  document.getElementById('root').addEventListener(evt, function (e) {
+    var key = e.target && e.target.dataset && e.target.dataset.key;
+    if (key) state.form[key] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  });
+});
 document.getElementById('root').addEventListener('click', function (e) {
   var el = e.target.closest('[data-h]');
   if (el && handlers[el.dataset.h]) handlers[el.dataset.h]();

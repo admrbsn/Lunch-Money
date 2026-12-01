@@ -12,7 +12,6 @@ ALPACA_SECRET_KEY=
 # Telegram
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
-TELEGRAM_WEBHOOK_SECRET=
 
 # Claude's daily call. Without it, the bot runs rule C only.
 # Create the key at console.anthropic.com and set a $5 monthly spend limit on it.

@@ -28,6 +28,8 @@ export const NEWS_BET = {
   headlineHours: 20,
   historyDays: 760, // about two years of daily prices
   maxAttempts: 3,
+  /** A pick waiting for approval expires after this long. */
+  approvalMinutes: 90,
 } as const;
 
 export interface CallCtx extends EngineCtx {
@@ -226,32 +228,92 @@ async function ask(c: CallCtx, state: CallState, today: string): Promise<void> {
     return;
   }
 
-  const prices = await c.broker.latestPrices(call.picks.map((p) => p.symbol));
+  // With approvals on, each pick waits for a tap in Telegram instead of being bought now.
+  if (c.settings.approve_news_bets === true) {
+    const pending: PendingBet[] = call.picks.map((p) => ({ id: `${today}:${p.symbol}`, date: today, symbol: p.symbol, holdDays: p.holdDays, thesis: p.thesis, wrongIf: p.wrongIf, status: "waiting", askedAt: nowIso }));
+    await setStatus(c.db, "pending_bets", pending);
+    await c.notify("daily_call", `TODAY'S CALL\n${call.marketRead}\n\nViews: ${views}\n\n${pending.length} pick${pending.length === 1 ? "" : "s"} waiting for your tap below.`);
+    for (const p of pending) {
+      await c.notify(
+        "bet_waiting",
+        `APPROVE? BUY ${p.symbol}, hold ${p.holdDays} day${p.holdDays === 1 ? "" : "s"}.\n${p.thesis}\nWrong if: ${p.wrongIf}\nExpires in ${NEWS_BET.approvalMinutes} minutes.`,
+        "info",
+        [[{ text: `Approve ${p.symbol}`, data: `approve:${p.id}` }, { text: "Skip", data: `skip:${p.id}` }]],
+      );
+    }
+    return;
+  }
+
   const lines: string[] = [];
   const bought: string[] = [];
   for (const p of call.picks) {
-    let outcome: string;
-    const held = await c.db.prepare("SELECT 1 FROM trades WHERE mode = ? AND shadow = 0 AND symbol = ? AND status IN ('pending_entry', 'open', 'pending_exit') LIMIT 1").bind(c.mode, p.symbol).first();
-    const price = freshPrice(c, prices[p.symbol]);
-    if (held) outcome = "Not bought: already holding it.";
-    else if (!price) outcome = "Not bought: no fresh price.";
-    else {
-      const res = await enter(
-        c,
-        {
-          symbol: p.symbol, sleeve: NEWS_BET.sleeve, dataAgeDays: 0, stopPct: NEWS_BET.stopPct, maxHoldDays: p.holdDays,
-          label: `News bet, ${p.holdDays}-day hold: ${p.thesis}`.slice(0, 300),
-          signal: { rule: "news_bet", thesis: p.thesis, wrongIf: p.wrongIf, holdDays: p.holdDays },
-        },
-        price.price,
-      );
-      if (res.placed) bought.push(p.symbol);
-      outcome = res.placed ? "Buy order sent (paper)." : `Not bought: ${(res.reasons ?? []).join(", ")}.`;
-    }
-    lines.push(`BUY ${p.symbol}, hold ${p.holdDays} day${p.holdDays === 1 ? "" : "s"}. ${p.thesis}\nWrong if: ${p.wrongIf}\n${outcome}`);
+    const res = await buyPick(c, p);
+    if (res.placed) bought.push(p.symbol);
+    lines.push(`BUY ${p.symbol}, hold ${p.holdDays} day${p.holdDays === 1 ? "" : "s"}. ${p.thesis}\nWrong if: ${p.wrongIf}\n${res.outcome}`);
   }
   if (bought.length) await c.db.prepare("UPDATE call_days SET bought = ? WHERE for_date = ?").bind(bought.join(","), today).run();
   await c.notify("daily_call", `TODAY'S CALL\n${call.marketRead}\n\n${lines.join("\n\n")}\n\nViews: ${views}`);
+}
+
+export interface PendingBet {
+  id: string;
+  date: string;
+  symbol: string;
+  holdDays: number;
+  thesis: string;
+  wrongIf: string;
+  status: "waiting" | "approved" | "skipped" | "expired";
+  askedAt: string;
+}
+
+/** Buys one pick through the guardrails, at the price right now. */
+async function buyPick(c: EngineCtx, p: { symbol: string; holdDays: number; thesis: string; wrongIf: string }): Promise<{ placed: boolean; outcome: string }> {
+  const held = await c.db.prepare("SELECT 1 FROM trades WHERE mode = ? AND shadow = 0 AND symbol = ? AND status IN ('pending_entry', 'open', 'pending_exit') LIMIT 1").bind(c.mode, p.symbol).first();
+  if (held) return { placed: false, outcome: "Not bought: already holding it." };
+  const price = freshPrice(c, (await c.broker.latestPrices([p.symbol]))[p.symbol]);
+  if (!price) return { placed: false, outcome: "Not bought: no fresh price." };
+  const res = await enter(
+    c,
+    {
+      symbol: p.symbol, sleeve: NEWS_BET.sleeve, dataAgeDays: 0, stopPct: NEWS_BET.stopPct, maxHoldDays: p.holdDays,
+      label: `News bet, ${p.holdDays}-day hold: ${p.thesis}`.slice(0, 300),
+      signal: { rule: "news_bet", thesis: p.thesis, wrongIf: p.wrongIf, holdDays: p.holdDays },
+    },
+    price.price,
+  );
+  return { placed: res.placed, outcome: res.placed ? `Buy order sent (${c.mode}).` : `Not bought: ${(res.reasons ?? []).join(", ")}.` };
+}
+
+/**
+ * Handles a tap on Approve or Skip. `entriesOpen` is whether the market is open and past the opening delay.
+ * Returns a sentence to send back. Safe to call twice: a bet is only ever decided once.
+ */
+export async function decidePending(c: EngineCtx, id: string, approve: boolean, entriesOpen: boolean): Promise<string> {
+  const list = (Array.isArray(c.settings.pending_bets) ? c.settings.pending_bets : []) as PendingBet[];
+  const bet = list.find((b) => b.id === id);
+  if (!bet) return "That bet is no longer on the list.";
+  if (bet.status !== "waiting") return `${bet.symbol} was already ${bet.status}.`;
+
+  const today = eastern(c.now.getTime()).date;
+  const ageMin = (c.now.getTime() - Date.parse(bet.askedAt)) / 60_000;
+  let reply: string;
+  if (bet.date !== today || ageMin > NEWS_BET.approvalMinutes) {
+    bet.status = "expired";
+    reply = `${bet.symbol} expired: the call was more than ${NEWS_BET.approvalMinutes} minutes ago, and the price has moved on.`;
+  } else if (!approve) {
+    bet.status = "skipped";
+    reply = `Skipped ${bet.symbol}. It is still scored like any other view.`;
+  } else if (!entriesOpen) {
+    return `The market is not open for new bets right now, so ${bet.symbol} was not bought. It is still waiting.`;
+  } else {
+    bet.status = "approved";
+    await setStatus(c.db, "pending_bets", list); // decided before buying, so a second tap cannot buy twice
+    const res = await buyPick(c, bet);
+    if (res.placed) await c.db.prepare("UPDATE call_days SET bought = CASE WHEN bought IS NULL OR bought = '' THEN ?1 ELSE bought || ',' || ?1 END WHERE for_date = ?2").bind(bet.symbol, today).run();
+    return `Approved ${bet.symbol}. ${res.outcome}`;
+  }
+  await setStatus(c.db, "pending_bets", list);
+  return reply;
 }
 
 // ---- grade ---------------------------------------------------------------------------------

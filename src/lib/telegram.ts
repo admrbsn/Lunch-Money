@@ -21,6 +21,12 @@ interface TgChat {
   title?: string;
 }
 
+export interface TgUpdate {
+  update_id: number;
+  message?: { chat: TgChat; text?: string };
+  callback_query?: { id: string; data?: string; from: { id: number }; message?: { chat: TgChat } };
+}
+
 export class TelegramError extends Error {
   constructor(method: string, code: number | undefined, description: string | undefined) {
     super(`Telegram ${method} failed${code ? ` (${code})` : ""}${description ? `: ${description}` : ""}`);
@@ -60,9 +66,24 @@ export function telegramClient(env: TelegramEnv, fetchFn: typeof fetch = fetch) 
       return [...seen.values()];
     },
 
-    send(text: string, chatId = env.TELEGRAM_CHAT_ID) {
+    /** `buttons` adds tappable buttons under the message: one row per inner list. */
+    send(text: string, chatId = env.TELEGRAM_CHAT_ID, buttons?: { text: string; data: string }[][]) {
       if (!chatId) throw new Error("Telegram chat ID is missing. Add TELEGRAM_CHAT_ID to .dev.vars.");
-      return call<{ message_id: number }>("sendMessage", { chat_id: chatId, text });
+      const reply_markup = buttons?.length ? { inline_keyboard: buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.data }))) } : undefined;
+      return call<{ message_id: number }>("sendMessage", { chat_id: chatId, text, reply_markup });
+    },
+
+    /**
+     * Messages and button taps since `offset`. The bot asks Telegram for these (it never accepts
+     * incoming calls), so nothing about the bot is reachable from the internet.
+     */
+    updates(offset?: number) {
+      return call<TgUpdate[]>("getUpdates", { offset, timeout: 0, limit: 20, allowed_updates: ["message", "callback_query"] });
+    },
+
+    /** Tells Telegram a button tap was handled, so the button stops showing a spinner. */
+    answer(callbackId: string, text?: string) {
+      return call<boolean>("answerCallbackQuery", { callback_query_id: callbackId, text });
     },
   };
 }

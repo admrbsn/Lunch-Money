@@ -61,6 +61,8 @@ Each market day, starting 15 minutes after the open:
 
 Pause and the kill switch stop new bets. Open positions keep their stops and exits either way.
 
+Bet size, the limits above, and which kinds of bet are on can all be changed from the dashboard, within hard bounds. Pause, resume, sell, and the kill switch reset also work from Telegram. News bets can be set to wait for an Approve tap; that is off on paper and is the intended setting for real money.
+
 Real money needs two config changes that have not been made: `MODE="live"` and `ALLOW_LIVE="true"`. When that day comes, a few hundred dollars is enough, since the bot is long only.
 
 ## Stack
@@ -101,10 +103,10 @@ The lesson: buying dips in uptrends has a small edge on broad ETFs. Shorting ral
 
 | | |
 |---|---|
-| Soon | Price open positions on the dashboard. Fed meeting days in the calendar (FRED's feed was unusable). Loosen the watchlist if headlines rarely match |
+| Soon | More feeds and news sources (crude, yields, VIX, SEC filings). Fed meeting days in the calendar (FRED's feed was unusable). Loosen the watchlist if headlines rarely match |
 | After a few weeks of calls | Weekly review: which kinds of context predicted anything. Tune candidate ranking |
 | At 40+ closed trades | Compare paper results to the backtest. Decide on real money |
-| Parked | Short selling, Telegram approve buttons, number feeds (crude, yields, VIX), Kalshi, a second broker |
+| Parked | Short selling, Kalshi, a second broker |
 
 ## Decisions on record
 

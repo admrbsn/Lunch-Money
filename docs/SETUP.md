@@ -30,7 +30,7 @@ Keys never go in chat or the repo: local dev uses `.dev.vars`, production uses `
 - [x] Bot created with @BotFather (`@adams_lunch_money_bot`)
 - [x] Token and chat ID in `.dev.vars` and in Worker secrets
 - [x] Confirmed working at `/api/check/telegram`
-- [ ] Webhook for approve and pause buttons (not built yet)
+- [x] Buttons and commands work by the bot asking Telegram each minute. No webhook, nothing to set up
 
 ## 5. Data and AI keys
 

@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "updated": "2026-11-30",
+  "notes": "Where the bot gets news and data. Every feed gets checked for a working, free RSS feed or API when its poller is built; paywalled sources are left out. 'url' stays null until that check. The bot stores headlines and links only.",
+  "limits": {
+    "poll_minutes": 10,
+    "max_brief_items_per_day": 10
+  },
+  "google_alerts_rss": [],
+  "feeds": [
+    {
+      "id": "alpaca_news",
+      "name": "Alpaca News API (Benzinga headlines)",
+      "use": "alerts",
+      "groups": [
+        "oil",
+        "airlines",
+        "rates",
+        "consumer",
+        "macro"
+      ],
+      "needs": "ALPACA_KEY_ID",
+      "url": null,
+      "status": "confirm it is included on the free plan"
+    },
+    {
+      "id": "sec_edgar",
+      "name": "SEC EDGAR filings (8-K, Form 4)",
+      "use": "alerts",
+      "groups": [
+        "airlines",
+        "oil",
+        "rates",
+        "consumer"
+      ],
+      "url": null,
+      "status": "unverified"
+    },
+    {
+      "id": "eia",
+      "name": "EIA API: weekly oil inventories, crude and fuel prices",
+      "use": "numbers",
+      "groups": [
+        "oil"
+      ],
+      "needs": "EIA_API_KEY",
+      "url": null,
+      "status": "unverified"
+    },
+    {
+      "id": "fred",
+      "name": "FRED API: 10-year yield, mortgage rates, VIX",
+      "use": "numbers",
+      "groups": [
+        "rates",
+        "macro"
+      ],
+      "needs": "FRED_API_KEY",
+      "url": null,
+      "status": "unverified"
+    },
+    {
+      "id": "tsa",
+      "name": "TSA checkpoint passenger counts",
+      "use": "numbers",
+      "groups": [
+        "airlines"
+      ],
+      "url": null,
+      "status": "unverified"
+    },
+    {
+      "id": "cftc_cot",
+      "name": "CFTC Commitments of Traders (crude positioning, weekly)",
+      "use": "numbers",
+      "groups": [
+        "oil"
+      ],
+      "url": null,
+      "status": "unverified"
+    },
+    {
+      "id": "earnings_calendar",
+      "name": "Earnings calendar (which watchlist companies report today and tomorrow)",
+      "use": "brief and news bets",
+      "groups": [
+        "airlines",
+        "oil",
+        "rates",
+        "consumer"
+      ],
+      "url": null,
+      "status": "unverified; need a free source"
+    },
+    {
+      "id": "economic_calendar",
+      "name": "Economic release calendar (CPI, jobs, Fed days, oil inventories)",
+      "use": "brief; stand-aside flags",
+      "groups": [
+        "macro",
+        "rates",
+        "oil"
+      ],
+      "url": null,
+      "status": "unverified"
+    },
+    {
+      "id": "premarket_movers",
+      "name": "Pre-market movers among watchlist stocks (computed from Alpaca snapshots)",
+      "use": "news bets",
+      "groups": [
+        "airlines",
+        "oil",
+        "rates",
+        "consumer"
+      ],
+      "needs": "ALPACA_KEY_ID",
+      "url": null,
+      "status": "to build"
+    },
+    {
+      "id": "trading_halts",
+      "name": "Exchange trading halts feed",
+      "use": "never trade a halted stock",
+      "groups": [
+        "macro"
+      ],
+      "url": null,
+      "status": "unverified"
+    }
+  ],
+  "expert_sources": [
+    {
+      "name": "Federal Reserve statements and speeches",
+      "groups": [
+        "rates"
+      ],
+      "use": "alert on meeting days; brief context",
+      "url": null
+    },
+    {
+      "name": "EIA: Today in Energy, This Week in Petroleum",
+      "groups": [
+        "oil"
+      ],
+      "use": "brief context",
+      "url": null
+    },
+    {
+      "name": "OPEC and IEA monthly oil reports (free summaries)",
+      "groups": [
+        "oil"
+      ],
+      "use": "monthly brief context",
+      "url": null
+    },
+    {
+      "name": "Calculated Risk (Bill McBride)",
+      "groups": [
+        "rates"
+      ],
+      "use": "brief context for ITB",
+      "url": null
+    },
+    {
+      "name": "NAHB builder confidence; Mortgage Bankers weekly applications",
+      "groups": [
+        "rates"
+      ],
+      "use": "number alerts",
+      "url": null
+    },
+    {
+      "name": "Airlines for America; IATA releases",
+      "groups": [
+        "airlines"
+      ],
+      "use": "brief context for JETS",
+      "url": null
+    },
+    {
+      "name": "Cranky Flier",
+      "groups": [
+        "airlines"
+      ],
+      "use": "brief context for JETS and earnings names",
+      "url": null
+    },
+    {
+      "name": "RBN Energy daily blog",
+      "groups": [
+        "oil"
+      ],
+      "use": "brief context for XLE, XOP",
+      "url": null
+    },
+    {
+      "name": "Alpha Architect; Quantpedia",
+      "groups": [],
+      "use": "rule design and backtests only, not daily alerts",
+      "url": null
+    }
+  ],
+  "number_alerts": [
+    {
+      "id": "crude_3d",
+      "source": "eia",
+      "rule": "crude moves more than 4% in 3 days",
+      "groups": [
+        "oil",
+        "airlines"
+      ],
+      "placeholder": true
+    },
+    {
+      "id": "yield_1d",
+      "source": "fred",
+      "rule": "10-year yield moves 0.15 in a day",
+      "groups": [
+        "rates"
+      ],
+      "placeholder": true
+    },
+    {
+      "id": "vix_high",
+      "source": "fred",
+      "rule": "VIX above 25: cut bet size",
+      "groups": [
+        "macro"
+      ],
+      "placeholder": true
+    }
+  ],
+  "intraday_timing": {
+    "note": "For Claude's news bets only. Used to time an entry on a stock that already has a reason to move, never as a signal by itself (the standalone version failed its backtest).",
+    "prices": "Alpaca real-time IEX feed (free). Fine for paper. Going live intraday would likely need the $99/month full feed, which is not justified yet.",
+    "vwap_stretch": "Distance from the day's average price, in units of the stock's normal daily range. Computed from Alpaca 5-minute bars."
+  }
+}

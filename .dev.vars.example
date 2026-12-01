@@ -1,8 +1,22 @@
-# Copy to .dev.vars for local dev (gitignored). In production use: wrangler secret put <NAME>
+# Copy to .dev.vars for local dev (gitignored). In production use: npx wrangler secret put <NAME>
+# Never paste real values into chat, issues, or commits.
+
+# Master switch. The deployed default is false, so nothing runs until you turn it on.
+# Set to true here to let the local bot run its checks and send alerts.
+BOT_ENABLED=false
+
+# Alpaca (paper keys only until the go-live gates pass)
 ALPACA_KEY_ID=
 ALPACA_SECRET_KEY=
-ALPACA_PAPER=true
+
+# Telegram
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
-# Optional
+TELEGRAM_WEBHOOK_SECRET=
+
+# Claude daily brief (set a $5 monthly spend limit on this key)
 ANTHROPIC_API_KEY=
+
+# Free data
+FRED_API_KEY=
+EIA_API_KEY=

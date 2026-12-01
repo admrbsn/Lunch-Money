@@ -1,21 +1,198 @@
 # Lunch Money
 
-A small-bets trading bot experiment. Many small directional bets across six sector ETFs, with hard risk limits and a human in the approval seat.
+A small-bets trading bot experiment. At its core it is a context engine: it gathers why a stock is moving (news, calendar, how it behaved before), makes a call, and keeps an honest score. A simple tested rule runs underneath as the baseline. Hard risk limits throughout.
 
-- Plan and strategy: https://claude.ai/artifact/G9Q1EHPUFJw6qqwrnsq9vu
-- Dashboard: `dashboard/index.html` (open it in a browser; sample data for now)
-- Dashboard design canvas: https://claude.ai/artifact/D5BphCnAUXuWXWDzSghUuU
-- Plan summary: `PLAN.md`
-- Keyword watchlist: `config/watchlist.json`
-
-## Stack
-
-Cloudflare Worker + D1 (free tier), Alpaca (broker), Telegram (alerts and approvals), Claude API (daily brief).
-
-## Secrets
-
-Never commit keys. Copy `.dev.vars.example` to `.dev.vars` for local dev, and use `npx wrangler secret put <NAME>` in production.
+It's a fun experiment with money I can afford to lose, not an income plan. Nothing here is investment advice.
 
 ## Status
 
-Planning done. Next: phase 1 skeleton (paper trading only).
+**Four rounds of backtests, one pass.** Twelve ideas were tested, on daily prices back to 2016 and 5-minute prices back to 2024. One passed: buying 3-day dips in an uptrend, with a market filter and no tight stop ("rule C"), on 14 broad sector and index ETFs. Its edge is thin (about +0.25% a trade) and about half of it comes from one ETF, so it has earned paper trading, not real money. Everything else failed or came out flat, including following gaps on 58 individual stocks and both day-trading rules. See [`docs/backtest-results.md`](docs/backtest-results.md).
+
+The bot is **switched off by default**. Since Dec 1, 2026 it can paper trade: when `BOT_ENABLED` is `true` it runs rule C on 20 ETFs against the Alpaca paper account and polls news. It cannot touch real money without two more config changes (see the switches).
+
+| Phase | What | State |
+|---|---|---|
+| 1 | Skeleton: Worker, database, Alpaca client, Telegram alerts | Done |
+| 2 | Guardrails: master switch, entry and exit checks, kill switch, sizing | Done; every order passes them |
+| 3 | Backtest gate | Four rounds on Nov 30, 2026: **rule C passes on broad ETFs**, everything else fails or is flat |
+| 4 | Dashboard on real data | Positions table is live; charts still sample data |
+| 5 | Paper trade until 40+ closed trades | Engine built (rule C + news poll); waiting to be switched on |
+| 5b | Context layer: calendar, history lookup, Claude's daily call, scoring | News poll done; the rest is next |
+| 6 | Live at ramp stage 1 | Needs 40+ paper trades that match the backtest |
+| 7 | Review after 40+ closed trades or 3 months | Not started |
+
+## Run it locally
+
+Needs **Node 22.12 or newer**. The repo has an `.nvmrc`, so with nvm:
+
+```
+nvm install 22   # first time only
+nvm use
+npm install
+npm run dev
+```
+
+Then open http://localhost:8787.
+
+The first run asks to apply a database migration. Say yes: it creates the tables in a local SQLite file under `.wrangler/`, which is not in git. Delete `.wrangler/` any time to reset to an empty database.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Runs the Worker, local database, and dashboard at localhost:8787 |
+| `npm run tick` | Fires the every-minute job once, without waiting (dev must be running) |
+| `npm test` | Runs the tests inside the real Workers runtime |
+| `npm run typecheck` | Regenerates types from `wrangler.jsonc` and type-checks |
+| `npm run db:migrate` | Applies database migrations to the local database |
+| `npm run deploy` | Deploys to Cloudflare (not set up yet, see `docs/SETUP.md`) |
+
+Local runs are paper mode only.
+
+### What works today
+
+- The dashboard loads, on sample data, and shows whether the bot is switched off, paused, or running.
+- The **Pause** button is real: it saves to the database, sends a Telegram alert, and the scheduled job respects it.
+- `GET /api/health`, `GET /api/state`, `POST /api/pause`, `POST /api/kill-switch/reset`.
+- `GET /api/check/alpaca`: confirms your Alpaca paper keys work (account, market clock, news) without showing them.
+- `GET /api/check/telegram`: walks Telegram setup (token, chat ID, test message) without showing the token.
+- **The backtest:** open http://localhost:8787/backtest.html. It pulls about ten years of daily prices with your Alpaca keys and judges each rule set. It only runs locally.
+- The scheduled job records a heartbeat each minute. When switched on, it also tracks the book and the kill switch, runs the paper trading engine, and polls news every 10 minutes.
+
+### What the bot does when switched on
+
+Once a minute, while the market is open:
+
+1. **Checks orders it already sent.** Fills become open trades (Telegram alert). An order still unfilled after 5 minutes is cancelled.
+2. **Checks every open trade's stop**, and sells near the close on the 10th trading day.
+3. **From 15 minutes after the open, scans the 20 ETFs** (five per minute). If SPY is above its 200-day average and an ETF is in an uptrend with three down closes in a row, it buys $100 of it. If a held ETF closed back above its 5-day average yesterday, it sells.
+
+Every buy passes the guardrails first: allowed symbol, at most 8 open, at most 3 new a day, weekly loss limit, fresh data, and all the switches. A refused buy is written to the event log with the reason.
+
+Every 10 minutes, around the clock, it pulls new headlines for about 75 company tickers from Alpaca, runs them through the keyword watchlist (plain code, no AI cost), stores the matches, and sends the important ones to Telegram (at most 12 a day).
+
+The one known gap between paper and the backtest: the backtest buys at the open, the bot buys about 15 minutes later.
+
+## The switches
+
+There are four, from broadest to narrowest. The bot acts only when all of them allow it.
+
+| Switch | Where | Default | What it does |
+|---|---|---|---|
+| `BOT_ENABLED` | `wrangler.jsonc` vars, or `.dev.vars` locally | `false` | Master switch. While off, the job only records a heartbeat. A fresh deploy is always off. |
+| Pause | Dashboard button (database) | not paused | Stops new trades. Open positions keep their stops and exits. |
+| Kill switch | Trips itself (database) | not tripped | Trips when the book falls $300 below its peak. Stops new trades (open positions still exit by their rules). Stays tripped until a human resets it, and the bot stays paused after the reset. |
+| `MODE` + `ALLOW_LIVE` | `wrangler.jsonc` vars | `paper`, `false` | Real money needs **both** `MODE="live"` and `ALLOW_LIVE="true"`. Anything else is paper. |
+
+To let the local bot run its checks and send alerts, set `BOT_ENABLED=true` in `.dev.vars` and restart.
+
+In paper mode Alpaca hands out $100,000. The bot ignores that balance and keeps score against its own $2,500 book, so paper results look like live ones would.
+
+## How it works
+
+One Cloudflare Worker does everything, on the free tier.
+
+| Piece | Role |
+|---|---|
+| Worker | Daily trading rules, minute-by-minute guardrails, receives Telegram approval taps |
+| D1 database | Settings, trades, briefs, headlines, events, settings history |
+| Dashboard | Static page served by the Worker, behind Cloudflare Access in production |
+| Alpaca | Broker (paper and live), prices, orders, news |
+| Claude API | One daily brief and one weekly review, capped at $5 a month |
+| Telegram | Trade alerts, approve or reject taps |
+
+**The daily loop:** code polls free news and data feeds and filters them by keyword (no AI). Before the open, Claude writes a brief that can only reduce risk. After the close, the rules decide on daily prices, and orders go in the next morning as limit orders. Every minute during market hours, guardrails check stops and limits.
+
+## Strategy in one page
+
+**Universe:** JETS, XLE, XOP (oil), ITB, KRE (interest rates), XRT (consumer).
+
+**Five rule sets ("sleeves")**
+
+| # | Sleeve | The bet | Direction |
+|---|---|---|---|
+| 1 | Pullback | ETF in an uptrend dips about 3 days: buy the bounce | Long |
+| 2 | Fade | ETF in a downtrend rallies about 3 days: short it | Short |
+| 3 | Driver lag | Crude moves hard, airlines haven't reacted: trade JETS the other way | Either |
+| 4 | Earnings drift | Follow a sector leader's earnings gap the next day, half size | Either |
+| 5 | Claude side bets | News-driven ideas, $150 cap, 2 a week, approved in Telegram | Either |
+
+Every position has a stop, a target, and a 5-day time limit. Thresholds are placeholders until the backtest sets them. A sleeve that is net negative after 20 trades gets switched off.
+
+**Money and limits**
+
+- $2,500 in the account, held as cash (shorting needs $2,000 equity). No borrowed money.
+- Ramp, changed by hand, never by the bot:
+
+  | Stage | Per bet | Max open | Risk per bet |
+  |---|---|---|---|
+  | 1 | $100 | 2 | $4 |
+  | 2 | $175 | 3 | $7 |
+  | 3 | $250 | 4 | $10 |
+
+- Weekly loss limit $60. Kill switch at $300 below peak. No new shorts under $2,100 equity.
+
+**Claude's role:** a daily brief that returns OK, reduce size, or stand aside per ETF. It can veto or shrink a rule-based trade but never start one. Its calls are graded against a shadow book of what the rules alone would have done.
+
+**Scorecard:** beat buy-and-hold of the same ETFs, and beat cash, after all costs including Claude tokens.
+
+## Safety rules the code follows
+
+- Switched off by default. Paper mode until the backtest and paper gates pass.
+- Limit orders only.
+- Any database, data, or API error means "don't trade," and gets logged.
+- No trading on stale data.
+- The brief's output is a fixed form, so news text can't steer the bot.
+- The bot never changes its own rules or ramp stage. A human approves every change.
+- Money is stored in cents, as integers.
+
+## Project layout
+
+| Path | What's there |
+|---|---|
+| `src/index.ts` | The Worker: dashboard API and the scheduled job |
+| `src/lib/switches.ts` | The on/off switches |
+| `src/lib/engine.ts` | The paper trading engine: order tracking, exits, the daily scan, entries |
+| `src/lib/news.ts` | News poll: Alpaca headlines through the watchlist filter, stored and alerted |
+| `src/lib/time.ts` | Eastern time helpers |
+| `src/lib/guardrails.ts` | Every reason the bot must not act: entry checks, exit checks, kill switch |
+| `src/lib/rules.ts` | The trading rules, shared by the backtest and the live bot |
+| `src/lib/backtest.ts`, `backtest-report.ts` | Daily backtest engine and reports |
+| `src/lib/intraday.ts` | Day-trading rules and their backtest, on 5-minute bars |
+| `src/lib/notify.ts` | Telegram alerts that never break the job that raised them |
+| `src/lib/sizing.ts` | Bet sizing from risk per bet and stop distance |
+| `src/lib/watchlist.ts` | Headline keyword filter |
+| `src/lib/alpaca.ts` | Alpaca client: account, clock, news, daily bars, limit orders, keys check |
+| `src/lib/telegram.ts` | Telegram client and the setup check |
+| `src/lib/ramp.ts` | The three ramp stages |
+| `src/lib/db.ts` | Settings, settings history, and event log helpers |
+| `migrations/` | Database tables and default settings |
+| `dashboard/index.html` | The dashboard: one file, one template, a tiny renderer |
+| `dashboard/backtest.html` | The backtest report page |
+| `config/watchlist.json` | 271 keyword phrases in five groups, plus a mute list |
+| `config/sources.json` | Feeds, expert sources, and number alerts (links filled in as each is verified) |
+| `test/` | Tests for sizing, the headline filter, and the Worker |
+| `docs/plan.md` | The full plan and strategy |
+| `docs/backtest-results.md` | What the backtest found |
+| `docs/SETUP.md` | Account setup checklist |
+| `PLAN.md` | One-page plan summary |
+| `wrangler.jsonc` | Worker config: database, schedule, static files |
+
+## Secrets
+
+Never commit keys, and never paste them into chat or issues.
+
+- **Local:** copy `.dev.vars.example` to `.dev.vars` and fill it in. `.dev.vars` is gitignored.
+- **Production:** `npx wrangler secret put <NAME>` for each name in `.dev.vars.example`.
+
+Use Alpaca **paper** keys until the go-live gates pass.
+
+## Docs
+
+- Full plan and strategy: [`docs/plan.md`](docs/plan.md)
+- Backtest results: [`docs/backtest-results.md`](docs/backtest-results.md)
+- Setup checklist: [`docs/SETUP.md`](docs/SETUP.md)
+- Live plan doc (source of truth for decisions): https://claude.ai/artifact/G9Q1EHPUFJw6qqwrnsq9vu
+- Dashboard design canvas: https://claude.ai/artifact/D5BphCnAUXuWXWDzSghUuU
+
+## Tech
+
+TypeScript, Cloudflare Workers and D1, Wrangler, Vitest with `@cloudflare/vitest-plugin`, Node 22, npm.

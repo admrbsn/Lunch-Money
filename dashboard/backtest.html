@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lunch Money: backtest</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500;700&display=swap">
+<style>
+  body { margin: 0; background: #080907; color: #EDEFE6; font-family: 'Instrument Sans', sans-serif; padding: 24px; }
+  main { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  a { color: #C9CDBD; }
+  h1 { margin: 0; font-size: 24px; font-weight: 600; }
+  h2 { margin: 0; font-size: 17px; font-weight: 600; }
+  .mono, th, td.n { font-family: 'Martian Mono', monospace; }
+  .card { background: linear-gradient(180deg, #171A14, #0F110D); border: 1px solid #262A21; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 24px 40px -24px rgba(0,0,0,.9); display: flex; flex-direction: column; gap: 14px; }
+  .muted { color: #9BA08F; font-size: 14px; line-height: 1.5; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th { font-size: 10.5px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase; color: #9BA08F; text-align: right; padding: 0 12px 10px 0; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  td { padding: 11px 12px 11px 0; border-top: 1px solid #23261F; font-size: 14px; white-space: nowrap; text-align: right; }
+  .chip { font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 5px 10px; border-radius: 999px; color: #0B0C0A; font-weight: 700; }
+  .up { color: #B6FF3C; } .down { color: #FF3EA5; }
+  ul { margin: 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <div><a href="/">&larr; Dashboard</a></div>
+  <h1>Backtest</h1>
+  <div class="muted">Rules: <a href="/backtest.html?rules=intraday">intraday</a> &middot; <a href="/backtest.html">version 3 (stocks)</a> &middot; <a href="/backtest.html?rules=v2">version 2</a> &middot; <a href="/backtest.html?rules=v1">version 1</a></div>
+  <div id="out" class="muted" role="status">Running the backtest on about ten years of daily prices. This takes a few seconds.</div>
+</main>
+<script>
+var up = '#B6FF3C', down = '#FF3EA5', amber = '#FFC53D', quiet = '#3A3E33';
+var verdictLook = { pass: [up, 'PASS'], weak: [amber, 'WEAK'], fail: [down, 'FAIL'], too_few_trades: [quiet, 'TOO FEW TRADES'], info: ['#6FD3FF', 'FOR INFO'] };
+var names = { pullback: '1. Pullback (long)', fade: '2. Fade (short)', driver_lag: '3. Driver lag (JETS)' };
+function esc(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function num(v, suffix, signed) {
+  if (v === null || v === undefined) return '<td class="n muted">n/a</td>';
+  var cls = signed ? (v > 0 ? 'up' : v < 0 ? 'down' : '') : '';
+  return '<td class="n ' + cls + '">' + (signed && v > 0 ? '+' : '') + esc(v) + (suffix || '') + '</td>';
+}
+function statRow(label, s) {
+  return '<tr><td>' + esc(label) + '</td>' + num(s.trades) + num(s.winRate === null ? null : Math.round(s.winRate * 100), '%') +
+    num(s.avgWinPct, '%', true) + num(s.avgLossPct, '%', true) + num(s.expectancyPct, '%', true) + num(s.tStat, '', true) +
+    num(s.profitFactor) + num(s.totalPnlDollars, '', true) + num(s.maxDrawdownDollars) + num(s.avgDays) + '</tr>';
+}
+var head = '<tr><th>Period</th><th>Trades</th><th>Win rate</th><th>Avg win</th><th>Avg loss</th><th>Avg per trade</th><th>t-stat</th><th>Profit factor</th><th>Total $</th><th>Worst drop $</th><th>Days held</th></tr>';
+
+function render(r) {
+  var out = document.getElementById('out'), html = '';
+  html += '<div class="muted">' + (r.version === 'intraday' ? '5-minute' : 'Daily') + ' prices from ' + esc(r.data.from) + ' to ' + esc(r.data.to) + ' (' + esc(r.data.feed) + ' feed)' + (r.data.symbols ? ', ' + esc(r.data.symbols) + ' symbols' : '') + '. Rules were fixed before the test. Trades entered from ' + esc(r.options.splitDate) + ' on are the <strong>held-back</strong> period, which is the one that counts. $' + esc(r.options.notionalDollars) + ' per bet, ' + esc(r.options.costBps) + ' basis points cost per side. Averages are per trade.</div>';
+  Object.keys(r.sleeves).forEach(function (k) {
+    var s = r.sleeves[k], v = verdictLook[s.verdict] || [quiet, s.verdict];
+    html += '<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>' + esc(s.label || names[k] || k) + '</h2><span class="chip" style="background:' + v[0] + '">' + v[1] + '</span></div>';
+    if (s.change) html += '<div class="muted">' + esc(s.change) + ' $' + esc(s.betDollars) + ' per bet.</div>';
+    html += '<div class="scroll"><table><thead>' + head + '</thead><tbody>' + statRow('In sample', s.inSample) + statRow('Held back', s.heldBack) + '</tbody></table></div>';
+    if (s.paceNote) html += '<div class="muted">Held back: <span class="mono">$' + esc(s.heldBackDollarsPerYear) + '</span> a year at this bet size, ' + esc(s.paceNote) + '.</div>';
+    else if (s.heldBackDollarsPerYear !== undefined) html += '<div class="muted">Held back: <span class="mono">$' + esc(s.heldBackDollarsPerYear) + '</span> a year, ' + (s.heldBackTradesPerYear !== undefined ? 'about <span class="mono">' + esc(s.heldBackTradesPerYear) + '</span> trades a year, <span class="mono">' + esc(s.heldBackAvgPositionsOpen) + '</span> positions open on average.' : 'with money in the market <span class="mono">' + esc(s.heldBackTimeInMarketPct) + '%</span> of the time.') + ' Buy and hold on that same average exposure: about <span class="mono">$' + esc(s.holdDollarsPerYearOnSameExposure) + '</span> a year.</div>';
+    var syms = Object.keys(s.heldBackBySymbol).sort();
+    if (syms.length > 14) {
+      syms.sort(function (x, y) { return s.heldBackBySymbol[y].expectancyPct - s.heldBackBySymbol[x].expectancyPct; });
+      syms = syms.slice(0, 6).concat(['...']).concat(syms.slice(-6));
+    }
+    var by = syms.map(function (sym) { if (sym === '...') return '&hellip;'; var x = s.heldBackBySymbol[sym]; return esc(sym) + ' ' + (x.expectancyPct > 0 ? '+' : '') + x.expectancyPct + '% (' + x.trades + ')'; });
+    if (by.length) html += '<div class="muted mono" style="font-size:12px">Held back, average per trade by symbol: ' + by.join(' &middot; ') + '</div>';
+    html += '</section>';
+  });
+  var p = r.portfolio, b = r.benchmark;
+  if (p) {
+  html += '<section class="card"><h2>All sleeves together</h2><div class="muted">' + esc(p.note) + '</div><div class="scroll"><table><thead>' + head + '</thead><tbody>' + statRow('In sample', p.inSample) + statRow('Held back', p.heldBack) + '</tbody></table></div>';
+  html += '<div class="muted">Held back, over ' + esc(p.heldBackYears) + ' years: <span class="mono">$' + esc(p.heldBackDollarsPerYear) + '</span> a year, or <span class="mono">' + esc(p.heldBackPctPerYearOnDeployed) + '%</span> a year on the $' + (r.options.notionalDollars * r.options.maxOpen) + ' that can be in the market. Buying and holding the six ETFs with that same money: <span class="mono">' + esc(b.heldBackAvgPctPerYear) + '%</span> a year, about <span class="mono">$' + esc(b.heldBackDollarsPerYearOnSameMoney) + '</span>.</div>';
+  html += '<div class="muted mono" style="font-size:12px">By year: ' + Object.keys(p.pnlDollarsByYear).map(function (y) { var v = p.pnlDollarsByYear[y]; return y + ' ' + (v > 0 ? '+' : '') + v; }).join(' &middot; ') + '</div></section>';
+  } else if (b) {
+    html += '<section class="card"><h2>Buy and hold, for comparison</h2><div class="muted">Held-back period, the six ETFs on average: <span class="mono">' + esc(b.heldBackAvgPct) + '%</span> in total, <span class="mono">' + esc(b.heldBackAvgPctPerYear) + '%</span> a year.</div></section>';
+  }
+  html += '<section class="card"><h2>The gate</h2><div class="muted">' + esc(r.gate) + '</div><h2>Caveats</h2><ul class="muted">' + r.caveats.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></section>';
+  out.className = ''; out.style.display = 'flex'; out.style.flexDirection = 'column'; out.style.gap = '20px';
+  out.innerHTML = html;
+}
+function fail(msg) { document.getElementById('out').textContent = 'Could not run: ' + msg; }
+
+if (new URLSearchParams(location.search).get('rules') === 'intraday') {
+  // One stock per request, so progress is visible and nothing times out.
+  var progress = document.getElementById('out'); // not named `status`: that is a built-in window property
+  fetch('/api/backtest/intraday').then(function (r) { return r.json(); }).then(async function (info) {
+    if (info.error) return fail(info.error);
+    var parts = [], feed = 'sip';
+    for (var k = 0; k < info.symbols.length; k++) {
+      progress.textContent = 'Loading 5-minute prices and testing ' + info.symbols[k] + ' (' + (k + 1) + ' of ' + info.symbols.length + '). The whole run takes a few minutes.';
+      var res = await fetch('/api/backtest/intraday?symbol=' + info.symbols[k]);
+      var part = await res.json();
+      if (!res.ok) return fail(info.symbols[k] + ': ' + (part.error || 'unknown error'));
+      feed = part.feed || feed;
+      parts.push(part);
+    }
+    progress.textContent = 'Summarizing.';
+    var sum = await fetch('/api/backtest/intraday/summary', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ parts: parts, feed: feed }) });
+    var report = await sum.json();
+    if (!sum.ok) return fail(report.error || 'unknown error');
+    render(report);
+    document.title = 'DONE ' + document.title;
+  }).catch(function (e) { fail(e.message); });
+} else {
+  fetch('/api/backtest' + location.search).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+    if (!res.ok) return fail(res.j.error || 'unknown error');
+    render(res.j);
+  }).catch(function (e) { fail(e.message); });
+}
+</script>
+</body>
+</html>

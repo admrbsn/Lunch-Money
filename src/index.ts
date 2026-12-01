@@ -1,0 +1,243 @@
+import { AlpacaError, alpacaClient, checkAlpaca, type Bar } from "./lib/alpaca";
+import { buildReport, buildReportV2, buildReportV3, DEFAULT_REPORT, UNIVERSE } from "./lib/backtest-report";
+import { getSettings, setSetting, setStatus } from "./lib/db";
+import { runTrading } from "./lib/engine";
+import { killSwitchShouldTrip } from "./lib/guardrails";
+import { INTRADAY, intradayReport, runSymbol, type SymbolResult } from "./lib/intraday";
+import { NEWS, pollNews } from "./lib/news";
+import { notify, notifyThrottled } from "./lib/notify";
+import { stageFor } from "./lib/ramp";
+import { MORE_ETFS, RULE_PARAMS, RULES_V2, STOCKS } from "./lib/rules";
+import { botEnabled, botStatus, liveTrading } from "./lib/switches";
+import { checkTelegram } from "./lib/telegram";
+
+// DB, ASSETS, MODE, BOT_ENABLED and ALLOW_LIVE are typed from wrangler.jsonc (run `npm run types`).
+// Secrets come from .dev.vars locally and stay optional until each integration is built.
+export interface Env extends Cloudflare.Env {
+  ALPACA_KEY_ID?: string;
+  ALPACA_SECRET_KEY?: string;
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_CHAT_ID?: string;
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+export default {
+  /** The dashboard's API. Static files in /dashboard are served before this runs. */
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const { pathname } = url;
+
+    try {
+      if (pathname === "/api/health") return json({ ok: true, mode: env.MODE, enabled: botEnabled(env) });
+
+      // Open this in a browser after adding keys to .dev.vars. It never returns the keys.
+      if (pathname === "/api/check/alpaca" && request.method === "GET") {
+        const result = await checkAlpaca(env);
+        return json(result, result.ok ? 200 : 503);
+      }
+
+      // Walks Telegram setup step by step. Sends one test message once everything is set.
+      if (pathname === "/api/check/telegram" && request.method === "GET") {
+        const result = await checkTelegram(env);
+        return json(result, result.ok ? 200 : 503);
+      }
+
+      if (pathname === "/api/state" && request.method === "GET") {
+        const settings = await getSettings(env.DB);
+        const events = await env.DB.prepare(
+          "SELECT level, kind, detail, created_at FROM events ORDER BY id DESC LIMIT 20",
+        ).all();
+        const trades = await env.DB.prepare(
+          "SELECT id, sleeve, symbol, side, qty, status, entry_cents, stop_cents, exit_cents, exit_reason, pnl_cents, notional_cents, opened_at, closed_at, created_at " +
+            "FROM trades WHERE shadow = 0 AND mode = ? AND status != 'cancelled' ORDER BY id DESC LIMIT 60",
+        )
+          .bind(liveTrading(env) ? "live" : "paper")
+          .all();
+        const headlines = await env.DB.prepare(
+          "SELECT headline, url, group_id, phrase, tier, symbols, published_at FROM headlines ORDER BY id DESC LIMIT 20",
+        ).all();
+        return json({
+          mode: liveTrading(env) ? "live" : "paper",
+          enabled: botEnabled(env),
+          status: botStatus(env, settings),
+          paused: settings.paused === true,
+          killSwitchTripped: settings.kill_switch_tripped === true,
+          rampStage: settings.ramp_stage,
+          stage: stageFor(Number(settings.ramp_stage)),
+          lastTick: settings.last_tick ?? null,
+          settings,
+          events: events.results,
+          trades: trades.results,
+          headlines: headlines.results,
+        });
+      }
+
+      if (pathname === "/api/pause" && request.method === "POST") {
+        const body = (await request.json().catch(() => ({}))) as { paused?: unknown };
+        if (typeof body.paused !== "boolean") return json({ error: "paused must be true or false" }, 400);
+        await setSetting(env.DB, "paused", body.paused, "dashboard pause button");
+        await notify(env, body.paused ? "paused" : "resumed", body.paused ? "Lunch Money paused from the dashboard." : "Lunch Money resumed from the dashboard.");
+        return json({ paused: body.paused });
+      }
+
+      // A tripped kill switch stays tripped until a human resets it here.
+      if (pathname === "/api/kill-switch/reset" && request.method === "POST") {
+        const settings = await getSettings(env.DB);
+        const start = Number(settings.starting_capital_cents ?? 250_000);
+        const equity = start + (await realizedPnlCents(env));
+        await setSetting(env.DB, "kill_switch_tripped", false, "reset by a human");
+        await setStatus(env.DB, "peak_equity_cents", equity); // measure the next drawdown from here
+        await setSetting(env.DB, "paused", true, "left paused after a kill switch reset");
+        await notify(env, "kill_switch_reset", "Kill switch reset. The bot is still paused: press Resume when ready.", "warn");
+        return json({ killSwitchTripped: false, paused: true });
+      }
+
+      // The intraday backtest runs one stock per request, so no single request takes minutes.
+      // The page calls these in turn, then asks for the summary. Local dev only.
+      if (pathname.startsWith("/api/backtest/intraday")) {
+        if (!["localhost", "127.0.0.1"].includes(url.hostname)) {
+          return json({ error: "The backtest only runs on a local dev server." }, 404);
+        }
+        if (pathname === "/api/backtest/intraday/summary" && request.method === "POST") {
+          const body = (await request.json()) as { parts: SymbolResult[]; feed?: string };
+          return json(intradayReport(body.parts ?? [], body.feed ?? "sip"));
+        }
+        if (pathname === "/api/backtest/intraday" && request.method === "GET") {
+          const symbol = url.searchParams.get("symbol");
+          if (!symbol) return json({ symbols: INTRADAY.symbols, start: INTRADAY.start, splitDate: INTRADAY.splitDate });
+          if (!(INTRADAY.symbols as readonly string[]).includes(symbol)) return json({ error: "unknown symbol" }, 400);
+          const client = alpacaClient(env);
+          const end = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+          const timeframe = `${INTRADAY.barMinutes}Min`;
+          let feed = "sip";
+          let bars;
+          try {
+            bars = await client.intradayBars(symbol, timeframe, INTRADAY.start, end, "sip");
+          } catch (err) {
+            if (!(err instanceof AlpacaError) || ![403, 422].includes(err.status)) throw err;
+            feed = "iex";
+            bars = await client.intradayBars(symbol, timeframe, INTRADAY.start, end, "iex");
+          }
+          return json({ ...runSymbol(symbol, bars), feed, bars: bars.length });
+        }
+        return json({ error: "not found" }, 404);
+      }
+
+      // The backtest. Local dev only: it is far too heavy for the free plan's CPU limit.
+      if (pathname === "/api/backtest" && request.method === "GET") {
+        if (!["localhost", "127.0.0.1"].includes(url.hostname)) {
+          return json({ error: "The backtest only runs on a local dev server." }, 404);
+        }
+        const client = alpacaClient(env);
+        const rules = url.searchParams.get("rules") ?? "v3";
+        const symbols: string[] =
+          rules === "v1" ? [...UNIVERSE, RULE_PARAMS.driverSymbol]
+          : rules === "v2" ? [...UNIVERSE, RULES_V2.marketSymbol]
+          : [...new Set([...STOCKS, ...MORE_ETFS, RULES_V2.marketSymbol])];
+        const start = url.searchParams.get("start") ?? "2016-01-01";
+        const end = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+        // Ask for a few symbols at a time so no single response is huge.
+        const load = async (feed: "sip" | "iex") => {
+          const all: Record<string, Bar[]> = {};
+          for (let k = 0; k < symbols.length; k += 12) Object.assign(all, await client.dailyBars(symbols.slice(k, k + 12), start, end, feed));
+          return all;
+        };
+        let feed: "sip" | "iex" = "sip";
+        let bars: Record<string, Bar[]>;
+        try {
+          bars = await load("sip");
+        } catch (err) {
+          // Some plans can't read the all-exchange feed; fall back to the single-exchange one and say so.
+          if (!(err instanceof AlpacaError) || ![403, 422].includes(err.status)) throw err;
+          feed = "iex";
+          bars = await load("iex");
+        }
+        const o = { ...DEFAULT_REPORT, feed };
+        return json(rules === "v1" ? buildReport(bars, o) : rules === "v2" ? buildReportV2(bars, o) : buildReportV3(bars, o));
+      }
+
+      return json({ error: "not found" }, 404);
+    } catch (err) {
+      return json({ error: err instanceof Error ? err.message : String(err) }, 500);
+    }
+  },
+
+  /**
+   * Runs every minute.
+   * - Always: records a heartbeat, so the dashboard can show the job is alive.
+   * - Only when BOT_ENABLED is "true": the kill switch check, the trading engine, and the news poll.
+   * Pause and the kill switch stop NEW trades. Open positions keep their exits either way,
+   * because a stop-loss that switches off when you pause is worse than no pause at all.
+   * Rule for everything in here: if anything fails, do nothing and say so. Never trade on an error.
+   */
+  async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    const now = new Date(controller.scheduledTime);
+    try {
+      await setStatus(env.DB, "last_tick", now.toISOString());
+    } catch {
+      return;
+    }
+    if (!botEnabled(env)) return; // master switch off: heartbeat only
+
+    const say = (kind: string, text: string, level: "info" | "warn" | "error" = "info") => notify(env, kind, text, level);
+
+    try {
+      const settings = await getSettings(env.DB);
+
+      // The bot keeps score against its own book, not the broker balance (paper accounts start at $100,000).
+      const start = Number(settings.starting_capital_cents ?? 250_000);
+      const equity = start + (await realizedPnlCents(env));
+
+      if (settings.kill_switch_tripped !== true && settings.paused !== true) {
+        const peak = Math.max(Number(settings.peak_equity_cents ?? start), equity);
+        if (peak !== Number(settings.peak_equity_cents)) await setStatus(env.DB, "peak_equity_cents", peak);
+
+        const limit = Number(settings.kill_switch_drawdown_cents ?? 30_000);
+        if (killSwitchShouldTrip(equity, peak, limit)) {
+          await setSetting(env.DB, "kill_switch_tripped", true, `book ${dollars(equity)} is ${dollars(peak - equity)} below its peak`);
+          settings.kill_switch_tripped = true;
+          await say(
+            "kill_switch_tripped",
+            `KILL SWITCH. Lunch Money's book is ${dollars(equity)}, which is ${dollars(peak - equity)} below its peak of ${dollars(peak)}. No new trades until you reset it. Open positions still exit by their rules.`,
+            "error",
+          );
+        }
+      }
+
+      // No broker keys means nothing to trade with. Say so once a day instead of failing every minute.
+      if (!env.ALPACA_KEY_ID || !env.ALPACA_SECRET_KEY) {
+        await notifyThrottled(env, "keys_missing", "Lunch Money is switched on but has no Alpaca keys, so it is not trading.", 24 * 60, "warn");
+        return;
+      }
+      const client = alpacaClient(env);
+      await runTrading({ db: env.DB, broker: client, now, mode: liveTrading(env) ? "live" : "paper", enabled: true, settings, bookEquityCents: equity, notify: say });
+
+      // News runs in its own try: a news failure must never look like a trading failure, or stop one.
+      if (now.getUTCMinutes() % NEWS.everyMinutes === 0) {
+        try {
+          await pollNews({ db: env.DB, now, settings, fetchNews: (symbols, n, opts) => client.news(symbols, n, opts), notify: say });
+        } catch (err) {
+          await notifyThrottled(env, "news_failed", `News poll failed: ${err instanceof Error ? err.message : String(err)}. Trading is not affected.`, 6 * 60, "warn").catch(() => {});
+        }
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      await notifyThrottled(env, "tick_failed", `Lunch Money's scheduled job failed: ${message}. Nothing was traded on this pass.`, 60, "error").catch(() => {});
+    }
+  },
+} satisfies ExportedHandler<Env>;
+
+/** Profit and loss of the bot's own closed trades, in the current mode. Shadow trades don't count. */
+async function realizedPnlCents(env: Env): Promise<number> {
+  const row = await env.DB.prepare(
+    "SELECT COALESCE(SUM(pnl_cents), 0) AS pnl FROM trades WHERE shadow = 0 AND mode = ? AND closed_at IS NOT NULL",
+  )
+    .bind(liveTrading(env) ? "live" : "paper")
+    .first<{ pnl: number }>();
+  return row?.pnl ?? 0;
+}

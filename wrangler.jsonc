@@ -1,0 +1,31 @@
+{
+  // Lunch Money: one Worker runs the bot, serves the dashboard, and takes Telegram taps.
+  "name": "lunch-money",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // The dashboard lives at lunch-money.admrbsn.workers.dev, behind Cloudflare Access.
+  // Preview URLs are off: they are extra public addresses that Access would not cover.
+  "workers_dev": true,
+  "preview_urls": false,
+
+  // The dashboard is plain static files. Anything under /api/ goes to the Worker.
+  "assets": { "directory": "./dashboard", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+
+  // The real D1 database (created Nov 30). Local dev still uses a local SQLite copy
+  // under .wrangler/, so nothing you do locally touches it.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "lunch-money", "database_id": "86ab8c90-90f5-49ab-91b9-46a4b3ec7ad4", "migrations_dir": "migrations" }
+  ],
+
+  // Every minute. The Worker itself decides whether there is anything to do.
+  "triggers": { "crons": ["* * * * *"] },
+
+  // Non-secret settings. Secrets live in .dev.vars locally and `wrangler secret put` in production.
+  //
+  // BOT_ENABLED is the master switch. While it is "false" the scheduled job only records a
+  // heartbeat: no checks, no alerts, no orders. A fresh deploy is therefore always OFF.
+  // Turn it on locally by setting BOT_ENABLED=true in .dev.vars.
+  //
+  // Real money needs BOTH MODE="live" AND ALLOW_LIVE="true". Anything else is paper.
+  "vars": { "MODE": "paper", "BOT_ENABLED": "false", "ALLOW_LIVE": "false" }
+}

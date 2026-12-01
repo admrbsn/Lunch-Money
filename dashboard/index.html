@@ -30,6 +30,7 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 <a href="#stats" style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px">Stats</a>
 <a href="#drivers" style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px">Market drivers</a>
 <a href="#settings" style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px">Settings</a>
+<a href="/backtest.html" style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px">Backtest</a>
 <div style="margin-top: 18px; padding-top: 18px; border-top: 1px solid #262A21; display: flex; flex-direction: column; gap: 12px">
 <div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase; padding: 0 10px">Mode</div>
 <div style="display: flex; gap: 6px; padding: 4px; background: #0B0C09; border: 1px solid #262A21; border-radius: 12px">
@@ -303,6 +304,24 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 var state = { tab: 'open', paused: false };
 function setState(patch) { Object.assign(state, patch); render(); }
 
+// When served by the Worker (npm run dev), the pause switch is real and saved in the database.
+// Opened as a plain file, the fetch fails and the button just toggles on screen.
+var live = false;
+function loadState() {
+  fetch('/api/state')
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+    .then(function (s) { live = true; setState({ paused: s.paused, botStatus: s.status, trades: s.trades || [] }); })
+    .catch(function () {});
+}
+function togglePause() {
+  var next = !state.paused;
+  setState({ paused: next });
+  if (!live) return;
+  fetch('/api/pause', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ paused: next }) })
+    .then(function (r) { if (!r.ok) throw new Error(); loadState(); })
+    .catch(function () { setState({ paused: !next }); });
+}
+
 // Everything the template shows. Replace with fetch('/api/...') results later.
 function vals() {
 const up = '#B6FF3C';
@@ -319,9 +338,25 @@ const closed = [
 { etf: 'XOP', name: 'Oil and gas', side: 'SHORT', rule: 'Fade', size: '$97.60', stop: '+4%', target: '-5%', day: 'Hit stop', pl: '-$4.10' },
 { etf: 'JETS', name: 'Airlines', side: 'LONG', rule: 'Driver lag', size: '$99.90', stop: '-3.5%', target: '+4%', day: 'Hit target', pl: '+$4.00' }
 ];
+// Served by the Worker: show the bot's real trades instead of the samples above.
+if (live && state.trades) {
+  const usd = (c) => (c < 0 ? '-$' : '$') + (Math.abs(c) / 100).toFixed(2);
+  const ruleName = { rule_c: 'Rule C', news_bet: 'News bet' };
+  const why = { stop: 'Hit stop', bounce: 'Bounced', time: 'Time exit', target: 'Hit target' };
+  const row = (t) => ({
+    etf: t.symbol, name: '', side: t.side === 'short' ? 'SHORT' : 'LONG', rule: ruleName[t.sleeve] || t.sleeve,
+    size: usd(t.notional_cents || 0),
+    stop: t.stop_cents ? usd(t.stop_cents) : '',
+    target: 'None',
+    day: t.status === 'closed' ? (why[t.exit_reason] || t.exit_reason || 'Closed') : t.status === 'pending_entry' ? 'Buying' : t.status === 'pending_exit' ? 'Selling' : 'Holding',
+    pl: t.pnl_cents == null ? '$0.00' : (t.pnl_cents < 0 ? '-$' : '+$') + (Math.abs(t.pnl_cents) / 100).toFixed(2)
+  });
+  open.length = 0; closed.length = 0;
+  state.trades.forEach((t) => (t.status === 'closed' ? closed : open).push(row(t)));
+}
 const tab = state.tab;
 const bets = (tab === 'open' ? open : closed).map((b) => ({ ...b, sideColor: b.side === 'LONG' ? up : down, plColor: pl(b.pl) }));
-const tabs = [['open', 'Open (2)'], ['closed', 'Closed (19)']].map(([id, label]) => ({ label, on: tab === id ? 'true' : 'false', bg: tab === id ? '#262A21' : 'transparent', fg: tab === id ? '#EDEFE6' : quiet, shadow: tab === id ? 'inset 0 1px 0 rgba(255,255,255,0.1)' : 'none', pick: () => setState({ tab: id }) }));
+const tabs = [['open', 'Open (' + (live ? open.length : 2) + ')'], ['closed', 'Closed (' + (live ? closed.length : 19) + ')']].map(([id, label]) => ({ label, on: tab === id ? 'true' : 'false', bg: tab === id ? '#262A21' : 'transparent', fg: tab === id ? '#EDEFE6' : quiet, shadow: tab === id ? 'inset 0 1px 0 rgba(255,255,255,0.1)' : 'none', pick: () => setState({ tab: id }) }));
 const verdictLook = { OK: { bg: up, fg: '#0B0C0A' }, REDUCE: { bg: '#FFC53D', fg: '#0B0C0A' }, 'STAND ASIDE': { bg: down, fg: '#0B0C0A' } };
 const brief = [
 { etf: 'JETS', verdict: 'OK', reason: 'Crude flat, no weather or labor flags.' },
@@ -341,13 +376,15 @@ const days = dayVals.map((v) => ({ upH: (v > 0 ? Math.round(v / 8.9 * 70) : 0) +
 const etfs = [['JETS', 9.4], ['XLE', 6.2], ['ITB', 5.3], ['KRE', 3.1], ['XRT', 1.2], ['XOP', -2.1]].map(([etf, v]) => ({ etf, w: Math.round(Math.abs(v) / 9.4 * 100) + '%', color: v < 0 ? down : up, net: (v < 0 ? '-$' : '+$') + Math.abs(v).toFixed(2) }));
 const weeks = [['WK 1', 2], ['WK 2', 3], ['WK 3', 3], ['WK 4', 4]].map(([label, n], i) => ({ label, h: (n * 20) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : '#20241B' }));
 const paused = state.paused;
+// From the Worker when served by it; a simple guess when opened as a plain file.
+const botStatus = state.botStatus || (paused ? 'paused' : 'running');
 return {
 up, down, bets, tabs, brief, rules, days, etfs, weeks,
 dayHead: tab === 'open' ? 'Day' : 'Exit',
 pauseLabel: paused ? 'Resume bot' : 'Pause bot',
-statusLabel: paused ? 'PAUSED' : 'RUNNING',
-statusColor: paused ? down : up,
-togglePause: () => setState({ paused: !paused }),
+statusLabel: ({ off: 'SWITCHED OFF', kill_switch: 'KILL SWITCH TRIPPED', paused: 'PAUSED', running: 'RUNNING' })[botStatus],
+statusColor: botStatus === 'running' ? up : botStatus === 'off' ? '#FFC53D' : down,
+togglePause: togglePause,
 kpis: [
 { label: 'Average win', value: '+$4.65', color: up },
 { label: 'Average loss', value: '-$4.67', color: down },
@@ -410,6 +447,7 @@ document.getElementById('root').addEventListener('click', function (e) {
   if (el && handlers[el.dataset.h]) handlers[el.dataset.h]();
 });
 render();
+loadState();
 </script>
 </body>
 </html>

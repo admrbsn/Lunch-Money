@@ -16,6 +16,7 @@
 |---|---|
 | A color, font, radius or shadow anywhere | [tokens.md](./tokens.md) |
 | A card, panel or section | [components/card.md](./components/card.md) |
+| How cards sit in a row | [components/grid.md](./components/grid.md) |
 | A button | [components/button.md](./components/button.md) |
 | Tabs or a range switch | [components/segmented.md](./components/segmented.md) |
 | A status pill | [components/chip.md](./components/chip.md) |

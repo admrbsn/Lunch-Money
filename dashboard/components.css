@@ -36,7 +36,14 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 }
 
 /* stat: docs/design/components/stat.md */
-.lm-stat { font-family: var(--font-mono); font-weight: 700; font-size: var(--fs-stat); letter-spacing: -0.04em; }
+.lm-stat { font-family: var(--font-stat); font-weight: 900; font-size: var(--fs-stat); line-height: 1; letter-spacing: 0; }
+/* The decimal point. Doto draws a period as a small cross that reads like a plus sign, so the point is drawn
+   here as one square dot. The real "." stays in the page for copying and for screen readers. */
+/* A second, smaller stat on the same card. */
+.lm-stat--small { font-size: 30px; }
+/* A unit after the number. Doto's percent sign reads like an X, so units are set in the mono face. */
+.lm-stat-unit { font-family: var(--font-mono); font-weight: 700; font-size: 0.5em; margin-left: 0.12em; }
+.lm-stat-point { display: inline-block; width: 0.13em; height: 0.13em; margin: 0 0.07em 0 0.05em; background: currentColor; overflow: hidden; text-indent: -99em; vertical-align: baseline; }
 
 /* meter: docs/design/components/meter.md */
 .lm-meter { height: 14px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--line-card) 0 3px, transparent 3px 7px); }
@@ -113,3 +120,13 @@ td { padding: 13px 12px 13px 0; border-top: 1px solid var(--line-row); font-size
 }
 .lm-modal::backdrop { background: rgba(12,9,13,0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 html:has(.lm-modal[open]) { overflow: hidden; }
+
+/* grid: docs/design/components/grid.md */
+/* Every row of cards sits on the same six columns, so card edges line up down the page. */
+.lm-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap); align-items: stretch; }
+.lm-span-2, .lm-span-3, .lm-span-4 { grid-column: span 6; }
+@media (min-width: 1100px) {
+  .lm-span-2 { grid-column: span 2; }
+  .lm-span-3 { grid-column: span 3; }
+  .lm-span-4 { grid-column: span 4; }
+}

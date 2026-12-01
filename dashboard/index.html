@@ -9,7 +9,7 @@
      The page is one template plus a tiny renderer: edit the markup in #tpl and the data in vals().
      Design system: read docs/design/README.md before changing how anything looks.
      Colors, type and shape come from tokens.css; component classes (lm-*) from components.css. -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500;700&family=Doto:wght@900&display=swap">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="components.css">
 </head>
@@ -53,27 +53,27 @@
 </div>
 </header>
 
-<section style="display: flex; flex-wrap: wrap; gap: 20px">
-<div class="lm-card" style="flex: 1 1 260px">
+<section class="lm-grid">
+<div class="lm-card lm-span-2">
 <div class="lm-label">Today</div>
-<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span class="lm-stat" style="color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45">{{todayCents}}</span></span><span class="lm-chip" style="border-color: {{up}}; color: {{up}}">&#9650; {{openChip}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span class="lm-stat" style="color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45"><span class="lm-stat-point">.</span>{{todayCents}}</span></span><span class="lm-chip" style="border-color: {{up}}; color: {{up}}">&#9650; {{openChip}}</span></div>
 <div style="font-size: 14px; color: var(--text-body)">{{todayLine}}</div>
 </div>
-<div class="lm-card" style="flex: 1 1 260px">
+<div class="lm-card lm-span-2">
 <div class="lm-label">Account</div>
-<div class="lm-stat">{{bookWhole}}<span style="color: var(--text-dim)">{{bookCents}}</span></div>
+<div class="lm-stat">{{bookWhole}}<span style="color: var(--text-dim)"><span class="lm-stat-point">.</span>{{bookCents}}</span></div>
 <div style="font-size: 14px; color: var(--text-body)"><span style="font-family: var(--font-mono); color: {{sinceColor}}">{{sinceStart}}</span> since start. {{bookNote}}</div>
 </div>
-<div class="lm-card" style="flex: 1 1 260px">
+<div class="lm-card lm-span-2">
 <div style="display: flex; justify-content: space-between; align-items: center"><span class="lm-label">{{rampLabel}}</span><span style="font-family: var(--font-mono); font-size: 12px; color: {{up}}">{{rampCount}}</span></div>
-<div style="font-family: var(--font-mono); font-weight: 700; font-size: 26px; letter-spacing: -0.03em">{{betSize}} <span style="font-size: 13px; font-weight: 400; color: var(--text-muted)">{{betNote}}</span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px"><span class="lm-stat lm-stat--small">{{betSize}}</span><span style="font-family: var(--font-mono); font-size: 13px; color: var(--text-muted)">{{betNote}}</span></div>
 <div class="lm-meter" role="img" aria-label="19 of 20 trades done toward stage 2" style="position: relative"><div class="lm-meter__fill" style="width: {{rampPct}}; --meter-color: {{up}}"></div></div>
 <div style="font-size: 13px; color: var(--text-body)">{{rampLine}}</div>
 </div>
 </section>
 
-<section style="display: flex; flex-wrap: wrap; gap: 20px">
-<div class="lm-card" style="flex: 2 1 520px">
+<section class="lm-grid">
+<div class="lm-card lm-span-4">
 <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center">
 <div style="display: flex; flex-direction: column; gap: 6px"><h2 class="lm-title">{{eqTitle}}</h2><div style="display: flex; gap: 16px; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-body)"><span><span style="color: {{up}}">&#9632;</span> Lunch Money</span><span style="display: {{holdShow}}"><span style="color: var(--color-info)">&#9632;</span> Buy and hold</span></div></div>
 <div class="lm-seg-group">
@@ -82,8 +82,8 @@
 </sc-for>
 </div>
 </div>
-<div style="position: relative">
-<svg viewBox="0 0 1200 240" preserveAspectRatio="none" role="img" aria-label="Sample chart: the bot's line ends above the buy and hold line" style="width: 100%; height: 240px; display: block">
+<div style="position: relative; flex: 1 1 170px; min-height: 170px">
+<svg viewBox="0 0 1200 240" preserveAspectRatio="none" role="img" aria-label="Sample chart: the bot's line ends above the buy and hold line" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block">
 <defs><linearGradient id="lmfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{up}}" stop-opacity="0.28"></stop><stop offset="1" stop-color="{{up}}" stop-opacity="0"></stop></linearGradient></defs>
 <line x1="0" y1="60" x2="1200" y2="60" stroke="var(--surface-raised)" stroke-width="1"></line>
 <line x1="0" y1="120" x2="1200" y2="120" stroke="var(--surface-raised)" stroke-width="1"></line>
@@ -96,16 +96,16 @@
 <div style="position: absolute; right: {{eqTipRight}}; top: 2px; padding: 8px 12px; border-radius: 10px; background: var(--surface-raised); border: 1px solid var(--line-strong); box-shadow: 0 10px 20px -8px rgba(0,0,0,0.8); font-family: var(--font-mono); font-size: 12px"><span style="color: {{eqTipColor}}">{{eqTip}}</span> <span style="color: var(--text-muted)">{{eqTipDate}}</span></div>
 </div>
 <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)"><span>{{ax0}}</span><span>{{ax1}}</span><span>{{ax2}}</span><span>{{ax3}}</span><span>{{ax4}}</span></div>
-<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line-row)">
+<div style="display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line-row)">
 <div style="display: flex; justify-content: space-between"><span class="lm-label">Drop from peak</span><span style="font-family: var(--font-mono); font-size: 11px; color: {{down}}">{{ddWorst}}</span></div>
-<svg viewBox="0 0 1200 44" preserveAspectRatio="none" role="img" aria-label="Sample chart: drop from the account's peak over the month" style="width: 100%; height: 44px; display: block"><polygon fill="{{down}}" fill-opacity="0.3" stroke="{{down}}" stroke-width="2" points="{{ddArea}}"></polygon></svg>
+<svg viewBox="0 0 1200 44" preserveAspectRatio="none" role="img" aria-label="Sample chart: drop from the account's peak over the month" style="width: 100%; height: 28px; display: block"><polygon fill="{{down}}" fill-opacity="0.3" stroke="{{down}}" stroke-width="2" points="{{ddArea}}"></polygon></svg>
 </div>
 </div>
 
-<div class="lm-card lm-card--glow" style="flex: 1 1 300px">
+<div class="lm-card lm-card--glow lm-span-2">
 <div class="lm-label">Win rate</div>
-<div style="display: flex; align-items: baseline; gap: 10px"><span class="lm-stat">{{winRate}}</span><span style="font-size: 14px; color: var(--text-body)">{{winOf}}</span></div>
-<div role="img" aria-label="Sample chart: bets won each week, best in the latest week" style="display: flex; align-items: flex-end; gap: 10px; height: 110px">
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="lm-stat">{{winRate}}<span class="lm-stat-unit">{{winUnit}}</span></span><span style="font-size: 14px; color: var(--text-body)">{{winOf}}</span></div>
+<div role="img" aria-label="Sample chart: bets won each week, best in the latest week" style="display: flex; align-items: flex-end; gap: 10px; height: 76px">
 <sc-for list="{{weeks}}" as="w" hint-placeholder-count="4">
 <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: flex-end; height: 100%">
 <div style="width: 100%; height: {{w.h}}; border-radius: 12px 12px 6px 6px; background: {{w.bg}}; border: 1px solid var(--line-control); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08)"></div>
@@ -113,9 +113,11 @@
 </div>
 </sc-for>
 </div>
+<div style="border-top: 1px solid var(--line-row); padding-top: 10px">
 <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
-<div style="display: flex; justify-content: space-between; align-items: baseline; padding-top: 12px; border-top: 1px solid var(--line-row)"><span style="font-size: 14px; color: var(--text-body)">{{k.label}}</span><span style="font-family: var(--font-mono); font-size: 15px; color: {{k.color}}">{{k.value}}</span></div>
+<div class="lm-row" style="display: flex; justify-content: space-between; align-items: baseline; padding-top: 8px; padding-bottom: 8px"><span>{{k.label}}</span><span style="font-family: var(--font-mono); color: {{k.color}}">{{k.value}}</span></div>
 </sc-for>
+</div>
 </div>
 </section>
 
@@ -134,8 +136,8 @@
 </div>
 </section>
 
-<section id="bets" style="display: flex; flex-wrap: wrap; gap: 20px">
-<div class="lm-card" style="flex: 2 1 520px">
+<section id="bets" class="lm-grid">
+<div class="lm-card lm-span-4">
 <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center">
 <h2 class="lm-title">Bets</h2>
 <div class="lm-seg-group">
@@ -165,7 +167,7 @@
 </table>
 </div>
 </div>
-<div class="lm-card" style="flex: 1 1 300px">
+<div class="lm-card lm-span-2">
 <h2 class="lm-title">Where the money is</h2>
 <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap">
 <div style="position: relative; width: 140px; height: 140px; flex: 0 0 140px">
@@ -187,8 +189,8 @@
 </div>
 </section>
 
-<section id="brief" style="display: flex; flex-wrap: wrap; gap: 20px">
-<div class="lm-card" style="flex: 1 1 300px">
+<section id="brief" class="lm-grid">
+<div class="lm-card lm-span-2">
 <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between">
 <h2 class="lm-title">{{briefTitle}}</h2>
 <div style="display: {{logToolsShow}}; gap: 8px; align-items: center">
@@ -210,7 +212,7 @@
 </sc-for>
 </div>
 </div>
-<div class="lm-card" style="flex: 1 1 300px">
+<div class="lm-card lm-span-2">
 <h2 class="lm-title">On the calendar</h2>
 <div class="lm-scroll" data-scroll="calendar" tabindex="0" role="region" aria-label="On the calendar">
 <sc-for list="{{events}}" as="e" hint-placeholder-count="4">
@@ -222,7 +224,7 @@
 </sc-for>
 </div>
 </div>
-<div class="lm-card" style="flex: 1 1 300px">
+<div class="lm-card lm-span-2">
 <h2 class="lm-title">News that got through</h2>
 <div class="lm-scroll" data-scroll="news" tabindex="0" role="region" aria-label="News that got through">
 <sc-for list="{{news}}" as="n" hint-placeholder-count="3">
@@ -235,8 +237,8 @@
 </div>
 </section>
 
-<section id="stats" style="display: flex; flex-wrap: wrap; gap: 20px">
-<div class="lm-card" style="flex: 2 1 480px">
+<section id="stats" class="lm-grid">
+<div class="lm-card lm-span-4">
 <h2 class="lm-title">Daily profit and loss</h2>
 <div role="img" aria-label="Sample chart: profit or loss for each of the last 20 trading days, 13 up and 7 down" style="display: flex; align-items: stretch; gap: 6px; height: 150px">
 <sc-for list="{{days}}" as="d" hint-placeholder-count="20">
@@ -248,7 +250,7 @@
 </div>
 <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)"><span>20 DAYS AGO</span><span>{{dayBest}}</span><span>{{dayWorst}}</span><span>TODAY</span></div>
 </div>
-<div class="lm-card" style="flex: 1 1 300px">
+<div class="lm-card lm-span-2">
 <h2 class="lm-title">Profit by ETF</h2>
 <sc-for list="{{etfs}}" as="t" hint-placeholder-count="6">
 <div style="display: flex; align-items: center; gap: 12px">
@@ -260,8 +262,8 @@
 </div>
 </section>
 
-<section style="display: flex; flex-wrap: wrap; gap: 20px">
-<div class="lm-card" style="flex: 1 1 360px">
+<section class="lm-grid">
+<div class="lm-card lm-span-4">
 <h2 class="lm-title">Is Claude earning its keep?</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 24px">
 <div style="display: flex; flex-direction: column; gap: 6px"><div class="lm-label">{{claudeL1}}</div><div style="font-family: var(--font-mono); font-size: 24px; color: {{up}}">{{withClaude}}</div></div>
@@ -274,7 +276,7 @@
 </svg>
 <div style="font-size: 13px; color: var(--text-body)">{{claudeNote}}</div>
 </div>
-<div class="lm-card" style="flex: 1 1 300px">
+<div class="lm-card lm-span-2">
 <h2 class="lm-title">How bets ended</h2>
 <sc-for list="{{exits}}" as="e" hint-placeholder-count="3">
 <div style="display: flex; flex-direction: column; gap: 8px">
@@ -462,7 +464,7 @@ const rules = [
 const dayVals = [2.1, -3.4, 4.8, 1.2, -7.2, 3.3, 5.6, -1.8, 8.9, 2.4, -4.1, 0.9, 3.7, -2.6, 6.2, 1.5, -5.3, 4.4, -0.8, 6.4];
 const days = dayVals.map((v) => ({ upH: (v > 0 ? Math.round(v / 8.9 * 70) : 0) + 'px', downH: (v < 0 ? Math.round(-v / 8.9 * 70) : 0) + 'px' }));
 const etfs = [['JETS', 9.4], ['XLE', 6.2], ['ITB', 5.3], ['KRE', 3.1], ['XRT', 1.2], ['XOP', -2.1]].map(([etf, v]) => ({ etf, w: Math.round(Math.abs(v) / 9.4 * 100) + '%', color: v < 0 ? down : up, net: (v < 0 ? '-$' : '+$') + Math.abs(v).toFixed(2) }));
-const weeks = [['WK 1', 2], ['WK 2', 3], ['WK 3', 3], ['WK 4', 4]].map(([label, n], i) => ({ label, h: (n * 20) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : 'var(--surface-raised)' }));
+const weeks = [['WK 1', 2], ['WK 2', 3], ['WK 3', 3], ['WK 4', 4]].map(([label, n], i) => ({ label, h: (n * 13) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : 'var(--surface-raised)' }));
 const paused = state.paused;
 // From the Worker when served by it; a simple guess when opened as a plain file.
 const botStatus = state.botStatus || (paused ? 'paused' : 'running');
@@ -473,8 +475,8 @@ paperBg: brand, paperFg: 'var(--text-on-accent)', liveBg: 'transparent', liveFg:
 ranges: ['1W', '1M', '3M', 'ALL'].map(function (r) { var on = state.range === r; return { label: r, on: on ? 'true' : 'false', pick: function () { setState({ range: r }); } }; }),
 editOpen: editOpen, editSave: editSave, editCancel: editCancel, modalOpen: 'false', settingsMsg: state.formMsg, fields: [], formMsg: state.formMsg, formMsgColor: state.formOk ? up : down,
 // Sample values for the plain-file preview. Served by the Worker, liveVals() replaces all of these.
-todayColor: up, todayWhole: '+$6', todayCents: '.40', openChip: '2 BETS OPEN', todayLine: 'Enough for a taco. Not the drink.',
-bookWhole: '$2,523', bookCents: '.10', sinceColor: up, sinceStart: '+$23.10', bookNote: 'Sample data.',
+todayColor: up, todayWhole: '+$6', todayCents: '40', openChip: '2 BETS OPEN', todayLine: 'Enough for a taco. Not the drink.',
+bookWhole: '$2,523', bookCents: '10', sinceColor: up, sinceStart: '+$23.10', bookNote: 'Sample data.',
 rampLabel: 'Ramp stage 1 of 3', rampCount: '19 / 20', betSize: '$100', betNote: 'per bet, 2 open max', rampPct: '95%', rampLine: 'One more closed trade, net positive, unlocks stage 2.',
 eqTitle: 'Bot vs. doing nothing', holdShow: 'inline', eqMarkX: 1120, eqTipRight: '9%', eqTipColor: up, eqTip: '+$16.70', eqTipDate: 'Nov 27',
 eqLine: '0,180 80,176 160,164 240,170 320,150 400,156 480,134 560,142 640,116 720,124 800,100 880,108 960,82 1040,90 1120,66 1200,54',
@@ -482,7 +484,7 @@ eqArea: '0,180 80,176 160,164 240,170 320,150 400,156 480,134 560,142 640,116 72
 holdLine: '0,180 80,170 160,192 240,200 320,182 400,166 480,188 560,194 640,170 720,154 800,174 880,164 960,146 1040,160 1120,140 1200,144',
 ax0: 'NOV 2', ax1: 'NOV 9', ax2: 'NOV 16', ax3: 'NOV 23', ax4: 'NOV 30',
 ddWorst: 'WORST -$11.40', ddArea: '0,0 80,5 160,0 240,12 320,0 400,9 480,0 560,16 640,0 720,10 800,0 880,14 960,0 1040,20 1120,0 1200,0',
-winRate: '63%', winOf: '12 of 19 bets',
+winRate: '63', winUnit: '%', winOf: '12 of 19 bets',
 donutLong: '13.6 325.7', donutShort: '13.4 325.9', donutShortOff: '-15.6', cashPct: '92%', cashAmt: '$2,324.50', longAmt: '$99.80', shortAmt: '$98.80',
 killAt: '$2,223.10', floorLabel: 'Shorting floor', floorAmt: '$2,100.00',
 briefTitle: "This morning's brief", logToolsShow: 'none', logFilters: [], logFilterName: '', logFiltersOpen: 'false', logFiltersShow: 'none', toggleLogFilters: function () {}, dayBest: 'BEST +$8.90', dayWorst: 'WORST -$7.20',
@@ -539,7 +541,7 @@ function liveVals(s, v) {
   var up = v.up, down = v.down, quiet = 'var(--text-body)', NA = '--';
   var usd = function (c) { return (c < 0 ? '-$' : '$') + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var signed = function (c) { return (c < 0 ? '-' : '+') + usd(Math.abs(c)); };
-  var split = function (str) { var i = str.lastIndexOf('.'); return [str.slice(0, i), str.slice(i)]; };
+  var split = function (str) { var i = str.lastIndexOf('.'); return [str.slice(0, i), str.slice(i + 1)]; };
   var sum = function (list, f) { return list.reduce(function (n, x) { return n + f(x); }, 0); };
   // The market's calendar day (Eastern). Five hours behind UTC is close enough for grouping by day.
   var dayOf = function (iso) { return new Date(Date.parse(iso) - 5 * 3600000).toISOString().slice(0, 10); };
@@ -691,9 +693,9 @@ function liveVals(s, v) {
     eqTipColor: chartNet < 0 ? down : up, eqTip: charted.length ? signed(chartNet) : 'No closed bets in this range', eqTipDate: charted.length ? (state.range === 'ALL' ? 'so far' : 'last ' + state.range) : '',
     ax0: firstCharted, ax1: '', ax2: '', ax3: '', ax4: 'NOW',
     ddWorst: 'WORST ' + (worst ? signed(-worst) : '$0.00'), ddArea: ddPts.join(' '),
-    winRate: closed.length ? Math.round(wins.length / closed.length * 100) + '%' : NA,
+    winRate: closed.length ? String(Math.round(wins.length / closed.length * 100)) : NA, winUnit: closed.length ? '%' : '',
     winOf: closed.length ? wins.length + ' of ' + closed.length + ' bets' : 'No closed bets yet',
-    weeks: weekWins.map(function (n, i) { return { label: i === 3 ? 'THIS WK' : (3 - i) + ' AGO', h: Math.max(4, Math.round(n / weekMax * 100)) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : 'var(--surface-raised)' }; }),
+    weeks: weekWins.map(function (n, i) { return { label: i === 3 ? 'THIS WK' : (3 - i) + ' AGO', h: Math.max(4, Math.round(n / weekMax * 52)) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : 'var(--surface-raised)' }; }),
     kpis: [
       { label: 'Average win', value: avgWin === null ? NA : signed(avgWin), color: avgWin === null ? quiet : up },
       { label: 'Average loss', value: avgLoss === null ? NA : signed(avgLoss), color: avgLoss === null ? quiet : down },

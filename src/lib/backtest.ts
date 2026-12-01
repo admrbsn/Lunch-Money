@@ -12,7 +12,8 @@ import { RULE_PARAMS, sma, type Side } from "./rules";
 
 export interface SimParams {
   stopPct: number;
-  targetPct: number;
+  /** Profit target as a fraction, or null for no target. */
+  targetPct: number | null;
   maxHoldDays: number;
   /** Exit once the close crosses back over this many days' average. 0 disables it. */
   bounceDays: number;
@@ -51,7 +52,7 @@ export function simulate(sleeve: string, symbol: string, bars: Bar[], signal: Si
     const entry = bars[entryIdx].o;
     const dir = side === "long" ? 1 : -1;
     const stop = entry * (1 - dir * p.stopPct);
-    const target = entry * (1 + dir * p.targetPct);
+    const target = p.targetPct === null ? null : entry * (1 + dir * p.targetPct);
 
     let exitIdx = -1;
     let exitPrice = 0;
@@ -69,13 +70,13 @@ export function simulate(sleeve: string, symbol: string, bars: Bar[], signal: Si
         }
         // Gaps: the open is already beyond a level, so that is the fill.
         if (dir * (b.o - stop) <= 0) { exitIdx = d; exitPrice = b.o; reason = "stop"; break; }
-        if (dir * (b.o - target) >= 0) { exitIdx = d; exitPrice = b.o; reason = "target"; break; }
+        if (target !== null && dir * (b.o - target) >= 0) { exitIdx = d; exitPrice = b.o; reason = "target"; break; }
       }
 
       const worst = side === "long" ? b.l : b.h;
       const best = side === "long" ? b.h : b.l;
       if (dir * (worst - stop) <= 0) { exitIdx = d; exitPrice = stop; reason = "stop"; break; }
-      if (dir * (best - target) >= 0) { exitIdx = d; exitPrice = target; reason = "target"; break; }
+      if (target !== null && dir * (best - target) >= 0) { exitIdx = d; exitPrice = target; reason = "target"; break; }
 
       const held = d - entryIdx + 1;
       if (held >= p.maxHoldDays) { exitIdx = d; exitPrice = b.c; reason = "time"; break; }
@@ -177,10 +178,74 @@ export type Verdict = "pass" | "weak" | "fail" | "too_few_trades";
  * The gate, decided in advance. On held-back data a sleeve needs at least 30 trades,
  * a positive average after costs, and a t-stat of 2 or more to pass.
  */
-export function verdict(heldBack: Stats): Verdict {
+export function verdict(heldBack: Stats, minTStat = 2): Verdict {
   if (heldBack.trades < 30) return "too_few_trades";
   if ((heldBack.expectancyPct ?? 0) <= 0) return "fail";
-  return (heldBack.tStat ?? 0) >= 2 ? "pass" : "weak";
+  return (heldBack.tStat ?? 0) >= minTStat ? "pass" : "weak";
+}
+
+export interface MomentumParams {
+  /** Trading days of return used to rank the ETFs (126 is about six months). */
+  lookbackDays: number;
+  /** How many of the strongest to hold. */
+  top: number;
+  /** A pick is only held while its close is above this many days' average. */
+  trendDays: number;
+  costBps: number;
+}
+
+/**
+ * Monthly rotation. On each month's last close, rank every symbol by its lookback return and
+ * pick the strongest `top`; hold a pick only if it is also in an uptrend. Changes are made at the
+ * next day's open. A symbol that stays picked is simply held, with no trade and no cost.
+ * All symbols must share the same trading days.
+ */
+export function simulateMomentum(barsBySymbol: Record<string, Bar[]>, p: MomentumParams): Trade[] {
+  const symbols = Object.keys(barsBySymbol).filter((s) => barsBySymbol[s].length > 0);
+  if (symbols.length === 0) return [];
+  const axis = barsBySymbol[symbols[0]].map((b) => b.t);
+  const idx = Object.fromEntries(symbols.map((s) => [s, new Map(barsBySymbol[s].map((b, i) => [b.t, i] as const))]));
+  const cost = (2 * p.costBps) / 10_000;
+  const held = new Map<string, { entryDate: string; entryPrice: number; entryAxis: number }>();
+  const trades: Trade[] = [];
+
+  const close = (sym: string, date: string, price: number, at: number, reason: Trade["exitReason"]) => {
+    const h = held.get(sym)!;
+    trades.push({ sleeve: "momentum", symbol: sym, side: "long", entryDate: h.entryDate, entryPrice: h.entryPrice, exitDate: date, exitPrice: price, exitReason: reason, ret: price / h.entryPrice - 1 - cost, days: at - h.entryAxis + 1 });
+    held.delete(sym);
+  };
+
+  for (let a = 0; a < axis.length - 1; a++) {
+    if (axis[a].slice(0, 7) === axis[a + 1].slice(0, 7)) continue; // not a month end
+    const ranked: { sym: string; ret: number; up: boolean }[] = [];
+    for (const sym of symbols) {
+      const bars = barsBySymbol[sym];
+      const i = idx[sym].get(axis[a]);
+      if (i === undefined || i < p.lookbackDays) continue;
+      const avg = sma(bars, i, p.trendDays);
+      if (avg === null) continue;
+      ranked.push({ sym, ret: bars[i].c / bars[i - p.lookbackDays].c - 1, up: bars[i].c > avg });
+    }
+    ranked.sort((x, y) => y.ret - x.ret || x.sym.localeCompare(y.sym));
+    const want = new Set(ranked.slice(0, p.top).filter((r) => r.up).map((r) => r.sym));
+
+    const next = axis[a + 1];
+    for (const sym of [...held.keys()]) {
+      if (want.has(sym)) continue;
+      const j = idx[sym].get(next);
+      if (j !== undefined) close(sym, next, barsBySymbol[sym][j].o, a + 1, "time");
+    }
+    for (const sym of want) {
+      if (held.has(sym)) continue;
+      const j = idx[sym].get(next);
+      if (j !== undefined) held.set(sym, { entryDate: next, entryPrice: barsBySymbol[sym][j].o, entryAxis: a + 1 });
+    }
+  }
+  for (const sym of [...held.keys()]) {
+    const bars = barsBySymbol[sym];
+    close(sym, bars[bars.length - 1].t, bars[bars.length - 1].c, axis.length - 1, "end");
+  }
+  return trades.sort((x, y) => x.entryDate.localeCompare(y.entryDate));
 }
 
 export function buyAndHoldPct(bars: Bar[], from: string, to: string): number | null {

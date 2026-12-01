@@ -28,6 +28,7 @@
 <main>
   <div><a href="/">&larr; Dashboard</a></div>
   <h1>Backtest</h1>
+  <div class="muted">Rules: <a href="/backtest.html">version 2</a> &middot; <a href="/backtest.html?rules=v1">version 1 (failed)</a></div>
   <div id="out" class="muted" role="status">Running the backtest on about ten years of daily prices. This takes a few seconds.</div>
 </main>
 <script>
@@ -47,23 +48,29 @@ function statRow(label, s) {
 }
 var head = '<tr><th>Period</th><th>Trades</th><th>Win rate</th><th>Avg win</th><th>Avg loss</th><th>Avg per trade</th><th>t-stat</th><th>Profit factor</th><th>Total $</th><th>Worst drop $</th><th>Days held</th></tr>';
 
-fetch('/api/backtest').then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+fetch('/api/backtest' + location.search).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
   var out = document.getElementById('out');
   if (!res.ok) { out.textContent = 'Could not run: ' + (res.j.error || 'unknown error'); return; }
   var r = res.j, html = '';
   html += '<div class="muted">Daily prices from ' + esc(r.data.from) + ' to ' + esc(r.data.to) + ' (' + esc(r.data.feed) + ' feed). Rules were fixed before the test. Trades entered from ' + esc(r.options.splitDate) + ' on are the <strong>held-back</strong> period, which is the one that counts. $' + esc(r.options.notionalDollars) + ' per bet, ' + esc(r.options.costBps) + ' basis points cost per side.</div>';
   Object.keys(r.sleeves).forEach(function (k) {
     var s = r.sleeves[k], v = verdictLook[s.verdict] || [quiet, s.verdict];
-    html += '<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>' + esc(names[k] || k) + '</h2><span class="chip" style="background:' + v[0] + '">' + v[1] + '</span></div>';
+    html += '<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>' + esc(s.label || names[k] || k) + '</h2><span class="chip" style="background:' + v[0] + '">' + v[1] + '</span></div>';
+    if (s.change) html += '<div class="muted">' + esc(s.change) + ' $' + esc(s.betDollars) + ' per bet.</div>';
     html += '<div class="scroll"><table><thead>' + head + '</thead><tbody>' + statRow('In sample', s.inSample) + statRow('Held back', s.heldBack) + '</tbody></table></div>';
+    if (s.heldBackDollarsPerYear !== undefined) html += '<div class="muted">Held back: <span class="mono">$' + esc(s.heldBackDollarsPerYear) + '</span> a year, with money in the market <span class="mono">' + esc(s.heldBackTimeInMarketPct) + '%</span> of the time. Buy and hold on that same average exposure: about <span class="mono">$' + esc(s.holdDollarsPerYearOnSameExposure) + '</span> a year.</div>';
     var by = Object.keys(s.heldBackBySymbol).sort().map(function (sym) { var x = s.heldBackBySymbol[sym]; return esc(sym) + ' ' + (x.expectancyPct > 0 ? '+' : '') + x.expectancyPct + '% (' + x.trades + ')'; });
     if (by.length) html += '<div class="muted mono" style="font-size:12px">Held back, average per trade by ETF: ' + by.join(' &middot; ') + '</div>';
     html += '</section>';
   });
   var p = r.portfolio, b = r.benchmark;
+  if (p) {
   html += '<section class="card"><h2>All sleeves together</h2><div class="muted">' + esc(p.note) + '</div><div class="scroll"><table><thead>' + head + '</thead><tbody>' + statRow('In sample', p.inSample) + statRow('Held back', p.heldBack) + '</tbody></table></div>';
   html += '<div class="muted">Held back, over ' + esc(p.heldBackYears) + ' years: <span class="mono">$' + esc(p.heldBackDollarsPerYear) + '</span> a year, or <span class="mono">' + esc(p.heldBackPctPerYearOnDeployed) + '%</span> a year on the $' + (r.options.notionalDollars * r.options.maxOpen) + ' that can be in the market. Buying and holding the six ETFs with that same money: <span class="mono">' + esc(b.heldBackAvgPctPerYear) + '%</span> a year, about <span class="mono">$' + esc(b.heldBackDollarsPerYearOnSameMoney) + '</span>.</div>';
   html += '<div class="muted mono" style="font-size:12px">By year: ' + Object.keys(p.pnlDollarsByYear).map(function (y) { var v = p.pnlDollarsByYear[y]; return y + ' ' + (v > 0 ? '+' : '') + v; }).join(' &middot; ') + '</div></section>';
+  } else {
+    html += '<section class="card"><h2>Buy and hold, for comparison</h2><div class="muted">Held-back period, the six ETFs on average: <span class="mono">' + esc(b.heldBackAvgPct) + '%</span> in total, <span class="mono">' + esc(b.heldBackAvgPctPerYear) + '%</span> a year.</div></section>';
+  }
   html += '<section class="card"><h2>The gate</h2><div class="muted">' + esc(r.gate) + '</div><h2>Caveats</h2><ul class="muted">' + r.caveats.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></section>';
   out.className = ''; out.style.display = 'flex'; out.style.flexDirection = 'column'; out.style.gap = '20px';
   out.innerHTML = html;

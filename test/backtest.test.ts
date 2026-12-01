@@ -187,3 +187,82 @@ describe("report", () => {
     expect(r.benchmark.heldBackAvgPct).toBeGreaterThan(0);
   });
 });
+
+import { simulateMomentum } from "../src/lib/backtest";
+import { buildReportV2 } from "../src/lib/backtest-report";
+import { deepDipSignal, filteredPullbackSignal, uptrendDates } from "../src/lib/rules";
+
+describe("version 2", () => {
+  it("has no profit target when targetPct is null", () => {
+    const bars = mk([flat(100), [100, 120, 99, 118], [118, 125, 117, 124], flat(124)]);
+    const [t] = simulate("s", "X", bars, onDay(0), { ...P, targetPct: null, maxHoldDays: 2 });
+    expect(t.exitReason).toBe("time");
+    expect(t.exitPrice).toBe(124);
+  });
+
+  it("still stops out at the disaster stop", () => {
+    const bars = mk([flat(100), [100, 101, 95, 96], [96, 97, 91, 92], flat(92)]);
+    const [t] = simulate("s", "X", bars, onDay(0), { ...P, stopPct: 0.08, targetPct: null, maxHoldDays: 10 });
+    expect(t.exitReason).toBe("stop");
+    expect(t.exitPrice).toBeCloseTo(92);
+    expect(t.exitDate).toBe("2026-01-03");
+  });
+
+  it("wants a real drop for a deep dip", () => {
+    const base = Array.from({ length: 210 }, (_, i) => flat(100 + i));
+    const shallow = mk([...base, flat(308), flat(307), flat(306)]); // down 1%
+    const deep = mk([...base, flat(305), flat(300), flat(296)]); // down 4.2% from 309
+    expect(deepDipSignal(shallow, shallow.length - 1)).toBeNull();
+    expect(deepDipSignal(deep, deep.length - 1)).toBe("long");
+  });
+
+  it("only takes pullbacks on days the market is in an uptrend", () => {
+    const up = mk([...Array.from({ length: 210 }, (_, i) => flat(100 + i)), flat(308), flat(307), flat(306)]);
+    const i = up.length - 1;
+    expect(filteredPullbackSignal(up, i, uptrendDates(up))).toBe("long");
+    expect(filteredPullbackSignal(up, i, new Set())).toBeNull();
+    const falling = mk(Array.from({ length: 210 }, (_, k) => flat(400 - k)));
+    expect(uptrendDates(falling).size).toBe(0);
+  });
+
+  it("rotates into the strongest symbols at month starts and holds them", () => {
+    // 420 days from 2025-01-01. FAST climbs quickest, MID slower, SLOW falls.
+    const series = (rate: number) => mk(Array.from({ length: 420 }, (_, i) => flat(100 * (1 + rate) ** i)), "2025-01-01");
+    const trades = simulateMomentum({ FAST: series(0.003), MID: series(0.001), SLOW: series(-0.001) }, { lookbackDays: 126, top: 2, trendDays: 200, costBps: 5 });
+    expect(new Set(trades.map((t) => t.symbol))).toEqual(new Set(["FAST", "MID"]));
+    expect(trades).toHaveLength(2); // bought once each and simply held
+    for (const t of trades) {
+      expect(t.entryDate.slice(8)).toBe("01"); // entered on the first day of a month
+      expect(t.exitReason).toBe("end");
+      expect(t.ret).toBeGreaterThan(0);
+    }
+  });
+
+  it("holds cash instead of a top pick that is in a downtrend", () => {
+    const series = (rate: number) => mk(Array.from({ length: 420 }, (_, i) => flat(100 * (1 + rate) ** i)), "2025-01-01");
+    const trades = simulateMomentum({ A: series(-0.001), B: series(-0.002) }, { lookbackDays: 126, top: 2, trendDays: 200, costBps: 5 });
+    expect(trades).toEqual([]);
+  });
+
+  it("builds the version 2 report", () => {
+    const rows: number[][] = [];
+    let p = 100;
+    for (let i = 0; i < 900; i++) {
+      const dip = i > 220 && i % 20 >= 17;
+      const o = p;
+      p = dip ? p * 0.985 : p * 1.004;
+      rows.push([o, Math.max(o, p) * 1.002, Math.min(o, p) * 0.998, p]);
+    }
+    const bars = mk(rows, "2020-06-01");
+    const all = Object.fromEntries(["JETS", "XLE", "XOP", "ITB", "KRE", "XRT", "SPY"].map((s) => [s, bars]));
+    const r = buildReportV2(all, { splitDate: "2022-01-01", notionalDollars: 250, maxOpen: 4, costBps: 5, feed: "test" });
+    const names = Object.keys(r.sleeves);
+    expect(names).toEqual(["pullback_wide", "deep_dip", "pullback_filtered", "momentum"]);
+    const a = r.sleeves.pullback_wide as any;
+    expect(a.betDollars).toBe(125);
+    expect(a.heldBack.trades).toBeGreaterThan(0);
+    expect((r.sleeves.deep_dip as any).heldBack.trades).toBeGreaterThan(0);
+    expect((r.sleeves.momentum as any).betDollars).toBe(250);
+    expect(a.heldBackTimeInMarketPct).toBeGreaterThan(0);
+  });
+});

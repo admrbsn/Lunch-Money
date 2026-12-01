@@ -67,3 +67,53 @@ export function driverLagSignal(bars: Bar[], i: number, driverByDate: Map<string
   if (driverMove >= RULE_PARAMS.driverMovePct && ownMove > -RULE_PARAMS.driverLagPct) return "short";
   return null;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Version 2, written on Nov 30, 2026 after version 1 failed its gate (docs/backtest-results.md).
+// Each change has a reason from outside this dataset. Fade and driver lag are dropped.
+// Four ideas are being tested instead of one, so the pass bar is higher: a t-stat of 2.5.
+// ---------------------------------------------------------------------------------------------
+
+export const RULES_V2 = {
+  // A. Pullback without the tight stop. Tight stops are known to hurt dip-buying: they sell the dip.
+  bounceDays: 5, // exit once the close is back above its 5-day average
+  maxHoldDays: 10, // or after 10 trading days
+  disasterStopPct: 0.08, // a stop for disasters only
+  sizeFactor: 0.5, // half-size bets, so the disaster stop costs the same dollars as the old stop
+
+  // B. Deeper dips only: a real drop, not just any three down closes.
+  deepDipPct: 0.04, // down 4% or more...
+  deepDipWindowDays: 3, // ...over 3 days, while still in an uptrend
+
+  // C. Market filter: only buy sector dips while the broad market is in an uptrend.
+  marketSymbol: "SPY",
+
+  // D. Sector momentum: once a month, hold the strongest two of the six, if they are in an uptrend.
+  momentumLookbackDays: 126, // about six months
+  momentumTop: 2,
+
+  minTStat: 2.5,
+} as const;
+
+/** B. In an uptrend and down at least 4% over the last 3 days. */
+export function deepDipSignal(bars: Bar[], i: number): Side | null {
+  const w = RULES_V2.deepDipWindowDays;
+  const trend = sma(bars, i, RULE_PARAMS.trendDays);
+  if (trend === null || i < w) return null;
+  return bars[i].c > trend && bars[i].c / bars[i - w].c - 1 <= -RULES_V2.deepDipPct ? "long" : null;
+}
+
+/** For C: the set of dates on which the market closed above its 200-day average. */
+export function uptrendDates(market: Bar[]): Set<string> {
+  const out = new Set<string>();
+  for (let i = 0; i < market.length; i++) {
+    const avg = sma(market, i, RULE_PARAMS.trendDays);
+    if (avg !== null && market[i].c > avg) out.add(market[i].t);
+  }
+  return out;
+}
+
+/** C. The version 1 pullback entry, but only on days the market itself is in an uptrend. */
+export function filteredPullbackSignal(bars: Bar[], i: number, marketUp: Set<string>): Side | null {
+  return marketUp.has(bars[i].t) ? pullbackSignal(bars, i) : null;
+}

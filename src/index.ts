@@ -1,10 +1,10 @@
 import { AlpacaError, alpacaClient, checkAlpaca, type Bar } from "./lib/alpaca";
-import { buildReport, DEFAULT_REPORT, UNIVERSE } from "./lib/backtest-report";
+import { buildReport, buildReportV2, DEFAULT_REPORT, UNIVERSE } from "./lib/backtest-report";
 import { getSettings, logEvent, setSetting, setStatus } from "./lib/db";
 import { killSwitchShouldTrip } from "./lib/guardrails";
 import { notify, notifyThrottled } from "./lib/notify";
 import { stageFor } from "./lib/ramp";
-import { RULE_PARAMS } from "./lib/rules";
+import { RULE_PARAMS, RULES_V2 } from "./lib/rules";
 import { botEnabled, botStatus, liveTrading } from "./lib/switches";
 import { checkTelegram } from "./lib/telegram";
 
@@ -88,7 +88,8 @@ export default {
           return json({ error: "The backtest only runs on a local dev server." }, 404);
         }
         const client = alpacaClient(env);
-        const symbols = [...UNIVERSE, RULE_PARAMS.driverSymbol];
+        const v2 = url.searchParams.get("rules") !== "v1";
+        const symbols = [...UNIVERSE, v2 ? RULES_V2.marketSymbol : RULE_PARAMS.driverSymbol];
         const start = url.searchParams.get("start") ?? "2016-01-01";
         const end = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
         let feed: "sip" | "iex" = "sip";
@@ -101,7 +102,7 @@ export default {
           feed = "iex";
           bars = await client.dailyBars(symbols, start, end, "iex");
         }
-        return json(buildReport(bars, { ...DEFAULT_REPORT, feed }));
+        return json(v2 ? buildReportV2(bars, { ...DEFAULT_REPORT, feed }) : buildReport(bars, { ...DEFAULT_REPORT, feed }));
       }
 
       return json({ error: "not found" }, 404);

@@ -53,7 +53,7 @@ export default {
         ).all();
         const trades = await env.DB.prepare(
           "SELECT id, sleeve, symbol, side, qty, status, entry_cents, stop_cents, exit_cents, exit_reason, pnl_cents, notional_cents, opened_at, closed_at, created_at " +
-            "FROM trades WHERE shadow = 0 AND mode = ? AND status != 'cancelled' ORDER BY id DESC LIMIT 60",
+            "FROM trades WHERE shadow = 0 AND mode = ? AND status != 'cancelled' ORDER BY id DESC LIMIT 500",
         )
           .bind(liveTrading(env) ? "live" : "paper")
           .all();

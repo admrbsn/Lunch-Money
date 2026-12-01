@@ -6,6 +6,8 @@ A small-bets trading bot experiment. Many small directional bets across six sect
 - Dashboard: `dashboard/index.html` (open it in a browser; sample data for now)
 - Dashboard design canvas: https://claude.ai/artifact/D5BphCnAUXuWXWDzSghUuU
 - Plan summary: `PLAN.md`
+- Setup checklist: `docs/SETUP.md`
+- News and data sources: `config/sources.json`
 - Keyword watchlist: `config/watchlist.json`
 
 ## Run it locally
@@ -41,6 +43,8 @@ Local runs are paper mode only. No broker or Telegram calls exist yet.
 | `migrations/` | Database tables |
 | `dashboard/` | The dashboard page |
 | `config/watchlist.json` | Keywords the filter uses |
+| `config/sources.json` | Feeds, expert sources, and number alerts (URLs filled in as each is verified) |
+| `docs/SETUP.md` | Account setup checklist |
 | `test/` | Tests |
 
 ## Stack

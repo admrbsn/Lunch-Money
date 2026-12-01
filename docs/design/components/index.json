@@ -1,0 +1,136 @@
+{
+  "generated": "Do not edit. Run `npm run design:index`.",
+  "components": [
+    {
+      "id": "button",
+      "name": "Button",
+      "status": "beta",
+      "summary": "Something the person can press. Yellow for the main action, outline for the rest, pink for stopping or selling.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/button.md",
+      "related": [
+        "segmented",
+        "chip"
+      ]
+    },
+    {
+      "id": "card",
+      "name": "Card",
+      "status": "beta",
+      "summary": "The panel every piece of the dashboard sits in, and the smaller well for a card inside a card.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/card.md",
+      "related": [
+        "stat",
+        "chip",
+        "label"
+      ]
+    },
+    {
+      "id": "chart",
+      "name": "Chart",
+      "status": "beta",
+      "summary": "A small inline SVG drawn from the bot's own numbers.",
+      "implementation": "dashboard/index.html",
+      "doc": "docs/design/components/chart.md",
+      "related": [
+        "stat",
+        "card"
+      ]
+    },
+    {
+      "id": "chip",
+      "name": "Chip",
+      "status": "beta",
+      "summary": "A small pill that states a status in one or two words.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/chip.md",
+      "related": [
+        "button",
+        "label"
+      ]
+    },
+    {
+      "id": "field",
+      "name": "Field",
+      "status": "beta",
+      "summary": "One editable setting, with its label above and one line of help below.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/field.md",
+      "related": [
+        "button",
+        "label"
+      ]
+    },
+    {
+      "id": "label",
+      "name": "Label",
+      "status": "beta",
+      "summary": "The small uppercase mono caption above a value, and the mono class for numbers and tickers.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/label.md",
+      "related": [
+        "stat",
+        "chip"
+      ]
+    },
+    {
+      "id": "meter",
+      "name": "Meter",
+      "status": "beta",
+      "summary": "A ticked bar showing progress toward a known total.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/meter.md",
+      "related": [
+        "stat"
+      ]
+    },
+    {
+      "id": "nav",
+      "name": "Nav",
+      "status": "beta",
+      "summary": "The side panel: logo, section links, the mode indicator, and Pause.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/nav.md",
+      "related": [
+        "button",
+        "segmented"
+      ]
+    },
+    {
+      "id": "segmented",
+      "name": "Segmented choice",
+      "status": "beta",
+      "summary": "A row of options where exactly one is on, for switching a view or a range.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/segmented.md",
+      "related": [
+        "button"
+      ]
+    },
+    {
+      "id": "stat",
+      "name": "Stat",
+      "status": "beta",
+      "summary": "The one big number on a card.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/stat.md",
+      "related": [
+        "label",
+        "card"
+      ]
+    },
+    {
+      "id": "table",
+      "name": "Table",
+      "status": "beta",
+      "summary": "Rows of the same kind of thing, such as bets.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/table.md",
+      "related": [
+        "chip",
+        "button"
+      ]
+    }
+  ]
+}

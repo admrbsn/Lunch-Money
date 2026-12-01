@@ -49,7 +49,7 @@ export interface CallCtx extends EngineCtx {
   finnhubKey?: string;
   fetchFn?: typeof fetch;
   /** Tests pass a fake. */
-  ask?: (apiKey: string, model: string, date: string, packets: Packet[], maxPicks: number, backdrop?: string[]) => Promise<ClaudeResult>;
+  ask?: (apiKey: string, model: string, date: string, packets: Packet[], maxPicks: number, backdrop?: string[], allowShorts?: boolean) => Promise<ClaudeResult>;
 }
 
 export interface Candidate {
@@ -292,7 +292,7 @@ export async function decide(c: CallCtx, today: string, packets: Packet[], maxPi
   const model = String(c.settings.claude_model ?? "claude-opus-5-5");
   // A reading that failed to load is simply absent.
   const backdrop = [...lead, ...backdropLines(await loadDrivers(c.db).catch(() => []))];
-  const result = await (c.ask ?? askClaude)(c.anthropicKey as string, model, today, packets, maxPicks, backdrop);
+  const result = await (c.ask ?? askClaude)(c.anthropicKey as string, model, today, packets, maxPicks, backdrop, c.settings.shorts_on === true);
   const cost = costCents(result.inputTokens, result.outputTokens, Number(c.settings.claude_input_cents_per_mtok ?? 500), Number(c.settings.claude_output_cents_per_mtok ?? 2500));
   return { result, cost };
 }
@@ -323,7 +323,7 @@ export async function actOnPicks(c: CallCtx, today: string, call: DailyCall, tit
 
   // With approvals on, each pick waits for a tap in Telegram instead of being bought now.
   if (c.settings.approve_news_bets === true) {
-    const pending: PendingBet[] = call.picks.map((p) => ({ id: `${today}:${p.symbol}`, date: today, symbol: p.symbol, holdDays: p.holdDays, thesis: p.thesis, wrongIf: p.wrongIf, status: "waiting", askedAt: nowIso }));
+    const pending: PendingBet[] = call.picks.map((p) => ({ id: `${today}:${p.symbol}`, date: today, symbol: p.symbol, side: p.side, holdDays: p.holdDays, thesis: p.thesis, wrongIf: p.wrongIf, status: "waiting", askedAt: nowIso }));
     // Keep today's earlier bets on the list: a midday look must not wipe a morning pick still waiting.
     const earlier = ((Array.isArray(c.settings.pending_bets) ? c.settings.pending_bets : []) as PendingBet[]).filter((b) => b.date === today && !pending.some((p) => p.id === b.id));
     await setStatus(c.db, "pending_bets", [...earlier, ...pending]);
@@ -331,7 +331,7 @@ export async function actOnPicks(c: CallCtx, today: string, call: DailyCall, tit
     for (const p of pending) {
       await c.notify(
         "bet_waiting",
-        `APPROVE? BUY ${p.symbol}, hold ${p.holdDays} day${p.holdDays === 1 ? "" : "s"}.\n${p.thesis}\nWrong if: ${p.wrongIf}\nExpires in ${NEWS_BET.approvalMinutes} minutes.`,
+        `APPROVE? ${verb(p)} ${p.symbol}, hold ${p.holdDays} day${p.holdDays === 1 ? "" : "s"}.\n${p.thesis}\nWrong if: ${p.wrongIf}\nExpires in ${NEWS_BET.approvalMinutes} minutes.`,
         "info",
         [[{ text: `Approve ${p.symbol}`, data: `approve:${p.id}` }, { text: "Skip", data: `skip:${p.id}` }]],
       );
@@ -344,16 +344,20 @@ export async function actOnPicks(c: CallCtx, today: string, call: DailyCall, tit
   for (const p of call.picks) {
     const res = await buyPick(c, p);
     if (res.placed) bought.push(p.symbol);
-    lines.push(`BUY ${p.symbol}, hold ${p.holdDays} day${p.holdDays === 1 ? "" : "s"}. ${p.thesis}\nWrong if: ${p.wrongIf}\n${res.outcome}`);
+    lines.push(`${verb(p)} ${p.symbol}, hold ${p.holdDays} day${p.holdDays === 1 ? "" : "s"}. ${p.thesis}\nWrong if: ${p.wrongIf}\n${res.outcome}`);
   }
   await c.notify("daily_call", `${title}\n${call.marketRead}\n\n${lines.join("\n\n")}\n\nViews: ${views}`);
   return bought;
 }
 
+const verb = (p: { side?: "long" | "short" }) => (p.side === "short" ? "SHORT" : "BUY");
+
 export interface PendingBet {
   id: string;
   date: string;
   symbol: string;
+  /** Missing on bets queued before shorting existed: those are buys. */
+  side?: "long" | "short";
   holdDays: number;
   thesis: string;
   wrongIf: string;
@@ -361,8 +365,8 @@ export interface PendingBet {
   askedAt: string;
 }
 
-/** Buys one pick through the guardrails, at the price right now. */
-async function buyPick(c: EngineCtx, p: { symbol: string; holdDays: number; thesis: string; wrongIf: string }): Promise<{ placed: boolean; outcome: string }> {
+/** Places one pick (a buy, or a short) through the guardrails, at the price right now. */
+async function buyPick(c: EngineCtx, p: { symbol: string; side?: "long" | "short"; holdDays: number; thesis: string; wrongIf: string }): Promise<{ placed: boolean; outcome: string }> {
   const held = await c.db.prepare("SELECT 1 FROM trades WHERE mode = ? AND shadow = 0 AND symbol = ? AND status IN ('pending_entry', 'open', 'pending_exit') LIMIT 1").bind(c.mode, p.symbol).first();
   if (held) return { placed: false, outcome: "Not bought: already holding it." };
   const price = freshPrice(c, (await c.broker.latestPrices([p.symbol]))[p.symbol]);
@@ -370,13 +374,13 @@ async function buyPick(c: EngineCtx, p: { symbol: string; holdDays: number; thes
   const res = await enter(
     c,
     {
-      symbol: p.symbol, sleeve: NEWS_BET.sleeve, dataAgeDays: 0, stopPct: NEWS_BET.stopPct, maxHoldDays: p.holdDays,
-      label: `News bet, ${p.holdDays}-day hold: ${p.thesis}`.slice(0, 300),
-      signal: { rule: "news_bet", thesis: p.thesis, wrongIf: p.wrongIf, holdDays: p.holdDays },
+      symbol: p.symbol, side: p.side ?? "long", sleeve: NEWS_BET.sleeve, dataAgeDays: 0, stopPct: NEWS_BET.stopPct, maxHoldDays: p.holdDays,
+      label: `News bet${p.side === "short" ? " (short)" : ""}, ${p.holdDays}-day hold: ${p.thesis}`.slice(0, 300),
+      signal: { rule: "news_bet", side: p.side ?? "long", thesis: p.thesis, wrongIf: p.wrongIf, holdDays: p.holdDays },
     },
     price.price,
   );
-  return { placed: res.placed, outcome: res.placed ? `Buy order sent (${c.mode}).` : `Not bought: ${(res.reasons ?? []).join(", ")}.` };
+  return { placed: res.placed, outcome: res.placed ? `${p.side === "short" ? "Short" : "Buy"} order sent (${c.mode}).` : `Not bought: ${(res.reasons ?? []).join(", ")}.` };
 }
 
 /**

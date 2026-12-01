@@ -119,12 +119,12 @@ async function status(c: ControlCtx): Promise<Reply> {
 
 async function positions(c: ControlCtx): Promise<Reply> {
   const { results } = await c.db
-    .prepare("SELECT id, symbol, status, sleeve, entry_cents, stop_cents, notional_cents FROM trades WHERE mode = ? AND shadow = 0 AND status IN ('pending_entry', 'open', 'pending_exit') ORDER BY id")
+    .prepare("SELECT id, symbol, side, status, sleeve, entry_cents, stop_cents, notional_cents FROM trades WHERE mode = ? AND shadow = 0 AND status IN ('pending_entry', 'open', 'pending_exit') ORDER BY id")
     .bind(c.mode)
-    .all<{ id: number; symbol: string; status: string; sleeve: string; entry_cents: number | null; stop_cents: number | null; notional_cents: number | null }>();
+    .all<{ id: number; symbol: string; side: string; status: string; sleeve: string; entry_cents: number | null; stop_cents: number | null; notional_cents: number | null }>();
   if (results.length === 0) return { text: "No open positions." };
-  const word: Record<string, string> = { pending_entry: "buying", open: "holding", pending_exit: "selling" };
-  const text = results.map((t) => `${t.symbol}: ${word[t.status]}, ${money(t.notional_cents ?? 0)}${t.entry_cents ? ` at ${money(t.entry_cents)}` : ""}${t.stop_cents ? `, stop ${money(t.stop_cents)}` : ""} (${t.sleeve === "news_bet" ? "news bet" : "rule C"})`).join("\n");
-  const buttons = results.filter((t) => t.status === "open").map((t) => [{ text: `Sell ${t.symbol}`, data: `sell:${t.id}` }]);
+  const word: Record<string, string> = { pending_entry: "opening", open: "holding", pending_exit: "closing" };
+  const text = results.map((t) => `${t.symbol}${t.side === "short" ? " (short)" : ""}: ${word[t.status]}, ${money(t.notional_cents ?? 0)}${t.entry_cents ? ` at ${money(t.entry_cents)}` : ""}${t.stop_cents ? `, stop ${money(t.stop_cents)}` : ""} (${t.sleeve === "news_bet" ? "news bet" : "rule C"})`).join("\n");
+  const buttons = results.filter((t) => t.status === "open").map((t) => [{ text: `${t.side === "short" ? "Cover" : "Sell"} ${t.symbol}`, data: `sell:${t.id}` }]);
   return { text, buttons };
 }

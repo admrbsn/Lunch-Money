@@ -63,7 +63,7 @@ describe("reading Claude's answer", () => {
 
   it("accepts a clean answer", () => {
     const c = parseCall(ok, ["XOM", "DAL"]);
-    expect(c.picks).toEqual([{ symbol: "XOM", holdDays: 3, thesis: "t", wrongIf: "w" }]);
+    expect(c.picks).toEqual([{ symbol: "XOM", side: "long", holdDays: 3, thesis: "t", wrongIf: "w" }]);
     expect(c.candidates.map((v) => v.verdict)).toEqual(["buy", "pass"]);
   });
 
@@ -272,14 +272,14 @@ describe("the request to Claude", () => {
   it("offers the form without forcing it, and reads the form out from among thinking blocks", async () => {
     const { askClaude } = await import("../src/lib/claude");
     const input = { market_read: "m", candidates: [{ symbol: "XOM", verdict: "buy", expected: "up", confidence: 3, reason: "r" }], picks: [{ symbol: "XOM", hold_days: 2, thesis: "t", wrong_if: "w" }] };
-    const r = await askClaude("k", "claude-opus-5-5", "2026-12-01", [packet], 3, [], reply([{ type: "thinking" }, { type: "tool_use", input }]));
+    const r = await askClaude("k", "claude-opus-5-5", "2026-12-01", [packet], 3, [], false, reply([{ type: "thinking" }, { type: "tool_use", input }]));
     expect(sent.at(-1).tool_choice).toEqual({ type: "auto" });
     expect(r.call.picks.map((p) => p.symbol)).toEqual(["XOM"]);
   });
 
   it("treats a plain-text answer as a failed try, and reports Anthropic's reason on an error", async () => {
     const { askClaude } = await import("../src/lib/claude");
-    await expect(askClaude("k", "m", "d", [packet], 3, [], reply([{ type: "text", text: "I think..." }]))).rejects.toThrow("without using the call form");
-    await expect(askClaude("k", "m", "d", [packet], 3, [], reply([], 400, { error: { message: "tool_choice: not supported" } }))).rejects.toThrow("HTTP 400: tool_choice: not supported");
+    await expect(askClaude("k", "m", "d", [packet], 3, [], false, reply([{ type: "text", text: "I think..." }]))).rejects.toThrow("without using the call form");
+    await expect(askClaude("k", "m", "d", [packet], 3, [], false, reply([], 400, { error: { message: "tool_choice: not supported" } }))).rejects.toThrow("HTTP 400: tool_choice: not supported");
   });
 });

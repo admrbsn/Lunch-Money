@@ -48,6 +48,8 @@ Each market day, starting 15 minutes after the open:
 
 **Midday looks.** After the morning call the bot checks the watched stocks every five minutes. A new alert-level headline, a sudden move (2% or more inside about 15 minutes), or a big move on the day (4% or more) in a stock not yet looked at starts another look: up to three stocks, one request to Claude. Capped at 3 looks a day. A trigger only decides when Claude is asked; it never buys by itself. Triggers that arrive after the cap are logged, so the thresholds can be tuned from what they would have caught.
 
+**Shorting.** Off by default, switched on from the settings form. When on, Claude may bet on a stock falling. Rule C never shorts. Whole shares only, so with $100 bets nothing over $150 a share can be shorted. The stop sits 5% above the entry. Every short is checked against the switch, the account's equity, and Alpaca's easy-to-borrow list.
+
 **Chart readings.** Each packet names a few textbook readings (moving averages and crosses, RSI, Bollinger Bands, MACD, 20-day breakout levels, the 52-week range). Claude may cite them, and is told they are descriptions, not forecasts.
 
 ## Money and limits
@@ -60,14 +62,14 @@ Each market day, starting 15 minutes after the open:
 | New bets a day | 3 rule C, 3 news bets |
 | Weekly loss limit | $60, then no new bets until next week |
 | Kill switch | Book falls $300 below its peak: no new bets until a human resets it |
-| Direction | Long only. Shorting needs $2,000 of real equity and is parked |
+| Direction | Long only by default. A Shorting switch lets news bets go short; it needs $2,000 of account equity, which the paper account has |
 | Orders | Limit orders only. Unfilled after 5 minutes: cancelled |
 
 Pause and the kill switch stop new bets. Open positions keep their stops and exits either way.
 
 Bet size, the limits above, and which kinds of bet are on can all be changed from the dashboard, within hard bounds. Pause, resume, sell, and the kill switch reset also work from Telegram. News bets can be set to wait for an Approve tap; that is off on paper and is the intended setting for real money.
 
-Real money needs two config changes that have not been made: `MODE="live"` and `ALLOW_LIVE="true"`. When that day comes, a few hundred dollars is enough, since the bot is long only.
+Real money needs two config changes that have not been made: `MODE="live"` and `ALLOW_LIVE="true"`. When that day comes, a few hundred dollars is enough, as long as shorting stays off: a real account under $2,000 cannot short, and the bot refuses to try.
 
 ## Stack
 
@@ -112,7 +114,7 @@ The lesson: buying dips in uptrends has a small edge on broad ETFs. Shorting ral
 | Soon | Loosen the watchlist if headlines rarely match. What an 8-K actually says (needs SEC's own feed). Expert sources |
 | After a few weeks of calls | Weekly review: which kinds of context predicted anything. Tune candidate ranking |
 | At 40+ closed trades | Compare paper results to the backtest. Decide on real money |
-| Parked | Short selling, Kalshi, a second broker |
+| Parked | Kalshi, a second broker |
 
 ## Decisions on record
 

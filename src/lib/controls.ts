@@ -19,6 +19,7 @@ export const EDITABLE: Record<string, Range | Flag> = {
   approve_news_bets: { kind: "flag", label: "News bets wait for approval" },
   rule_c_on: { kind: "flag", label: "Rule C" },
   news_bets_on: { kind: "flag", label: "News bets" },
+  shorts_on: { kind: "flag", label: "Shorting" },
 };
 
 /** Sleeve switches live inside one settings value. These two names map onto it. */

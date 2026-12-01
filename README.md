@@ -104,6 +104,20 @@ Any of them starts a look: up to three stocks, the same context packet as the mo
 
 A trigger never buys anything by itself. It only decides when Claude is asked. Looks are capped at 3 a day (`midday_looks_per_day`, 0 to 5, on the settings form). A trigger that arrives after the cap is written to the bot log as "not looked at" with what set it off, so the triggers can be tuned from what they would have caught. Each stock sets off one trigger a day, and no look starts after 3:30 PM Eastern.
 
+#### Shorting
+
+Off by default. The Shorting switch on the settings form (`shorts_on`) lets Claude bet on a stock falling as well as rising. Rule C never shorts.
+
+A short sells first and buys back later, so everything runs the other way: the stop sits 5% above the entry, and it wins when the price falls. Before any short the bot checks, on top of the usual guardrails:
+
+- the switch is on
+- the Alpaca account has at least $2,100 of equity (Alpaca needs $2,000 to short)
+- Alpaca lists the stock as shortable and easy to borrow
+
+Shorts are whole shares, so the size is the nearest whole number of shares to the bet size. A stock where one share costs more than 1.5 times the bet size is refused. With $100 bets that rules out anything over $150 a share.
+
+Two risks a long does not have: a short's loss is not capped (a stock can gap up overnight past the stop, and the stop is only checked while the market is open), and paper trading fills shorts more easily than a real market would.
+
 #### Chart readings
 
 Each packet carries a few textbook chart readings by name (`src/lib/technicals.ts`): the 50 and 200-day moving averages and any golden or death cross, RSI, Bollinger Bands, MACD, 20-day breakout levels (Donchian channel), and the 52-week range. Claude may cite them. It is told they describe where the price sits and are not forecasts, because rules built on signals like these mostly failed our own backtests, and that the stock's own history after similar moves outranks a textbook reading.
@@ -171,7 +185,7 @@ The full plan is in [`docs/plan.md`](docs/plan.md).
 
 - The bot's book is $2,500 (pretend, while on paper). At most 10 positions open.
 - Weekly loss limit $60. Kill switch at $300 below peak.
-- Long only. Limit orders only.
+- Long only unless the Shorting switch is on (then news bets may be shorts). Limit orders only.
 
 **Scorecard:** do Claude's picks beat the stocks it passed on, does it call direction right, and does the whole thing beat rule C alone after costs.
 

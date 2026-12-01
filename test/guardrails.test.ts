@@ -10,7 +10,7 @@ const limits: GuardLimits = {
   maxOpen: 2, maxNewPerDay: 3, weeklyLossLimitCents: 6000, shortFloorEquityCents: 210_000, openDelayMinutes: 15,
   allowedSymbols: ["JETS", "XLE", "XOP", "ITB", "KRE", "XRT"],
   sleeves: { pullback: true, fade: true, driver_lag: true, earnings_drift: true, side_bet: true },
-  maxPositionCents: 10_000,
+  maxPositionCents: 10_000, shortsOn: true,
 };
 const req: EntryRequest = { symbol: "JETS", side: "long", sleeve: "pullback", notionalCents: 10_000, dataAgeDays: 0 };
 const blocked = (s: Partial<GuardState> = {}, r: Partial<EntryRequest> = {}, l: Partial<GuardLimits> = {}) =>

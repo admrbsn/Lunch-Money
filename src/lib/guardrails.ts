@@ -28,6 +28,8 @@ export interface GuardLimits {
   sleeves: Record<string, boolean>;
   /** Positions above this size are refused outright. */
   maxPositionCents: number;
+  /** The shorting switch. Off means every short is refused. */
+  shortsOn: boolean;
 }
 
 export interface EntryRequest {
@@ -70,8 +72,10 @@ export function checkEntry(state: GuardState, limits: GuardLimits, req: EntryReq
   if (state.openNotionalCents + req.notionalCents > state.bookEquityCents)
     no.push("would put more than the book's own money in the market");
 
-  if (req.side === "short" && state.accountEquityCents < limits.shortFloorEquityCents)
-    no.push("account equity is under the shorting floor");
+  if (req.side === "short") {
+    if (!limits.shortsOn) no.push("shorting is switched off");
+    if (state.accountEquityCents < limits.shortFloorEquityCents) no.push("account equity is under the shorting floor");
+  }
 
   return { allowed: no.length === 0, reasons: no };
 }

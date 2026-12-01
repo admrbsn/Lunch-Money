@@ -18,6 +18,9 @@ export interface Broker {
   order(id: string): Promise<AlpacaOrder>;
   orderByClientId(clientOrderId: string): Promise<AlpacaOrder | null>;
   cancelOrder(id: string): Promise<void>;
+  /** Needed only for shorts: the account's real equity, and whether the stock can be borrowed. */
+  account?(): Promise<{ equity: string; shorting_enabled?: boolean }>;
+  asset?(symbol: string): Promise<{ tradable?: boolean; shortable?: boolean; easy_to_borrow?: boolean }>;
 }
 
 export interface EngineCtx {
@@ -38,6 +41,7 @@ interface TradeRow {
   id: number;
   sleeve: string;
   symbol: string;
+  side: "long" | "short";
   qty: number;
   entry_cents: number | null;
   stop_cents: number | null;
@@ -60,9 +64,11 @@ export type Button = { text: string; data: string };
 export interface EntryPlan {
   symbol: string;
   sleeve: string;
+  /** A short sells first and buys back later: it wins when the price falls. Left out means long. */
+  side?: "long" | "short";
   /** Trading days since the newest data behind the decision. */
   dataAgeDays: number;
-  /** Stop-loss distance under the fill price, as a fraction. */
+  /** Stop-loss distance from the fill price, as a fraction: under it for a long, over it for a short. */
   stopPct: number;
   maxHoldDays: number;
   /** One line for the Telegram alert: why this was bought. */
@@ -85,6 +91,8 @@ interface ScanState {
 
 const money = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toFixed(2)}`;
 const signed = (cents: number) => (cents >= 0 ? "+" : "") + money(cents);
+/** A short is whole shares, so it can come out bigger than the bet size. Past this multiple it is refused. */
+export const SHORT_MAX_OVERSIZE = 1.5;
 const DONE = ["filled", "canceled", "expired", "rejected", "done_for_day"];
 const ACTIVE = "('pending_entry', 'open', 'pending_exit')";
 
@@ -141,13 +149,14 @@ async function syncOrders(c: EngineCtx): Promise<void> {
     if (isEntry) {
       if (filled > 0 && price > 0) {
         const entryCents = Math.round(price * 100);
-        const stopCents = Math.round(entryCents * (1 - (t.stop_pct ?? C.stopPct)));
+        const short = t.side === "short";
+        const stopCents = Math.round(entryCents * (short ? 1 + (t.stop_pct ?? C.stopPct) : 1 - (t.stop_pct ?? C.stopPct)));
         const notional = Math.round(price * filled * 100);
         await c.db
           .prepare("UPDATE trades SET status = 'open', qty = ?, entry_cents = ?, stop_cents = ?, notional_cents = ?, broker_order_id = ?, opened_at = ? WHERE id = ?")
           .bind(filled, entryCents, stopCents, notional, order.id, nowIso, t.id)
           .run();
-        await c.notify("trade_opened", `BOUGHT ${filled} ${t.symbol} at ${money(entryCents)} (${money(notional)}). ${t.label ?? "Rule C: uptrend, 3 down closes"}. Stop ${money(stopCents)}. ${c.mode.toUpperCase()}.`, "info", [[{ text: `Sell ${t.symbol} now`, data: `sell:${t.id}` }]]);
+        await c.notify("trade_opened", `${short ? "SHORTED" : "BOUGHT"} ${filled} ${t.symbol} at ${money(entryCents)} (${money(notional)}). ${t.label ?? "Rule C: uptrend, 3 down closes"}. Stop ${money(stopCents)}${short ? " (above the entry: a short loses when the price rises)" : ""}. ${c.mode.toUpperCase()}.`, "info", [[{ text: `${short ? "Cover" : "Sell"} ${t.symbol} now`, data: `sell:${t.id}` }]]);
       } else {
         await c.db.prepare("UPDATE trades SET status = 'cancelled', exit_reason = 'unfilled', broker_order_id = ?, closed_at = ? WHERE id = ?").bind(order.id, nowIso, t.id).run();
         await logEvent(c.db, "info", "entry_unfilled", { symbol: t.symbol, orderStatus: order.status });
@@ -157,7 +166,8 @@ async function syncOrders(c: EngineCtx): Promise<void> {
 
     // Exit order finished.
     if (filled > 0 && price > 0 && t.entry_cents !== null) {
-      const part = Math.round((price * 100 - t.entry_cents) * filled);
+      const dir = t.side === "short" ? -1 : 1; // a short makes money when the exit price is lower
+      const part = Math.round((price * 100 - t.entry_cents) * filled * dir);
       const pnl = (t.pnl_cents ?? 0) + part;
       const left = Math.round((t.qty - filled) * 1e6) / 1e6;
       if (left <= 0) {
@@ -167,8 +177,8 @@ async function syncOrders(c: EngineCtx): Promise<void> {
           .bind(exitCents, pnl, order.id, nowIso, t.id)
           .run();
         const days = t.opened_at ? tradingDaysHeld(new Date(t.opened_at), c.now) + 1 : 0;
-        const pct = ((exitCents / t.entry_cents - 1) * 100).toFixed(1);
-        await c.notify("trade_closed", `SOLD ${t.symbol} at ${money(exitCents)}: ${signed(pnl)} (${pct}%), day ${days}. Reason: ${t.exit_reason}. ${c.mode.toUpperCase()}.`);
+        const pct = ((exitCents / t.entry_cents - 1) * 100 * dir).toFixed(1);
+        await c.notify("trade_closed", `${dir < 0 ? "COVERED" : "SOLD"} ${t.symbol} at ${money(exitCents)}: ${signed(pnl)} (${pct}%), day ${days}. Reason: ${t.exit_reason}. ${c.mode.toUpperCase()}.`);
       } else {
         // Part of it sold. Keep the rest open; the exit check sells it on the next pass.
         await c.db.prepare("UPDATE trades SET status = 'open', qty = ?, pnl_cents = ?, exit_order_id = NULL WHERE id = ?").bind(left, pnl, t.id).run();
@@ -195,7 +205,7 @@ async function manageExits(c: EngineCtx, minutesToClose: number): Promise<void> 
     const held = t.opened_at ? tradingDaysHeld(new Date(t.opened_at), c.now) : 0;
     const maxHold = t.max_hold_days ?? C.maxHoldDays;
     const lastDay = held >= maxHold - 1 && minutesToClose <= C.timeExitMinutesBeforeClose;
-    const reason = t.close_requested ? "manual" : t.stop_cents !== null && p.price * 100 <= t.stop_cents ? "stop" : lastDay || held >= maxHold ? "time" : null;
+    const reason = t.close_requested ? "manual" : t.stop_cents !== null && (t.side === "short" ? p.price * 100 >= t.stop_cents : p.price * 100 <= t.stop_cents) ? "stop" : lastDay || held >= maxHold ? "time" : null;
     if (reason) await sendExit(c, t, reason, p.price);
   }
 }
@@ -214,14 +224,15 @@ async function sendExit(c: EngineCtx, t: TradeRow, reason: string, price: number
     const order = await c.broker.placeOrder({
       symbol: t.symbol,
       qty: t.qty,
-      side: "sell",
-      limitPrice: Math.floor(price * (1 - C.slipPct) * 100) / 100,
+      // A long is closed by selling, a short by buying back. Either way the limit gives a little room to fill.
+      side: t.side === "short" ? "buy" : "sell",
+      limitPrice: t.side === "short" ? Math.ceil(price * (1 + C.slipPct) * 100) / 100 : Math.floor(price * (1 - C.slipPct) * 100) / 100,
       clientOrderId: exitOrderId(c, row),
     });
     await c.db.prepare("UPDATE trades SET exit_order_id = ? WHERE id = ?").bind(order.id, t.id).run();
   } catch (err) {
     // Left as pending on purpose: the request may have reached Alpaca. syncOrders looks it up by ID next minute.
-    await c.notify("order_failed", `The sell order for ${t.symbol} (${reason}) may not have gone through: ${(err as Error).message}. Checking again next minute.`, "error");
+    await c.notify("order_failed", `The ${t.side === "short" ? "buy-to-cover" : "sell"} order for ${t.symbol} (${reason}) may not have gone through: ${(err as Error).message}. Checking again next minute.`, "error");
   }
 }
 
@@ -323,8 +334,33 @@ export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<
   const stage = stageFor(Number(c.settings.ramp_stage));
   const betCents = Number(c.settings.position_cents ?? stage.positionCents);
   const priceCents = price * 100;
-  const qty = Math.floor((betCents / priceCents) * 1000) / 1000;
+  const short = e.side === "short";
+  // Longs can be a fraction of a share. Shorts must be whole shares, so the size is the nearest whole number.
+  const qty = short ? Math.max(1, Math.round(betCents / priceCents)) : Math.floor((betCents / priceCents) * 1000) / 1000;
   const notional = Math.round(qty * priceCents);
+
+  // A short needs three more things checked first: the switch, the account, and that the shares can be borrowed.
+  let accountEquityCents = 0;
+  if (short) {
+    const no: string[] = [];
+    if (c.settings.shorts_on !== true) no.push("shorting is switched off");
+    else if (notional > betCents * SHORT_MAX_OVERSIZE) no.push(`shorts need whole shares, and one share of ${e.symbol} is more than ${SHORT_MAX_OVERSIZE} times the bet size`);
+    else {
+      try {
+        if (!c.broker.account || !c.broker.asset) throw new Error("no way to ask the broker");
+        const [account, asset] = await Promise.all([c.broker.account(), c.broker.asset(e.symbol)]);
+        accountEquityCents = Math.round(Number(account.equity) * 100) || 0;
+        if (account.shorting_enabled === false) no.push("the broker account does not allow shorting");
+        if (!(asset.tradable !== false && asset.shortable === true && asset.easy_to_borrow === true)) no.push(`${e.symbol} cannot be borrowed to short right now`);
+      } catch (err) {
+        no.push(`could not confirm ${e.symbol} can be shorted (${(err as Error).message})`);
+      }
+    }
+    if (no.length) {
+      await logEvent(c.db, "info", "entry_refused", { symbol: e.symbol, reasons: no });
+      return { placed: false, reasons: no };
+    }
+  }
 
   const now = c.now.getTime();
   const counts = await c.db
@@ -345,7 +381,7 @@ export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<
     marketOpen: true,
     minutesSinceOpen: eastern(now).sinceOpen,
     bookEquityCents: c.bookEquityCents,
-    accountEquityCents: 0, // only matters for shorts, and rule C never shorts
+    accountEquityCents, // only matters for shorts
     weekPnlCents: counts?.week_pnl ?? 0,
     openCount: counts?.open_count ?? 0,
     openNotionalCents: counts?.open_notional ?? 0,
@@ -360,10 +396,12 @@ export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<
     openDelayMinutes: Number(c.settings.open_delay_minutes ?? 15),
     allowedSymbols: Array.isArray(c.settings.allowed_symbols) ? (c.settings.allowed_symbols as string[]) : [],
     sleeves: (c.settings.sleeves ?? {}) as Record<string, boolean>,
-    maxPositionCents: betCents,
+    // A whole-share short cannot hit the bet size exactly, so it gets the same room the size check above allows.
+    maxPositionCents: short ? Math.round(betCents * SHORT_MAX_OVERSIZE) : betCents,
+    shortsOn: c.settings.shorts_on === true,
   };
 
-  const verdict = checkEntry(state, limits, { symbol: e.symbol, side: "long", sleeve: e.sleeve, notionalCents: notional, dataAgeDays: e.dataAgeDays });
+  const verdict = checkEntry(state, limits, { symbol: e.symbol, side: short ? "short" : "long", sleeve: e.sleeve, notionalCents: notional, dataAgeDays: e.dataAgeDays });
   if (!verdict.allowed) {
     await logEvent(c.db, "info", "entry_refused", { symbol: e.symbol, reasons: verdict.reasons });
     return { placed: false, reasons: verdict.reasons };
@@ -374,9 +412,9 @@ export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<
   const row = await c.db
     .prepare(
       "INSERT INTO trades (mode, shadow, sleeve, symbol, side, qty, stop_cents, signal, status, order_sent_at, created_at, notional_cents, stop_pct, max_hold_days, label) " +
-        "VALUES (?, 0, ?, ?, 'long', ?, ?, ?, 'pending_entry', ?, ?, ?, ?, ?, ?) RETURNING id",
+        "VALUES (?, 0, ?, ?, ?, ?, ?, ?, 'pending_entry', ?, ?, ?, ?, ?, ?) RETURNING id",
     )
-    .bind(c.mode, e.sleeve, e.symbol, qty, Math.round(priceCents * (1 - e.stopPct)), signal, sentAt, sentAt, notional, e.stopPct, e.maxHoldDays, e.label)
+    .bind(c.mode, e.sleeve, e.symbol, short ? "short" : "long", qty, Math.round(priceCents * (short ? 1 + e.stopPct : 1 - e.stopPct)), signal, sentAt, sentAt, notional, e.stopPct, e.maxHoldDays, e.label)
     .first<{ id: number }>();
   if (!row) throw new Error("could not record the trade");
 
@@ -384,14 +422,15 @@ export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<
     const order = await c.broker.placeOrder({
       symbol: e.symbol,
       qty,
-      side: "buy",
-      limitPrice: Math.ceil(price * (1 + C.slipPct) * 100) / 100,
+      // Opening a short is a sell: willing to take a little less. Opening a long is a buy: willing to pay a little more.
+      side: short ? "sell" : "buy",
+      limitPrice: short ? Math.floor(price * (1 - C.slipPct) * 100) / 100 : Math.ceil(price * (1 + C.slipPct) * 100) / 100,
       clientOrderId: entryOrderId(c, row.id),
     });
     await c.db.prepare("UPDATE trades SET broker_order_id = ? WHERE id = ?").bind(order.id, row.id).run();
   } catch (err) {
     // Left as pending on purpose: the request may have reached Alpaca. syncOrders looks it up by ID next minute.
-    await c.notify("order_failed", `The buy order for ${e.symbol} may not have gone through: ${(err as Error).message}. Checking again next minute.`, "error");
+    await c.notify("order_failed", `The ${short ? "short" : "buy"} order for ${e.symbol} may not have gone through: ${(err as Error).message}. Checking again next minute.`, "error");
   }
   return { placed: true, tradeId: row.id };
 }

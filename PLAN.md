@@ -18,7 +18,7 @@ Current as of Dec 1, 2026.
 | Exit | Bounce above 5-day average, 8% stop, or 10 days | 5% stop, or 1 to 5 days as Claude chose |
 | A day | Up to 3 | Up to 3 |
 
-**Limits:** 10 open at most. Weekly loss limit $60. Kill switch at $300 below peak. Long only. Limit orders only.
+**Limits:** 10 open at most. Weekly loss limit $60. Kill switch at $300 below peak. Long only unless the Shorting switch is on. Limit orders only.
 
 **Stack:** Alpaca, one Cloudflare Worker with a D1 database, Telegram alerts, Claude API (a morning call plus up to 3 midday looks), Finnhub and FRED for the calendar, the market backdrop, a second news source and SEC filings. Merging to `main` deploys.
 

@@ -79,14 +79,14 @@ export default {
           "SELECT for_date, market_read, picks, bought, note, cost_cents FROM call_days ORDER BY for_date DESC LIMIT 5",
         ).all();
         const calls = await env.DB.prepare(
-          "SELECT for_date, symbol, look, picked, expected, confidence, reason, hold_days, thesis, ret_1d, ret_3d, ret_5d FROM calls ORDER BY id DESC LIMIT 40",
+          "SELECT for_date, symbol, look, picked, verdict, expected, confidence, reason, hold_days, thesis, ret_1d, ret_3d, ret_5d FROM calls ORDER BY id DESC LIMIT 40",
         ).all();
         // The honest score: do Claude's picks beat the stocks it passed on, and does it call direction right?
         const score = await env.DB.prepare(
           `SELECT
              (SELECT COUNT(*) FROM calls) AS views,
              (SELECT COUNT(*) FROM calls WHERE picked = 1) AS picks,
-             (SELECT AVG(ret_3d) FROM calls WHERE picked = 1 AND ret_3d IS NOT NULL) AS pick_avg_3d,
+             (SELECT AVG(CASE WHEN verdict = 'short' THEN -ret_3d ELSE ret_3d END) FROM calls WHERE picked = 1 AND ret_3d IS NOT NULL) AS pick_avg_3d,
              (SELECT AVG(ret_3d) FROM calls WHERE picked = 0 AND ret_3d IS NOT NULL) AS pass_avg_3d,
              (SELECT COUNT(*) FROM calls WHERE expected IN ('up', 'down') AND ret_3d IS NOT NULL) AS dir_graded,
              (SELECT COUNT(*) FROM calls WHERE ret_3d IS NOT NULL AND ((expected = 'up' AND ret_3d > 0) OR (expected = 'down' AND ret_3d < 0))) AS dir_right,

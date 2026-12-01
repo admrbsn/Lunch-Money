@@ -137,6 +137,8 @@ export function alpacaClient(env: AlpacaEnv, fetchFn: typeof fetch = fetch) {
   return {
     account: () => get<AlpacaAccount>(`${base}/v2/account`, "account"),
     clock: () => get<AlpacaClock>(`${base}/v2/clock`, "clock"),
+    /** Whether a stock can be sold short today. Alpaca only opens shorts in easy-to-borrow stocks. */
+    asset: (symbol: string) => get<{ tradable?: boolean; shortable?: boolean; easy_to_borrow?: boolean }>(`${base}/v2/assets/${encodeURIComponent(symbol)}`, "asset"),
     positions: () => get<AlpacaPosition[]>(`${base}/v2/positions`, "positions"),
     /** `start` (an ISO time) plus `sort: "asc"` returns only what is newer than a saved cursor. */
     async news(symbols: string[], limit = 10, opts: { start?: string; sort?: "asc" | "desc" } = {}): Promise<AlpacaNewsItem[]> {

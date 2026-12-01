@@ -266,3 +266,46 @@ describe("version 2", () => {
     expect(a.heldBackTimeInMarketPct).toBeGreaterThan(0);
   });
 });
+
+import { buildReportV3 } from "../src/lib/backtest-report";
+import { eventGapSignal, MORE_ETFS, STOCKS } from "../src/lib/rules";
+
+describe("version 3", () => {
+  it("follows a gap that holds, in either direction", () => {
+    expect(eventGapSignal(mk([flat(100), [105, 108, 104, 107]]), 1)).toBe("long");
+    expect(eventGapSignal(mk([flat(100), [95, 96, 92, 93]]), 1)).toBe("short");
+  });
+
+  it("ignores gaps that fade, small gaps, and the first bar", () => {
+    expect(eventGapSignal(mk([flat(100), [105, 106, 101, 102]]), 1)).toBeNull(); // gapped up, closed below its open
+    expect(eventGapSignal(mk([flat(100), [95, 99, 94, 98]]), 1)).toBeNull(); // gapped down, closed above its open
+    expect(eventGapSignal(mk([flat(100), [103, 106, 102, 105]]), 1)).toBeNull(); // only 3%
+    expect(eventGapSignal(mk([flat(100)]), 0)).toBeNull();
+  });
+
+  it("has a fixed, duplicate-free universe", () => {
+    expect(new Set(STOCKS).size).toBe(STOCKS.length);
+    expect(STOCKS.length).toBeGreaterThanOrEqual(55);
+    expect(new Set(MORE_ETFS).size).toBe(MORE_ETFS.length);
+  });
+
+  it("builds the version 3 report and names missing symbols", () => {
+    const rows: number[][] = [];
+    let p = 100;
+    for (let i = 0; i < 900; i++) {
+      const o = i % 40 === 20 ? p * 1.05 : p; // a 5% gap up every 40 days
+      p = o * 1.002;
+      rows.push([o, Math.max(o, p) * 1.002, Math.min(o, p) * 0.998, p]);
+    }
+    const bars = mk(rows, "2020-06-01");
+    const all: Record<string, Bar[]> = { SPY: bars, DAL: bars, XLU: bars };
+    const r = buildReportV3(all, { splitDate: "2022-01-01", notionalDollars: 250, maxOpen: 4, costBps: 5, feed: "test" });
+    const long = r.sleeves.gap_long as any;
+    expect(long.heldBack.trades).toBeGreaterThan(0);
+    expect(long.betDollars).toBe(100);
+    expect((r.sleeves.gap_short as any).heldBack.trades).toBe(0);
+    expect(long.heldBackTradesPerYear).toBeGreaterThan(0);
+    expect(r.data.missing).toContain("UAL");
+    expect(r.data.missing).not.toContain("DAL");
+  });
+});

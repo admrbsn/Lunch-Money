@@ -117,3 +117,46 @@ export function uptrendDates(market: Bar[]): Set<string> {
 export function filteredPullbackSignal(bars: Bar[], i: number, marketUp: Set<string>): Side | null {
   return marketUp.has(bars[i].t) ? pullbackSignal(bars, i) : null;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Version 3, written on Nov 30, 2026. Goal: one or two trades a day, with individual stocks.
+// Both tests below use symbols no earlier test touched, so their held-back periods are fresh.
+// The stock list was fixed here, before the test ran. Three results are judged, so the bar stays 2.5.
+// ---------------------------------------------------------------------------------------------
+
+export const RULES_V3 = {
+  // E. Event gap: a stock opens 4% or more away from yesterday's close and does not fade by the close.
+  //    Follow it from the next open for up to 5 days. Long for gaps up, short for gaps down.
+  gapPct: 0.04,
+  gapHoldDays: 5,
+  gapStopPct: 0.08,
+  gapBetDollars: 100,
+  // F. Rule C (market-filtered pullback) unchanged, on sector ETFs it has never been tested on.
+  minTStat: 2.5,
+} as const;
+
+/** About 60 liquid names in the five areas the watchlist covers. Chosen before testing. */
+export const STOCKS = [
+  // Airlines
+  "DAL", "UAL", "AAL", "LUV", "ALK", "JBLU",
+  // Energy
+  "XOM", "CVX", "COP", "EOG", "OXY", "DVN", "MPC", "VLO", "PSX", "SLB", "HAL", "FANG", "APA",
+  // Homebuilders and home improvement
+  "DHI", "LEN", "PHM", "TOL", "NVR", "KBH", "HD", "LOW", "BLDR",
+  // Banks
+  "JPM", "BAC", "WFC", "C", "USB", "PNC", "TFC", "KEY", "RF", "CFG", "FITB", "HBAN", "ZION", "MTB",
+  // Retail and consumer
+  "WMT", "TGT", "COST", "AMZN", "BBY", "DG", "DLTR", "ROST", "TJX", "M", "KSS", "ULTA", "LULU", "NKE", "SBUX", "MCD",
+] as const;
+
+/** Sector and index ETFs outside the original six. */
+export const MORE_ETFS = ["XLU", "XLP", "XLV", "XLK", "XLF", "XLI", "XLY", "XLB", "XLRE", "XLC", "SPY", "QQQ", "IWM", "SMH"] as const;
+
+/** E. Signal on the gap day's close; the trade starts at the next open. */
+export function eventGapSignal(bars: Bar[], i: number): Side | null {
+  if (i < 1) return null;
+  const gap = bars[i].o / bars[i - 1].c - 1;
+  if (gap >= RULES_V3.gapPct && bars[i].c >= bars[i].o) return "long";
+  if (gap <= -RULES_V3.gapPct && bars[i].c <= bars[i].o) return "short";
+  return null;
+}

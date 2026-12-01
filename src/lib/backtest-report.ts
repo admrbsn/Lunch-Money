@@ -2,7 +2,7 @@
 
 import type { Bar } from "./alpaca";
 import { buyAndHoldPct, capConcurrent, DEFAULT_SIM, simulate, simulateMomentum, stats, verdict, type SimParams, type Trade } from "./backtest";
-import { deepDipSignal, driverLagSignal, fadeSignal, filteredPullbackSignal, pullbackSignal, RULE_PARAMS, RULES_V2, uptrendDates } from "./rules";
+import { deepDipSignal, driverLagSignal, eventGapSignal, fadeSignal, filteredPullbackSignal, MORE_ETFS, pullbackSignal, RULE_PARAMS, RULES_V2, RULES_V3, STOCKS, uptrendDates } from "./rules";
 
 export const UNIVERSE = ["JETS", "XLE", "XOP", "ITB", "KRE", "XRT"] as const;
 
@@ -191,6 +191,82 @@ export function buildReportV2(bars: Record<string, Bar[]>, opts: ReportOptions =
       "Fills assume the opening price is obtainable. Real limit orders can miss.",
       `Costs are a flat ${opts.costBps} basis points per side.`,
       "Momentum makes few trades, so its statistics are thin even over many years.",
+    ],
+  };
+}
+
+/** Version 3: event gaps on individual stocks, and rule C on ETFs it has not seen. */
+export function buildReportV3(bars: Record<string, Bar[]>, opts: ReportOptions = DEFAULT_REPORT) {
+  const marketUp = uptrendDates(bars[RULES_V2.marketSymbol] ?? []);
+  const wide: SimParams = { stopPct: RULES_V2.disasterStopPct, targetPct: null, maxHoldDays: RULES_V2.maxHoldDays, bounceDays: RULES_V2.bounceDays, costBps: opts.costBps };
+  const gap: SimParams = { stopPct: RULES_V3.gapStopPct, targetPct: null, maxHoldDays: RULES_V3.gapHoldDays, bounceDays: 0, costBps: opts.costBps };
+  const dipBet = opts.notionalDollars * RULES_V2.sizeFactor;
+
+  const gapTrades = STOCKS.flatMap((sym) => simulate("event_gap", sym, bars[sym] ?? [], eventGapSignal, gap));
+  const runs: Record<string, { label: string; change: string; notional: number; universe: readonly string[]; trades: Trade[] }> = {
+    gap_long: { label: "E1. Event gap up (long)", change: "Stock opens 4%+ above yesterday's close and holds it: buy the next open, hold up to 5 days, 8% stop.", notional: RULES_V3.gapBetDollars, universe: STOCKS, trades: gapTrades.filter((t) => t.side === "long") },
+    gap_short: { label: "E2. Event gap down (short)", change: "Stock opens 4%+ below yesterday's close and stays down: short the next open, hold up to 5 days, 8% stop.", notional: RULES_V3.gapBetDollars, universe: STOCKS, trades: gapTrades.filter((t) => t.side === "short") },
+    pullback_more_etfs: { label: "F. Rule C on 14 other ETFs", change: "The market-filtered pullback, unchanged, on sector and index ETFs it was never tested on.", notional: dipBet, universe: MORE_ETFS, trades: MORE_ETFS.flatMap((sym) => simulate("pullback_filtered", sym, bars[sym] ?? [], (bs, i) => filteredPullbackSignal(bs, i, marketUp), wide)) },
+  };
+
+  const axis = (bars[RULES_V2.marketSymbol] ?? []).map((b) => b.t);
+  const first = axis[0] ?? opts.splitDate;
+  const last = axis[axis.length - 1] ?? opts.splitDate;
+  const heldDays = axis.filter((d) => d >= opts.splitDate).length;
+  const heldYears = yearsBetween(opts.splitDate, last);
+
+  const holdPerYear = (universe: readonly string[]) => {
+    const vals = universe.map((s) => buyAndHoldPct(bars[s] ?? [], opts.splitDate, last)).filter((x): x is number => x !== null);
+    if (!vals.length) return null;
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    return round(((1 + avg / 100) ** (1 / heldYears) - 1) * 100);
+  };
+
+  const sleeves: Record<string, unknown> = {};
+  for (const [name, run] of Object.entries(runs)) {
+    const inSample = run.trades.filter((t) => t.entryDate < opts.splitDate);
+    const heldBack = run.trades.filter((t) => t.entryDate >= opts.splitDate);
+    const held = stats(heldBack, run.notional);
+    const bySymbol: Record<string, { trades: number; expectancyPct: number | null }> = {};
+    for (const sym of new Set(heldBack.map((t) => t.symbol))) {
+      const s = stats(heldBack.filter((t) => t.symbol === sym), run.notional);
+      bySymbol[sym] = { trades: s.trades, expectancyPct: s.expectancyPct };
+    }
+    const positionDays = heldBack.reduce((a, t) => a + t.days, 0);
+    const avgOpen = heldDays > 0 ? positionDays / heldDays : 0;
+    const hold = holdPerYear(run.universe);
+    sleeves[name] = {
+      label: run.label,
+      change: run.change,
+      betDollars: run.notional,
+      verdict: verdict(held, RULES_V3.minTStat),
+      inSample: stats(inSample, run.notional),
+      heldBack: held,
+      heldBackBySymbol: bySymbol,
+      heldBackDollarsPerYear: round(held.totalPnlDollars / heldYears),
+      heldBackTradesPerYear: round(held.trades / heldYears, 0),
+      heldBackAvgPositionsOpen: round(avgOpen, 1),
+      heldBackTimeInMarketPct: round((avgOpen / run.universe.length) * 100, 1),
+      holdDollarsPerYearOnSameExposure: hold === null ? null : round((run.notional * avgOpen * hold) / 100),
+    };
+  }
+
+  const missing = [...STOCKS, ...MORE_ETFS].filter((s) => (bars[s] ?? []).length === 0);
+  return {
+    generatedAt: new Date().toISOString(),
+    version: 3,
+    rules: RULES_V3,
+    options: opts,
+    data: { feed: opts.feed, from: first, to: last, symbols: STOCKS.length + MORE_ETFS.length, missing },
+    sleeves,
+    benchmark: { note: "Buy and hold over the held-back period, average per year.", heldBackAvgPct: null, heldBackAvgPctPerYear: holdPerYear(STOCKS), etfsPctPerYear: holdPerYear(MORE_ETFS) },
+    gate: `A sleeve passes with 30+ held-back trades, a positive average after costs, and a t-stat of ${RULES_V3.minTStat} or more.`,
+    caveats: [
+      "The stock list is today's survivors. Companies that failed or were bought (Spirit Airlines, Silicon Valley Bank, First Republic, Bed Bath & Beyond) are missing, which flatters long results and understates short ones.",
+      "The gap rule uses price only. The live version would also require a news headline, which can't be tested on this data.",
+      "Shorts assume shares can always be borrowed, at no fee. For stocks gapping down hard, that is often untrue.",
+      "Fills assume the next day's opening price is obtainable.",
+      `Costs are a flat ${opts.costBps} basis points per side. Single stocks on volatile days can cost more.`,
     ],
   };
 }

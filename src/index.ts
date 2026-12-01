@@ -1,10 +1,10 @@
 import { AlpacaError, alpacaClient, checkAlpaca, type Bar } from "./lib/alpaca";
-import { buildReport, buildReportV2, DEFAULT_REPORT, UNIVERSE } from "./lib/backtest-report";
+import { buildReport, buildReportV2, buildReportV3, DEFAULT_REPORT, UNIVERSE } from "./lib/backtest-report";
 import { getSettings, logEvent, setSetting, setStatus } from "./lib/db";
 import { killSwitchShouldTrip } from "./lib/guardrails";
 import { notify, notifyThrottled } from "./lib/notify";
 import { stageFor } from "./lib/ramp";
-import { RULE_PARAMS, RULES_V2 } from "./lib/rules";
+import { MORE_ETFS, RULE_PARAMS, RULES_V2, STOCKS } from "./lib/rules";
 import { botEnabled, botStatus, liveTrading } from "./lib/switches";
 import { checkTelegram } from "./lib/telegram";
 
@@ -88,21 +88,32 @@ export default {
           return json({ error: "The backtest only runs on a local dev server." }, 404);
         }
         const client = alpacaClient(env);
-        const v2 = url.searchParams.get("rules") !== "v1";
-        const symbols = [...UNIVERSE, v2 ? RULES_V2.marketSymbol : RULE_PARAMS.driverSymbol];
+        const rules = url.searchParams.get("rules") ?? "v3";
+        const symbols: string[] =
+          rules === "v1" ? [...UNIVERSE, RULE_PARAMS.driverSymbol]
+          : rules === "v2" ? [...UNIVERSE, RULES_V2.marketSymbol]
+          : [...new Set([...STOCKS, ...MORE_ETFS, RULES_V2.marketSymbol])];
         const start = url.searchParams.get("start") ?? "2016-01-01";
         const end = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+        // Ask for a few symbols at a time so no single response is huge.
+        const load = async (feed: "sip" | "iex") => {
+          const all: Record<string, Bar[]> = {};
+          for (let k = 0; k < symbols.length; k += 12) Object.assign(all, await client.dailyBars(symbols.slice(k, k + 12), start, end, feed));
+          return all;
+        };
         let feed: "sip" | "iex" = "sip";
         let bars: Record<string, Bar[]>;
         try {
-          bars = await client.dailyBars(symbols, start, end, "sip");
+          bars = await load("sip");
         } catch (err) {
           // Some plans can't read the all-exchange feed; fall back to the single-exchange one and say so.
           if (!(err instanceof AlpacaError) || ![403, 422].includes(err.status)) throw err;
           feed = "iex";
-          bars = await client.dailyBars(symbols, start, end, "iex");
+          bars = await load("iex");
         }
-        return json(v2 ? buildReportV2(bars, { ...DEFAULT_REPORT, feed }) : buildReport(bars, { ...DEFAULT_REPORT, feed }));
+        const o = { ...DEFAULT_REPORT, feed };
+        return json(rules === "v1" ? buildReport(bars, o) : rules === "v2" ? buildReportV2(bars, o) : buildReportV3(bars, o));
       }
 
       return json({ error: "not found" }, 404);

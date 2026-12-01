@@ -28,7 +28,7 @@
 <main>
   <div><a href="/">&larr; Dashboard</a></div>
   <h1>Backtest</h1>
-  <div class="muted">Rules: <a href="/backtest.html">version 2</a> &middot; <a href="/backtest.html?rules=v1">version 1 (failed)</a></div>
+  <div class="muted">Rules: <a href="/backtest.html">version 3 (stocks)</a> &middot; <a href="/backtest.html?rules=v2">version 2</a> &middot; <a href="/backtest.html?rules=v1">version 1</a></div>
   <div id="out" class="muted" role="status">Running the backtest on about ten years of daily prices. This takes a few seconds.</div>
 </main>
 <script>
@@ -52,14 +52,19 @@ fetch('/api/backtest' + location.search).then(function (r) { return r.json().the
   var out = document.getElementById('out');
   if (!res.ok) { out.textContent = 'Could not run: ' + (res.j.error || 'unknown error'); return; }
   var r = res.j, html = '';
-  html += '<div class="muted">Daily prices from ' + esc(r.data.from) + ' to ' + esc(r.data.to) + ' (' + esc(r.data.feed) + ' feed). Rules were fixed before the test. Trades entered from ' + esc(r.options.splitDate) + ' on are the <strong>held-back</strong> period, which is the one that counts. $' + esc(r.options.notionalDollars) + ' per bet, ' + esc(r.options.costBps) + ' basis points cost per side.</div>';
+  html += '<div class="muted">Daily prices from ' + esc(r.data.from) + ' to ' + esc(r.data.to) + ' (' + esc(r.data.feed) + ' feed)' + (r.data.symbols ? ', ' + esc(r.data.symbols) + ' symbols' : '') + '. Rules were fixed before the test. Trades entered from ' + esc(r.options.splitDate) + ' on are the <strong>held-back</strong> period, which is the one that counts. $' + esc(r.options.notionalDollars) + ' per bet, ' + esc(r.options.costBps) + ' basis points cost per side.</div>';
   Object.keys(r.sleeves).forEach(function (k) {
     var s = r.sleeves[k], v = verdictLook[s.verdict] || [quiet, s.verdict];
     html += '<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>' + esc(s.label || names[k] || k) + '</h2><span class="chip" style="background:' + v[0] + '">' + v[1] + '</span></div>';
     if (s.change) html += '<div class="muted">' + esc(s.change) + ' $' + esc(s.betDollars) + ' per bet.</div>';
     html += '<div class="scroll"><table><thead>' + head + '</thead><tbody>' + statRow('In sample', s.inSample) + statRow('Held back', s.heldBack) + '</tbody></table></div>';
-    if (s.heldBackDollarsPerYear !== undefined) html += '<div class="muted">Held back: <span class="mono">$' + esc(s.heldBackDollarsPerYear) + '</span> a year, with money in the market <span class="mono">' + esc(s.heldBackTimeInMarketPct) + '%</span> of the time. Buy and hold on that same average exposure: about <span class="mono">$' + esc(s.holdDollarsPerYearOnSameExposure) + '</span> a year.</div>';
-    var by = Object.keys(s.heldBackBySymbol).sort().map(function (sym) { var x = s.heldBackBySymbol[sym]; return esc(sym) + ' ' + (x.expectancyPct > 0 ? '+' : '') + x.expectancyPct + '% (' + x.trades + ')'; });
+    if (s.heldBackDollarsPerYear !== undefined) html += '<div class="muted">Held back: <span class="mono">$' + esc(s.heldBackDollarsPerYear) + '</span> a year, ' + (s.heldBackTradesPerYear !== undefined ? 'about <span class="mono">' + esc(s.heldBackTradesPerYear) + '</span> trades a year, <span class="mono">' + esc(s.heldBackAvgPositionsOpen) + '</span> positions open on average.' : 'with money in the market <span class="mono">' + esc(s.heldBackTimeInMarketPct) + '%</span> of the time.') + ' Buy and hold on that same average exposure: about <span class="mono">$' + esc(s.holdDollarsPerYearOnSameExposure) + '</span> a year.</div>';
+    var syms = Object.keys(s.heldBackBySymbol).sort();
+    if (syms.length > 14) {
+      syms.sort(function (x, y) { return s.heldBackBySymbol[y].expectancyPct - s.heldBackBySymbol[x].expectancyPct; });
+      syms = syms.slice(0, 6).concat(['...']).concat(syms.slice(-6));
+    }
+    var by = syms.map(function (sym) { if (sym === '...') return '&hellip;'; var x = s.heldBackBySymbol[sym]; return esc(sym) + ' ' + (x.expectancyPct > 0 ? '+' : '') + x.expectancyPct + '% (' + x.trades + ')'; });
     if (by.length) html += '<div class="muted mono" style="font-size:12px">Held back, average per trade by ETF: ' + by.join(' &middot; ') + '</div>';
     html += '</section>';
   });

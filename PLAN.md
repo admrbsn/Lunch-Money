@@ -20,7 +20,7 @@ Current as of Dec 1, 2026.
 
 **Limits:** 10 open at most. Weekly loss limit $60. Kill switch at $300 below peak. Long only. Limit orders only.
 
-**Stack:** Alpaca, one Cloudflare Worker with a D1 database, Telegram alerts, Claude API (one request a day), Finnhub and FRED for the calendar. Merging to `main` deploys.
+**Stack:** Alpaca, one Cloudflare Worker with a D1 database, Telegram alerts, Claude API (one request a day), Finnhub and FRED for the calendar, the market backdrop, a second news source and SEC filings. Merging to `main` deploys.
 
 **Before real money:** 40+ closed paper trades, reviewed against the backtest.
 

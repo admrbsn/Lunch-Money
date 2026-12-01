@@ -110,6 +110,7 @@ describe("the daily call", () => {
   const said: { kind: string; text: string }[] = [];
   const placed: OrderRequest[] = [];
   let asked: Packet[][] = [];
+  let backdrops: string[][] = [];
 
   function ctx(now: Date, over: Partial<CallCtx> & { answer?: (p: Packet[]) => unknown; fail?: boolean } = {}): Promise<CallCtx> {
     const history = bars("2026-11-30", [100, 105, 100, 100, 100, 100, 100, 105, 106, 107, 108, 109, 110, 110]);
@@ -130,8 +131,9 @@ describe("the daily call", () => {
         cancelOrder: async () => {},
         news: async (symbols: string[]) => [{ id: 1, headline: `${symbols[0]} headline`, source: "s", url: "", symbols, created_at: "" }],
       },
-      ask: async (_k: string, model: string, _d: string, packets: Packet[], maxPicks: number): Promise<ClaudeResult> => {
+      ask: async (_k: string, model: string, _d: string, packets: Packet[], maxPicks: number, backdrop: string[] = []): Promise<ClaudeResult> => {
         asked.push(packets);
+        backdrops.push(backdrop);
         if (over.fail) throw new Error("Claude request failed with HTTP 529");
         const raw = over.answer ? over.answer(packets) : { market_read: "Energy leads.", candidates: packets.map((p) => ({ symbol: p.symbol, verdict: p.symbol === "XOM" ? "buy" : "pass", expected: p.symbol === "XOM" ? "up" : "down", confidence: 4, reason: "because" })), picks: [{ symbol: "XOM", hold_days: 2, thesis: "Cut is bigger than expected.", wrong_if: "Crude gives back the move." }] };
         return { call: parseCall(raw, packets.map((p) => p.symbol), maxPicks), model, inputTokens: 4000, outputTokens: 600 };
@@ -147,12 +149,28 @@ describe("the daily call", () => {
     said.length = 0;
     placed.length = 0;
     asked = [];
+    backdrops = [];
     await env.DB.batch([
       env.DB.prepare("DELETE FROM trades"), env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM headlines"),
       env.DB.prepare("DELETE FROM calls"), env.DB.prepare("DELETE FROM call_days"), env.DB.prepare("DELETE FROM calendar"),
       env.DB.prepare("DELETE FROM settings WHERE key IN ('call', 'graded', 'calendar_sources')"),
       env.DB.prepare("UPDATE settings SET value = 'false' WHERE key IN ('paused', 'kill_switch_tripped')"),
     ]);
+  });
+
+  it("adds a second news source, filings and the market backdrop, and survives a source failing", async () => {
+    await env.DB.prepare("INSERT OR REPLACE INTO drivers (series, date, value) VALUES ('VIXCLS', '2026-11-30', 16.2)").run();
+    const fetchFn = (async (url: string) => {
+      if (url.includes("/company-news")) return new Response(JSON.stringify([{ headline: "A second source headline", datetime: 2 }, { headline: "XOM HEADLINE!", datetime: 1 }]));
+      return new Response("{}", { status: 403 });
+    }) as unknown as typeof fetch;
+    await run(6, { finnhubKey: "fk", fetchFn });
+    const xom = asked[0].find((p) => p.symbol === "XOM") as Packet;
+    expect(xom.headlines).toEqual(["XOM headline", "A second source headline"]); // the repeat is dropped
+    expect(xom.filings).toEqual(["SEC filings unknown: the lookup failed."]);
+    expect(backdrops[0][0]).toBe("S&P 500 (SPY): +0.1% today");
+    expect(backdrops[0].at(-1)).toBe("VIX (fear gauge): 16.2 at the close on 2026-11-30");
+    await env.DB.prepare("DELETE FROM drivers").run();
   });
 
   it("picks the movers, builds context one a minute, asks once, records every view, and buys the pick", async () => {
@@ -244,7 +262,7 @@ describe("the daily call", () => {
 });
 
 describe("the request to Claude", () => {
-  const packet = { symbol: "XOM", price: 100, why: "w", headlines: [], history: buildHistory(bars("2026-11-30", [100, 105]), 100)!, calendar: [] };
+  const packet = { symbol: "XOM", price: 100, why: "w", headlines: [], filings: [], history: buildHistory(bars("2026-11-30", [100, 105]), 100)!, calendar: [] };
   const reply = (content: unknown[], status = 200, body?: unknown) => (async (_u: string, init: RequestInit) => {
     sent.push(JSON.parse(String(init.body)));
     return new Response(JSON.stringify(body ?? { model: "m", content, usage: { input_tokens: 10, output_tokens: 5 } }), { status });
@@ -254,14 +272,14 @@ describe("the request to Claude", () => {
   it("offers the form without forcing it, and reads the form out from among thinking blocks", async () => {
     const { askClaude } = await import("../src/lib/claude");
     const input = { market_read: "m", candidates: [{ symbol: "XOM", verdict: "buy", expected: "up", confidence: 3, reason: "r" }], picks: [{ symbol: "XOM", hold_days: 2, thesis: "t", wrong_if: "w" }] };
-    const r = await askClaude("k", "claude-opus-5-5", "2026-12-01", [packet], 3, reply([{ type: "thinking" }, { type: "tool_use", input }]));
+    const r = await askClaude("k", "claude-opus-5-5", "2026-12-01", [packet], 3, [], reply([{ type: "thinking" }, { type: "tool_use", input }]));
     expect(sent.at(-1).tool_choice).toEqual({ type: "auto" });
     expect(r.call.picks.map((p) => p.symbol)).toEqual(["XOM"]);
   });
 
   it("treats a plain-text answer as a failed try, and reports Anthropic's reason on an error", async () => {
     const { askClaude } = await import("../src/lib/claude");
-    await expect(askClaude("k", "m", "d", [packet], 3, reply([{ type: "text", text: "I think..." }]))).rejects.toThrow("without using the call form");
-    await expect(askClaude("k", "m", "d", [packet], 3, reply([], 400, { error: { message: "tool_choice: not supported" } }))).rejects.toThrow("HTTP 400: tool_choice: not supported");
+    await expect(askClaude("k", "m", "d", [packet], 3, [], reply([{ type: "text", text: "I think..." }]))).rejects.toThrow("without using the call form");
+    await expect(askClaude("k", "m", "d", [packet], 3, [], reply([], 400, { error: { message: "tool_choice: not supported" } }))).rejects.toThrow("HTTP 400: tool_choice: not supported");
   });
 });

@@ -1,0 +1,51 @@
+// A second opinion on "why is it moving": Finnhub's company news and its list of SEC filings.
+// Both are asked only for the day's few candidates, so this is a handful of requests a day.
+// Each is optional: with no key, or on any failure, the packet says "unknown" rather than "none".
+
+const BASE = "https://finnhub.io/api/v1";
+
+async function get<T>(apiKey: string, path: string, fetchFn: typeof fetch): Promise<T> {
+  const res = await fetchFn(`${BASE}${path}`, { headers: { "X-Finnhub-Token": apiKey } });
+  if (!res.ok) throw new Error(`Finnhub ${path.split("?")[0]} failed with HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+/** Recent headlines for one company, newest first. */
+export async function fetchCompanyNews(apiKey: string, symbol: string, from: string, to: string, fetchFn: typeof fetch = fetch): Promise<string[]> {
+  const items = await get<{ headline?: string; datetime?: number }[]>(apiKey, `/company-news?symbol=${encodeURIComponent(symbol)}&from=${from}&to=${to}`, fetchFn);
+  return (Array.isArray(items) ? items : [])
+    .filter((i) => i.headline)
+    .sort((a, b) => (b.datetime ?? 0) - (a.datetime ?? 0))
+    .slice(0, 8)
+    .map((i) => String(i.headline).slice(0, 200));
+}
+
+/** What each form means, in a few words. Forms not listed here are ignored. */
+const FORMS: [RegExp, string][] = [
+  [/^8-K/, "8-K (a material event: results, a deal, an executive change)"],
+  [/^10-Q/, "10-Q (quarterly report)"],
+  [/^10-K/, "10-K (annual report)"],
+  [/^(S-1|S-3|424B)/, "share or debt offering paperwork"],
+  [/^SC 13D/, "13D (an investor took or changed a large active stake)"],
+];
+
+/** Recent SEC filings for one company as plain lines, newest first. Insider trades (Form 4) are counted, not listed. */
+export async function fetchFilings(apiKey: string, symbol: string, from: string, to: string, fetchFn: typeof fetch = fetch): Promise<string[]> {
+  const items = await get<{ form?: string; filedDate?: string }[]>(apiKey, `/stock/filings?symbol=${encodeURIComponent(symbol)}&from=${from}&to=${to}`, fetchFn);
+  const lines: string[] = [];
+  let insider = 0;
+  for (const f of Array.isArray(items) ? items : []) {
+    const form = String(f.form ?? "").toUpperCase();
+    const date = String(f.filedDate ?? "").slice(0, 10);
+    if (!date) continue;
+    if (form === "4") {
+      insider++;
+      continue;
+    }
+    const hit = FORMS.find(([re]) => re.test(form));
+    if (hit && lines.length < 6) lines.push(`${date}: ${hit[1]}`);
+  }
+  if (insider > 0) lines.push(`${insider} insider trade ${insider === 1 ? "filing" : "filings"} (Form 4) in this period.`);
+  if (lines.length === 0) lines.push("No notable SEC filings in the last 14 days.");
+  return lines;
+}

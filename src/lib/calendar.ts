@@ -2,6 +2,7 @@
 // Both sources are free and both are optional. With no key, that part of the calendar is simply empty,
 // and the daily call is told the calendar is unknown rather than clear.
 
+import fomc from "../../config/fomc.json";
 import { WATCHED } from "./rules";
 
 export interface CalendarRow {
@@ -15,7 +16,7 @@ export interface CalendarRow {
 /**
  * Economic releases worth knowing about, matched against FRED's release names.
  * Fed meeting days are NOT here: FRED lists its Fed press-release feed on every single day,
- * which put a false "Fed decision" on each date. Fed days need their own source.
+ * which put a false "Fed decision" on each date. Fed days come from fedDays() below.
  */
 const RELEASES: [RegExp, string][] = [
   [/^Consumer Price Index$/i, "Inflation report (CPI)"],
@@ -52,6 +53,19 @@ export async function fetchEconomic(apiKey: string, from: string, to: string, fe
   }
   return out;
 }
+
+/**
+ * Fed decision days in a date range, from the Fed's own published schedule (config/fomc.json).
+ * The list is short and set a year or more ahead, so it is kept in the repo, not fetched.
+ */
+export function fedDays(from: string, to: string): CalendarRow[] {
+  return (fomc.decisions as { date: string; projections?: boolean }[])
+    .filter((d) => d.date >= from && d.date <= to)
+    .map((d) => ({ date: d.date, kind: "economic" as const, symbol: "", label: "Fed rate decision", detail: d.projections ? "2:00 PM Eastern, with new projections" : "2:00 PM Eastern" }));
+}
+
+/** The last Fed day the list knows about. Past it, the calendar can no longer vouch for Fed days. */
+export const FED_DAYS_END: string = (fomc.decisions as { date: string }[]).map((d) => d.date).sort().at(-1) ?? "";
 
 export async function saveCalendar(db: D1Database, rows: CalendarRow[]): Promise<void> {
   // D1 allows a limited batch size, and a week of rows is small, so chunks of 40 are plenty.

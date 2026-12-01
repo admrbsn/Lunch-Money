@@ -74,7 +74,9 @@ Real money needs two config changes that have not been made: `MODE="live"` and `
 | Dashboard | Static page from the same Worker, behind Cloudflare Access | Free |
 | Alerts | Telegram bot | Free |
 | AI | Claude API (Opus 5.5), one request a day | A few cents a day, covered by the Max plan's monthly API credit |
-| Calendar | Finnhub (earnings), FRED (economic releases) | Free |
+| Calendar | Finnhub (earnings), FRED (economic releases), the Fed's published meeting dates (`config/fomc.json`, updated by hand each year) | Free |
+| Market backdrop | FRED end-of-day readings (10-year and 2-year yields, VIX, crude, the dollar, junk bond spread), plus SPY, QQQ and IWM today from Alpaca | Free |
+| Second news source and SEC filings | Finnhub, asked only for the day's candidates. Filings show the form and date, not the contents | Free |
 | Code and deploys | GitHub `admrbsn/Lunch-Money`, Cloudflare Workers Builds | Free |
 
 ## What the backtests said
@@ -103,7 +105,7 @@ The lesson: buying dips in uptrends has a small edge on broad ETFs. Shorting ral
 
 | | |
 |---|---|
-| Soon | More feeds and news sources (crude, yields, VIX, SEC filings). Fed meeting days in the calendar (FRED's feed was unusable). Loosen the watchlist if headlines rarely match |
+| Soon | Loosen the watchlist if headlines rarely match. What an 8-K actually says (needs SEC's own feed). Expert sources |
 | After a few weeks of calls | Weekly review: which kinds of context predicted anything. Tune candidate ranking |
 | At 40+ closed trades | Compare paper results to the backtest. Decide on real money |
 | Parked | Short selling, Kalshi, a second broker |

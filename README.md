@@ -133,7 +133,7 @@ One Cloudflare Worker does everything, on the free plan.
 | Dashboard | Static page served by the Worker, behind Cloudflare Access |
 | Alpaca | Broker (paper and live), prices, orders, news |
 | Claude API | One request a day: the daily call |
-| Finnhub, FRED | Earnings dates and economic releases |
+| Finnhub, FRED | Earnings dates and economic releases. Also the market backdrop (yields, VIX, crude, the dollar, credit), a second news source, and SEC filings for the day's candidates |
 | Telegram | Alerts for fills, exits, the daily call, important headlines, and errors |
 
 ## Strategy in one page
@@ -181,7 +181,9 @@ The full plan is in [`docs/plan.md`](docs/plan.md).
 | `src/lib/call.ts` | Claude's daily call: grade, pick candidates, build context, ask, act |
 | `src/lib/history.ts` | "How it behaved before": what a stock did after similar moves |
 | `src/lib/claude.ts` | The request to Claude and the checks on its answer |
-| `src/lib/calendar.ts` | Earnings dates (Finnhub) and economic releases (FRED) |
+| `src/lib/calendar.ts` | Earnings dates (Finnhub), economic releases (FRED), Fed days (`config/fomc.json`) |
+| `src/lib/drivers.ts` | Number feeds from FRED: the market backdrop |
+| `src/lib/finnhub.ts` | Second news source and SEC filings for the day's candidates |
 | `src/lib/news.ts` | News poll: Alpaca headlines through the watchlist filter, stored and alerted |
 | `src/lib/time.ts` | Eastern time helpers |
 | `dashboard/lunch-money.svg` | The logo. The dashboard's colors are taken from it |

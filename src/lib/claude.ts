@@ -10,6 +10,8 @@ export interface Packet {
   /** Why this stock is on the list today. */
   why: string;
   headlines: string[];
+  /** Recent SEC filings, as plain lines. */
+  filings: string[];
   history: History;
   /** Scheduled events in the next few days: earnings for this stock, big economic releases. */
   calendar: string[];
@@ -46,7 +48,7 @@ export interface ClaudeResult {
 
 export const SYSTEM = `You make one small, paper-money trading call a day for an experiment called Lunch Money.
 
-You are given a short list of US stocks that are in the news or moving today. For each you get: today's move, recent headlines, how the stock behaved after similar moves in the past, where it sits in its trend, and what is on the calendar.
+You are given a short list of US stocks that are in the news or moving today. For each you get: today's move, recent headlines, recent SEC filings, how the stock behaved after similar moves in the past, where it sits in its trend, and what is on the calendar. You may also get a market backdrop: how the broad market is doing today, and recent closes for rates, the VIX, oil, the dollar and credit.
 
 Your job:
 1. For every stock, say whether you expect it to be higher or lower over the next few trading days, and how confident you are. These direction calls are all scored later, including the ones not traded, so be honest rather than agreeable. "unclear" is a fine answer.
@@ -57,6 +59,8 @@ How to think:
 - Weigh the history. If similar moves in this stock usually reversed, a continuation thesis needs a strong reason.
 - A small sample (under about 10 similar days) is weak evidence. Say so.
 - Earnings or a major economic release inside the holding period is a coin flip you did not choose. Avoid it or shorten the hold.
+- Use the backdrop to tell a stock moving on its own from one moving with the whole market. The rate, VIX, oil, dollar and credit readings are end-of-day and dated: they are context, not today's news.
+- A filing line tells you that something was filed and what kind, not what it says. Do not guess its contents.
 - Do not invent facts. Use only what is in the packet. If the headlines do not explain the move, say the move is unexplained.
 
 Keep every text field to one or two plain sentences.`;
@@ -101,8 +105,9 @@ const TOOL = {
   },
 } as const;
 
-export function buildPrompt(date: string, packets: Packet[], maxPicks: number): string {
-  return `Today is ${date}. You may pick at most ${maxPicks} today. Here are today's candidates.\n\n${JSON.stringify(packets, null, 1)}\n\nAnswer only by calling the submit_call tool, exactly once. Do not answer in plain text.`;
+export function buildPrompt(date: string, packets: Packet[], maxPicks: number, backdrop: string[] = []): string {
+  const market = backdrop.length ? `Market backdrop:\n${backdrop.map((l) => `- ${l}`).join("\n")}\n\n` : "";
+  return `Today is ${date}. You may pick at most ${maxPicks} today.\n\n${market}Here are today's candidates.\n\n${JSON.stringify(packets, null, 1)}\n\nAnswer only by calling the submit_call tool, exactly once. Do not answer in plain text.`;
 }
 
 /** Checks Claude's answer against what was asked. Anything off becomes "no bet" rather than a guess. */
@@ -151,7 +156,7 @@ export class ClaudeError extends Error {
   }
 }
 
-export async function askClaude(apiKey: string, model: string, date: string, packets: Packet[], maxPicks: number, fetchFn: typeof fetch = fetch): Promise<ClaudeResult> {
+export async function askClaude(apiKey: string, model: string, date: string, packets: Packet[], maxPicks: number, backdrop: string[] = [], fetchFn: typeof fetch = fetch): Promise<ClaudeResult> {
   const res = await fetchFn("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -164,7 +169,7 @@ export async function askClaude(apiKey: string, model: string, date: string, pac
       // Current models refuse a forced tool call (HTTP 400), so the tool is offered and the prompt asks for it.
       // An answer that does not use the tool counts as a failed try.
       tool_choice: { type: "auto" },
-      messages: [{ role: "user", content: buildPrompt(date, packets, maxPicks) }],
+      messages: [{ role: "user", content: buildPrompt(date, packets, maxPicks, backdrop) }],
     }),
   });
   // Errors carry the status and Anthropic's own short reason, never the key.

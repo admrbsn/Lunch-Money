@@ -13,6 +13,8 @@ import type { AlpacaNewsItem } from "./alpaca";
 import { calendarFor } from "./calendar";
 import { askClaude, costCents, type ClaudeResult, type Packet } from "./claude";
 import { logEvent, setStatus } from "./db";
+import { backdropLines, loadDrivers } from "./drivers";
+import { fetchCompanyNews, fetchFilings } from "./finnhub";
 import { enter, freshPrice, loadBars, type Broker, type EngineCtx } from "./engine";
 import { buildHistory, forwardReturn } from "./history";
 import { WATCHED } from "./rules";
@@ -30,13 +32,23 @@ export const NEWS_BET = {
   maxAttempts: 3,
   /** A pick waiting for approval expires after this long. */
   approvalMinutes: 90,
+  /** The broad market, for "is this stock moving on its own?". */
+  market: [
+    ["SPY", "S&P 500"],
+    ["QQQ", "Nasdaq 100"],
+    ["IWM", "Small caps"],
+  ],
+  filingDays: 14,
 } as const;
 
 export interface CallCtx extends EngineCtx {
   broker: Broker & { news(symbols: string[], limit?: number, opts?: { start?: string; sort?: "asc" | "desc" }): Promise<AlpacaNewsItem[]> };
   anthropicKey?: string;
+  /** Optional second source for headlines and SEC filings. */
+  finnhubKey?: string;
+  fetchFn?: typeof fetch;
   /** Tests pass a fake. */
-  ask?: (apiKey: string, model: string, date: string, packets: Packet[], maxPicks: number) => Promise<ClaudeResult>;
+  ask?: (apiKey: string, model: string, date: string, packets: Packet[], maxPicks: number, backdrop?: string[]) => Promise<ClaudeResult>;
 }
 
 interface Candidate {
@@ -52,8 +64,12 @@ interface CallState {
   packets: Packet[];
   next: number;
   attempts: number;
+  /** How the broad market is doing today, as plain lines. */
+  market?: string[];
 }
 
+/** Two headlines are the same story if they match once case and punctuation are ignored. */
+const norm = (h: string) => h.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 80);
 const pct = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -128,7 +144,19 @@ async function pick(c: CallCtx, today: string): Promise<void> {
   const candidates = ranked.slice(0, NEWS_BET.maxCandidates).map(({ symbol, price, why }) => ({ symbol, price, why }));
   if (candidates.length === 0) return finish(c, today, "Nothing on the watchlist is in the news or moving 2% or more.");
 
-  await save(c, { date: today, step: "context", candidates, packets: [], next: 0, attempts: 0 });
+  // How the broad market is doing, so a stock's move can be read against it. Best effort.
+  const market: string[] = [];
+  try {
+    const idx = await c.broker.latestPrices(NEWS_BET.market.map(([s]) => s));
+    for (const [symbol, name] of NEWS_BET.market) {
+      const p = freshPrice(c, idx[symbol]);
+      if (p?.prevClose) market.push(`${name} (${symbol}): ${pct(p.price / p.prevClose - 1)} today`);
+    }
+  } catch {
+    // The call goes ahead without it.
+  }
+
+  await save(c, { date: today, step: "context", candidates, packets: [], next: 0, attempts: 0, market });
 }
 
 /**
@@ -169,11 +197,35 @@ async function context(c: CallCtx, state: CallState, today: string): Promise<voi
     if (!haveEarnings) calendar.push("Earnings dates unknown: do not assume none are near.");
     if (!haveEconomic) calendar.push("Economic release dates unknown.");
     if (calendar.length === 0) calendar.push("Nothing scheduled in the next 7 days.");
+
+    // A second news source and the SEC filing list. Either can fail without stopping the call.
+    const headlines = items.map((i) => i.headline).slice(0, 6);
+    let filings = ["SEC filings unknown: no source connected."];
+    if (c.finnhubKey) {
+      try {
+        const more = await fetchCompanyNews(c.finnhubKey, cand.symbol, addDays(today, -2), today, c.fetchFn);
+        const seen = new Set(headlines.map(norm));
+        for (const h of more) {
+          if (headlines.length >= 10) break;
+          if (!seen.has(norm(h))) (seen.add(norm(h)), headlines.push(h));
+        }
+      } catch (err) {
+        await logEvent(c.db, "warn", "finnhub_news_failed", { text: `${cand.symbol}: ${(err as Error).message}` });
+      }
+      try {
+        filings = await fetchFilings(c.finnhubKey, cand.symbol, addDays(today, -NEWS_BET.filingDays), today, c.fetchFn);
+      } catch (err) {
+        filings = ["SEC filings unknown: the lookup failed."];
+        await logEvent(c.db, "warn", "finnhub_filings_failed", { text: `${cand.symbol}: ${(err as Error).message}` });
+      }
+    }
+
     state.packets.push({
       symbol: cand.symbol,
       price: cand.price,
       why: cand.why,
-      headlines: items.map((i) => i.headline).slice(0, 6),
+      headlines,
+      filings,
       history,
       calendar,
     });
@@ -192,7 +244,9 @@ async function ask(c: CallCtx, state: CallState, today: string): Promise<void> {
 
   let result: ClaudeResult;
   try {
-    result = await (c.ask ?? askClaude)(c.anthropicKey as string, model, today, state.packets, maxPicks);
+    // Broad market today, then the dated end-of-day readings. A reading that failed to load is simply absent.
+    const backdrop = [...(state.market ?? []), ...backdropLines(await loadDrivers(c.db).catch(() => []))];
+    result = await (c.ask ?? askClaude)(c.anthropicKey as string, model, today, state.packets, maxPicks, backdrop);
   } catch (err) {
     state.attempts++;
     if (state.attempts >= NEWS_BET.maxAttempts) {

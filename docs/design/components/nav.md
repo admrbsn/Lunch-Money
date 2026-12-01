@@ -3,7 +3,7 @@ name: Nav
 status: beta
 summary: "The side panel: logo, section links, the mode indicator, and Pause."
 implementation: dashboard/components.css
-classes: [lm-nav-link]
+classes: [lm-nav, lm-nav-link]
 tokens: [--surface-raised, --text, --control-height, --radius-control]
 usage: '<a class="lm-nav-link" href="#bets">Bets</a>'
 use_when: Jumping to a section of the dashboard, or to the backtest page.
@@ -24,5 +24,9 @@ related: [button, segmented]
 
 # Nav
 
-On a narrow screen the nav wraps to the top and the cards follow below. It needs no separate
-mobile version.
+On a narrow screen the nav wraps to the top and the cards follow below, with full 44px links
+for fingers. From 840px wide it sits beside the cards, sticks to the top while the page
+scrolls (and scrolls inside itself on a short window), and its links pack tighter at 36px.
+
+The SAMPLE DATA label shows only on the sample preview. The live page shows no label: real
+data is the normal case.

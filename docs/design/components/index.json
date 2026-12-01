@@ -63,6 +63,17 @@
       ]
     },
     {
+      "id": "grid",
+      "name": "Grid",
+      "status": "proposed",
+      "summary": "Six shared columns for every row of cards, so card edges line up down the page.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/grid.md",
+      "related": [
+        "card"
+      ]
+    },
+    {
       "id": "icon",
       "name": "Icon",
       "status": "proposed",

@@ -53,18 +53,18 @@
 </div>
 </header>
 
-<section style="display: flex; flex-wrap: wrap; gap: 20px">
-<div class="lm-card" style="flex: 1 1 260px">
+<section class="lm-grid">
+<div class="lm-card lm-span-2">
 <div class="lm-label">Today</div>
 <div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span class="lm-stat" style="color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45"><span class="lm-stat-point">.</span>{{todayCents}}</span></span><span class="lm-chip" style="border-color: {{up}}; color: {{up}}">&#9650; {{openChip}}</span></div>
 <div style="font-size: 14px; color: var(--text-body)">{{todayLine}}</div>
 </div>
-<div class="lm-card" style="flex: 1 1 260px">
+<div class="lm-card lm-span-2">
 <div class="lm-label">Account</div>
 <div class="lm-stat">{{bookWhole}}<span style="color: var(--text-dim)"><span class="lm-stat-point">.</span>{{bookCents}}</span></div>
 <div style="font-size: 14px; color: var(--text-body)"><span style="font-family: var(--font-mono); color: {{sinceColor}}">{{sinceStart}}</span> since start. {{bookNote}}</div>
 </div>
-<div class="lm-card" style="flex: 1 1 260px">
+<div class="lm-card lm-span-2">
 <div style="display: flex; justify-content: space-between; align-items: center"><span class="lm-label">{{rampLabel}}</span><span style="font-family: var(--font-mono); font-size: 12px; color: {{up}}">{{rampCount}}</span></div>
 <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px"><span class="lm-stat lm-stat--small">{{betSize}}</span><span style="font-family: var(--font-mono); font-size: 13px; color: var(--text-muted)">{{betNote}}</span></div>
 <div class="lm-meter" role="img" aria-label="19 of 20 trades done toward stage 2" style="position: relative"><div class="lm-meter__fill" style="width: {{rampPct}}; --meter-color: {{up}}"></div></div>
@@ -72,8 +72,8 @@
 </div>
 </section>
 
-<section style="display: flex; flex-wrap: wrap; gap: 20px">
-<div class="lm-card" style="flex: 2 1 520px">
+<section class="lm-grid">
+<div class="lm-card lm-span-4">
 <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center">
 <div style="display: flex; flex-direction: column; gap: 6px"><h2 class="lm-title">{{eqTitle}}</h2><div style="display: flex; gap: 16px; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-body)"><span><span style="color: {{up}}">&#9632;</span> Lunch Money</span><span style="display: {{holdShow}}"><span style="color: var(--color-info)">&#9632;</span> Buy and hold</span></div></div>
 <div class="lm-seg-group">
@@ -102,7 +102,7 @@
 </div>
 </div>
 
-<div class="lm-card lm-card--glow" style="flex: 1 1 300px">
+<div class="lm-card lm-card--glow lm-span-2">
 <div class="lm-label">Win rate</div>
 <div style="display: flex; align-items: baseline; gap: 10px"><span class="lm-stat">{{winRate}}<span class="lm-stat-unit">{{winUnit}}</span></span><span style="font-size: 14px; color: var(--text-body)">{{winOf}}</span></div>
 <div role="img" aria-label="Sample chart: bets won each week, best in the latest week" style="display: flex; align-items: flex-end; gap: 10px; height: 76px">
@@ -136,8 +136,8 @@
 </div>
 </section>
 
-<section id="bets" style="display: flex; flex-wrap: wrap; gap: 20px">
-<div class="lm-card" style="flex: 2 1 520px">
+<section id="bets" class="lm-grid">
+<div class="lm-card lm-span-4">
 <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center">
 <h2 class="lm-title">Bets</h2>
 <div class="lm-seg-group">
@@ -167,7 +167,7 @@
 </table>
 </div>
 </div>
-<div class="lm-card" style="flex: 1 1 300px">
+<div class="lm-card lm-span-2">
 <h2 class="lm-title">Where the money is</h2>
 <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap">
 <div style="position: relative; width: 140px; height: 140px; flex: 0 0 140px">
@@ -189,8 +189,8 @@
 </div>
 </section>
 
-<section id="brief" style="display: flex; flex-wrap: wrap; gap: 20px">
-<div class="lm-card" style="flex: 1 1 300px">
+<section id="brief" class="lm-grid">
+<div class="lm-card lm-span-2">
 <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between">
 <h2 class="lm-title">{{briefTitle}}</h2>
 <div style="display: {{logToolsShow}}; gap: 8px; align-items: center">
@@ -212,7 +212,7 @@
 </sc-for>
 </div>
 </div>
-<div class="lm-card" style="flex: 1 1 300px">
+<div class="lm-card lm-span-2">
 <h2 class="lm-title">On the calendar</h2>
 <div class="lm-scroll" data-scroll="calendar" tabindex="0" role="region" aria-label="On the calendar">
 <sc-for list="{{events}}" as="e" hint-placeholder-count="4">
@@ -224,7 +224,7 @@
 </sc-for>
 </div>
 </div>
-<div class="lm-card" style="flex: 1 1 300px">
+<div class="lm-card lm-span-2">
 <h2 class="lm-title">News that got through</h2>
 <div class="lm-scroll" data-scroll="news" tabindex="0" role="region" aria-label="News that got through">
 <sc-for list="{{news}}" as="n" hint-placeholder-count="3">
@@ -237,8 +237,8 @@
 </div>
 </section>
 
-<section id="stats" style="display: flex; flex-wrap: wrap; gap: 20px">
-<div class="lm-card" style="flex: 2 1 480px">
+<section id="stats" class="lm-grid">
+<div class="lm-card lm-span-4">
 <h2 class="lm-title">Daily profit and loss</h2>
 <div role="img" aria-label="Sample chart: profit or loss for each of the last 20 trading days, 13 up and 7 down" style="display: flex; align-items: stretch; gap: 6px; height: 150px">
 <sc-for list="{{days}}" as="d" hint-placeholder-count="20">
@@ -250,7 +250,7 @@
 </div>
 <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)"><span>20 DAYS AGO</span><span>{{dayBest}}</span><span>{{dayWorst}}</span><span>TODAY</span></div>
 </div>
-<div class="lm-card" style="flex: 1 1 300px">
+<div class="lm-card lm-span-2">
 <h2 class="lm-title">Profit by ETF</h2>
 <sc-for list="{{etfs}}" as="t" hint-placeholder-count="6">
 <div style="display: flex; align-items: center; gap: 12px">
@@ -262,8 +262,8 @@
 </div>
 </section>
 
-<section style="display: flex; flex-wrap: wrap; gap: 20px">
-<div class="lm-card" style="flex: 1 1 360px">
+<section class="lm-grid">
+<div class="lm-card lm-span-4">
 <h2 class="lm-title">Is Claude earning its keep?</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 24px">
 <div style="display: flex; flex-direction: column; gap: 6px"><div class="lm-label">{{claudeL1}}</div><div style="font-family: var(--font-mono); font-size: 24px; color: {{up}}">{{withClaude}}</div></div>
@@ -276,7 +276,7 @@
 </svg>
 <div style="font-size: 13px; color: var(--text-body)">{{claudeNote}}</div>
 </div>
-<div class="lm-card" style="flex: 1 1 300px">
+<div class="lm-card lm-span-2">
 <h2 class="lm-title">How bets ended</h2>
 <sc-for list="{{exits}}" as="e" hint-placeholder-count="3">
 <div style="display: flex; flex-direction: column; gap: 8px">

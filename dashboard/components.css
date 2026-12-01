@@ -120,3 +120,13 @@ td { padding: 13px 12px 13px 0; border-top: 1px solid var(--line-row); font-size
 }
 .lm-modal::backdrop { background: rgba(12,9,13,0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 html:has(.lm-modal[open]) { overflow: hidden; }
+
+/* grid: docs/design/components/grid.md */
+/* Every row of cards sits on the same six columns, so card edges line up down the page. */
+.lm-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap); align-items: stretch; }
+.lm-span-2, .lm-span-3, .lm-span-4 { grid-column: span 6; }
+@media (min-width: 1100px) {
+  .lm-span-2 { grid-column: span 2; }
+  .lm-span-3 { grid-column: span 3; }
+  .lm-span-4 { grid-column: span 4; }
+}

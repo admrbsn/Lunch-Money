@@ -96,7 +96,7 @@ describe("calendar", () => {
   });
 
   it("keeps the economic releases that matter, and stores and reads them back", async () => {
-    const fake = (async () => new Response(JSON.stringify({ release_dates: [{ release_name: "Consumer Price Index", date: "2026-12-10" }, { release_name: "H.8 Assets and Liabilities", date: "2026-12-04" }, { release_name: "Employment Situation", date: "2026-12-04" }] }))) as unknown as typeof fetch;
+    const fake = (async () => new Response(JSON.stringify({ release_dates: [{ release_name: "Consumer Price Index", date: "2026-12-10" }, { release_name: "H.8 Assets and Liabilities", date: "2026-12-04" }, { release_name: "Employment Situation", date: "2026-12-04" }, { release_name: "FOMC Press Release", date: "2026-12-02" }] }))) as unknown as typeof fetch;
     const rows = await fetchEconomic("k", "2026-12-01", "2026-12-10", fake);
     expect(rows.map((r) => r.label)).toEqual(["Inflation report (CPI)", "Jobs report"]);
     await saveCalendar(env.DB, [...rows, { date: "2026-12-03", kind: "earnings", symbol: "DAL", label: "DAL earnings", detail: "before the open" }]);

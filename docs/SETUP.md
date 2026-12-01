@@ -13,7 +13,7 @@ Keys never go in chat or the repo: local dev uses `.dev.vars`, production uses `
 - [ ] Sign up at alpaca.markets and turn on two-factor login
 - [ ] In the paper dashboard, generate an API key and secret
 - [ ] Put both in `.dev.vars`
-- [ ] Confirm the news API works with those keys
+- [ ] Confirm they work: `npm run dev`, then open http://localhost:8787/api/check/alpaca
 
 ## 3. Cloudflare (personal account, not Tribute's)
 

@@ -1,3 +1,4 @@
+import { checkAlpaca } from "./lib/alpaca";
 import { getSettings, logEvent, setSetting } from "./lib/db";
 import { stageFor } from "./lib/ramp";
 
@@ -20,6 +21,12 @@ export default {
 
     try {
       if (pathname === "/api/health") return json({ ok: true, mode: env.MODE });
+
+      // Open this in a browser after adding keys to .dev.vars. It never returns the keys.
+      if (pathname === "/api/check/alpaca" && request.method === "GET") {
+        const result = await checkAlpaca(env);
+        return json(result, result.ok ? 200 : 503);
+      }
 
       if (pathname === "/api/state" && request.method === "GET") {
         const settings = await getSettings(env.DB);

@@ -9,7 +9,7 @@
      The page is one template plus a tiny renderer: edit the markup in #tpl and the data in vals().
      Design system: read docs/design/README.md before changing how anything looks.
      Colors, type and shape come from tokens.css; component classes (lm-*) from components.css. -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500;700&family=Geist+Pixel&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Geist+Mono:wght@400;500;700&family=Geist+Pixel&display=swap">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="components.css">
 </head>
@@ -127,7 +127,7 @@
 <sc-for list="{{rules}}" as="r" hint-placeholder-count="5">
 <div class="lm-well" style="flex: 1 1 200px">
 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="font-weight: 600; font-size: 15px">{{r.name}}</span><span class="lm-chip" style="padding: 4px 8px; border-color: {{r.statusColor}}; color: {{r.statusColor}}">{{r.status}}</span></div>
-<div style="font-family: var(--font-mono); font-weight: 700; font-size: 24px; letter-spacing: -0.03em; color: {{r.netColor}}">{{r.net}}</div>
+<div class="lm-figure" style="color: {{r.netColor}}">{{r.net}}</div>
 <div style="display: flex; gap: 18px; font-size: 13px; color: var(--text-muted)"><span>Won <span style="font-family: var(--font-mono); color: var(--text)">{{r.wins}}</span></span><span>Side <span style="font-family: var(--font-mono); color: var(--text)">{{r.side}}</span></span></div>
 <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)"><span>TO REVIEW</span><span>{{r.trades}} / 20</span></div>
 <div class="lm-meter" style="height: 10px"><div class="lm-meter__fill" style="width: {{r.w}}; --meter-color: {{r.barColor}}"></div></div>
@@ -176,7 +176,7 @@
 <circle cx="70" cy="70" r="54" fill="none" stroke="{{up}}" stroke-width="14" stroke-dasharray="{{donutLong}}" stroke-dashoffset="0"></circle>
 <circle cx="70" cy="70" r="54" fill="none" stroke="{{down}}" stroke-width="14" stroke-dasharray="{{donutShort}}" stroke-dashoffset="{{donutShortOff}}"></circle>
 </svg>
-<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-family: var(--font-mono); font-weight: 700; font-size: 22px">{{cashPct}}</span><span class="lm-label">Cash</span></div>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span class="lm-figure">{{cashPct}}</span><span class="lm-label">Cash</span></div>
 </div>
 <div style="flex: 1 1 120px; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
 <div style="display: flex; justify-content: space-between; gap: 8px"><span><span style="color: var(--text-dim)">&#9632;</span> Cash</span><span style="font-family: var(--font-mono)">{{cashAmt}}</span></div>
@@ -266,9 +266,9 @@
 <div class="lm-card lm-span-4">
 <h2 class="lm-title">Is Claude earning its keep?</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 24px">
-<div style="display: flex; flex-direction: column; gap: 6px"><div class="lm-label">{{claudeL1}}</div><div style="font-family: var(--font-mono); font-size: 24px; color: {{up}}">{{withClaude}}</div></div>
-<div style="display: flex; flex-direction: column; gap: 6px"><div class="lm-label">{{claudeL2}}</div><div style="font-family: var(--font-mono); font-size: 24px; color: var(--color-info)">{{rulesAlone}}</div></div>
-<div style="display: flex; flex-direction: column; gap: 6px"><div class="lm-label">{{claudeL3}}</div><div style="font-family: var(--font-mono); font-size: 24px; color: var(--color-warn)">{{tokenCost}}</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div class="lm-label">{{claudeL1}}</div><div class="lm-figure" style="color: {{up}}">{{withClaude}}</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div class="lm-label">{{claudeL2}}</div><div class="lm-figure" style="color: var(--color-info)">{{rulesAlone}}</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div class="lm-label">{{claudeL3}}</div><div class="lm-figure" style="color: var(--color-warn)">{{tokenCost}}</div></div>
 </div>
 <svg viewBox="0 0 560 80" preserveAspectRatio="none" role="img" aria-label="Sample chart: the line with Claude ends slightly above the rules-alone line" style="width: 100%; height: 80px; display: {{claudeChartShow}}">
 <polyline fill="none" stroke="var(--color-info)" stroke-width="2" stroke-dasharray="5 5" points="{{claudeLineB}}"></polyline>
@@ -294,7 +294,7 @@
 <sc-for list="{{drivers}}" as="m" hint-placeholder-count="4">
 <div class="lm-well" style="flex: 1 1 210px; gap: 10px">
 <div class="lm-label" style="display: flex; justify-content: space-between; gap: 8px"><span>{{m.label}}</span><span>{{m.etfs}}</span></div>
-<div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><span style="font-family: var(--font-mono); font-size: 24px">{{m.value}}</span><span style="font-family: var(--font-mono); font-size: 11px; color: {{m.color}}">{{m.change}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><span class="lm-figure">{{m.value}}</span><span style="font-family: var(--font-mono); font-size: 11px; color: {{m.color}}">{{m.change}}</span></div>
 <svg viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true" style="width: 100%; height: 40px; display: block"><polyline fill="none" stroke="var(--color-info)" stroke-width="2" points="{{m.spark}}"></polyline></svg>
 <div style="font-size: 13px; color: var(--text-body)">{{m.note}}</div>
 </div>
@@ -315,7 +315,7 @@
 <sc-for list="{{limits}}" as="l" hint-placeholder-count="5">
 <div style="display: flex; flex-direction: column; gap: 6px">
 <div class="lm-label">{{l.label}}</div>
-<div style="font-family: var(--font-mono); font-size: 20px; line-height: 1.2; color: {{l.color}}">{{l.value}}</div>
+<div class="lm-figure" style="color: {{l.color}}">{{l.value}}</div>
 </div>
 </sc-for>
 </div>

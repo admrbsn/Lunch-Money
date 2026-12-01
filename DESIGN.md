@@ -49,9 +49,9 @@ not recolor or restyle either beyond that.
 **Color.** Seven colors, all from the logo, plus shades of its charcoal for surfaces. See
 [docs/design/tokens.md](docs/design/tokens.md).
 
-**Type.** Geist Pixel, a pixel face, for the one big number on a card and nothing else.
-Martian Mono for other numbers, tickers and small uppercase labels. Instrument Sans for
-sentences and titles. No fourth family.
+**Type.** Geist Pixel for numbers at 20px and up: the headline number on a card and the
+mid-size figures. Geist Mono, its sibling, for small things only: labels, tickers, table
+figures, times. Instrument Sans for sentences and titles. No fourth family.
 
 **Voice.** Short, plain, a little dry. Say what happened and what it leaves out ("Closed
 today +$0.00, open bets +$1.52 at current prices."). Controls say what they do ("Pause

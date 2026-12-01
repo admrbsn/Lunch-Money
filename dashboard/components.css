@@ -10,17 +10,15 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 /* card: docs/design/components/card.md */
 .lm-card {
   min-width: 0; box-sizing: border-box;
-  /* Flat on purpose: one fill, one hairline border, small corners. No gradient, glow or drop shadow. */
+  /* A plain panel: one fill, no outline, nearly square corners. No gradient, glow, shadow or accent edge. */
   background: var(--surface-card-bottom);
-  border: 1px solid var(--line-card); border-radius: var(--radius-card); padding: var(--pad-card);
+  border: 0; border-radius: var(--radius-card); padding: var(--pad-card);
   box-shadow: var(--shadow-card);
   display: flex; flex-direction: column; gap: 16px;
 }
-/* The one highlighted card: a yellow top edge, not a glow. */
-.lm-card--glow { border-top-color: var(--color-action); }
 .lm-well {
   min-width: 0; padding: 18px; border-radius: var(--radius-well);
-  background: var(--surface-well); border: 1px solid var(--line-card);
+  background: var(--surface-inset); border: 0;
   display: flex; flex-direction: column; gap: 12px;
 }
 .lm-title { margin: 0; font-size: var(--fs-title); font-weight: 600; }
@@ -37,14 +35,9 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 }
 
 /* stat: docs/design/components/stat.md */
-.lm-stat { font-family: var(--font-stat); font-weight: 900; font-size: var(--fs-stat); line-height: 1; letter-spacing: 0; }
-/* The decimal point. Doto draws a period as a small cross that reads like a plus sign, so the point is drawn
-   here as one square dot. The real "." stays in the page for copying and for screen readers. */
+.lm-stat { font-family: var(--font-stat); font-weight: 400; font-size: var(--fs-stat); line-height: 1; letter-spacing: 0; }
 /* A second, smaller stat on the same card. */
 .lm-stat--small { font-size: 30px; }
-/* A unit after the number. Doto's percent sign reads like an X, so units are set in the mono face. */
-.lm-stat-unit { font-family: var(--font-mono); font-weight: 700; font-size: 0.5em; margin-left: 0.12em; }
-.lm-stat-point { display: inline-block; width: 0.13em; height: 0.13em; margin: 0 0.07em 0 0.05em; background: currentColor; overflow: hidden; text-indent: -99em; vertical-align: baseline; }
 
 /* meter: docs/design/components/meter.md */
 .lm-meter { height: 14px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--line-card) 0 3px, transparent 3px 7px); }

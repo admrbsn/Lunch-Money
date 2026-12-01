@@ -20,7 +20,7 @@ when anything uses a token that does not exist.
 | Surfaces | `--surface-inset`, `--surface-page`, `--surface-well`, `--surface-card-bottom`, `--surface-track`, `--surface-card-top`, `--surface-raised` | Shades of the logo charcoal, darkest to lightest |
 | Lines | `--line-row`, `--line-card`, `--line-control`, `--line-strong` | Borders and dividers |
 | Text | `--text`, `--text-body`, `--text-muted`, `--text-dim`, `--text-on-accent` | Headings and numbers, sentences, labels, switched-off, and text on a colored fill |
-| Type | `--font-ui`, `--font-mono`, `--font-stat`, `--fs-label`, `--fs-small`, `--fs-body`, `--fs-title`, `--fs-page`, `--fs-stat` | Three families and the sizes that repeat. `--font-stat` (Doto) is for the one big number on a card only |
+| Type | `--font-ui`, `--font-mono`, `--font-stat`, `--fs-label`, `--fs-small`, `--fs-body`, `--fs-title`, `--fs-page`, `--fs-stat` | Three families and the sizes that repeat. `--font-stat` (Geist Pixel) is for the one big number on a card only |
 | Shape | `--radius-card`, `--radius-well`, `--radius-control`, `--radius-pill`, `--control-height`, `--shadow-card`, `--gap`, `--pad-card` | Corners, the 44px touch target, card spacing |
 
 ## Roles

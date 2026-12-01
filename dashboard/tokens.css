@@ -36,7 +36,7 @@
   /* Type */
   --font-ui: 'Instrument Sans', sans-serif;
   --font-mono: 'Martian Mono', monospace;
-  --font-stat: 'Doto', 'Martian Mono', monospace;
+  --font-stat: 'Geist Pixel', 'Martian Mono', monospace;
   --fs-label: 10.5px;
   --fs-small: 13px;
   --fs-body: 14px;
@@ -44,9 +44,9 @@
   --fs-page: 24px;
   --fs-stat: 48px;
   /* Shape */
-  --radius-card: 10px;
-  --radius-well: 8px;
-  --radius-control: 6px;
+  --radius-card: 4px;
+  --radius-well: 3px;
+  --radius-control: 3px;
   --radius-pill: 999px;
   --control-height: 44px;
   --shadow-card: none;

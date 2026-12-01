@@ -1,5 +1,5 @@
 import { AlpacaError, alpacaClient, checkAlpaca, type Bar } from "./lib/alpaca";
-import { buildReport, buildReportV2, buildReportV3, DEFAULT_REPORT, UNIVERSE } from "./lib/backtest-report";
+import { buildReport, buildReportV2, buildReportV3, buildReportV4, DEFAULT_REPORT, UNIVERSE } from "./lib/backtest-report";
 import { runDailyCall } from "./lib/call";
 import { FED_DAYS_END, fedDays, fetchEarnings, fetchEconomic, saveCalendar, type CalendarRow } from "./lib/calendar";
 import { fetchSeries, loadDrivers, saveReadings, SERIES } from "./lib/drivers";
@@ -13,7 +13,7 @@ import { runMidday } from "./lib/midday";
 import { NEWS, pollNews } from "./lib/news";
 import { notify, notifyThrottled } from "./lib/notify";
 import { stageFor } from "./lib/ramp";
-import { MORE_ETFS, RULE_PARAMS, RULES_V2, STOCKS } from "./lib/rules";
+import { MORE_ETFS, RULE_PARAMS, RULES_V2, STOCKS, WATCHED } from "./lib/rules";
 import { botEnabled, botStatus, liveTrading } from "./lib/switches";
 import { eastern } from "./lib/time";
 import { checkTelegram, telegramClient } from "./lib/telegram";
@@ -228,6 +228,7 @@ export default {
         const symbols: string[] =
           rules === "v1" ? [...UNIVERSE, RULE_PARAMS.driverSymbol]
           : rules === "v2" ? [...UNIVERSE, RULES_V2.marketSymbol]
+          : rules === "v4" ? [...WATCHED, RULES_V2.marketSymbol]
           : [...new Set([...STOCKS, ...MORE_ETFS, RULES_V2.marketSymbol])];
         const start = url.searchParams.get("start") ?? "2016-01-01";
         const end = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -249,7 +250,7 @@ export default {
           bars = await load("iex");
         }
         const o = { ...DEFAULT_REPORT, feed };
-        return json(rules === "v1" ? buildReport(bars, o) : rules === "v2" ? buildReportV2(bars, o) : buildReportV3(bars, o));
+        return json(rules === "v1" ? buildReport(bars, o) : rules === "v2" ? buildReportV2(bars, o) : rules === "v4" ? buildReportV4(bars, o) : buildReportV3(bars, o));
       }
 
       return json({ error: "not found" }, 404);

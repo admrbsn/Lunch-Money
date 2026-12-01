@@ -309,3 +309,68 @@ describe("version 3", () => {
     expect(r.data.missing).not.toContain("DAL");
   });
 });
+
+import { buildReportV4 } from "../src/lib/backtest-report";
+import { dipShortSignal, filteredFadeSignal, trendKnownDates, uptrendDates as upDates, WATCHED as ALL_STOCKS } from "../src/lib/rules";
+
+describe("version 4: rule C on stocks, both ways", () => {
+  // 260 rising days, then three down closes: rule C's entry on the last day.
+  const rising = (n: number, start = 100, step = 0.2) => {
+    const out: Bar[] = [];
+    const d = new Date(Date.UTC(2021, 0, 4));
+    while (out.length < n) {
+      if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) {
+        const c = start + out.length * step;
+        out.push({ t: d.toISOString().slice(0, 10), o: c, h: c + 0.3, l: c - 0.3, c });
+      }
+      d.setUTCDate(d.getUTCDate() + 1);
+    }
+    return out;
+  };
+  const dip = (bars: Bar[]) => {
+    const b = bars.map((x) => ({ ...x }));
+    const n = b.length;
+    [3, 2, 1].forEach((k, j) => { const c = b[n - 4].c - (j + 1) * 0.5; Object.assign(b[n - k], { o: c, h: c + 0.3, l: c - 0.3, c }); });
+    return b;
+  };
+
+  it("shorts on exactly the days rule C would buy", () => {
+    const market = rising(300);
+    const up = upDates(market);
+    const stock = dip(rising(300));
+    const i = stock.length - 1;
+    expect(dipShortSignal(stock, i, up)).toBe("short");
+    expect(dipShortSignal(stock, i - 5, up)).toBeNull();
+    expect(dipShortSignal(stock, i, new Set())).toBeNull(); // market not in an uptrend: no signal either way
+  });
+
+  it("the mirror needs a known market downtrend, not a missing market day", () => {
+    const falling = rising(300, 200, -0.2);
+    const stock = falling.map((x) => ({ ...x }));
+    const n = stock.length;
+    [3, 2, 1].forEach((k, j) => { const c = stock[n - 4].c + (j + 1) * 0.5; Object.assign(stock[n - k], { o: c, h: c + 0.3, l: c - 0.3, c }); });
+    const known = trendKnownDates(falling);
+    expect(filteredFadeSignal(stock, n - 1, upDates(falling), known)).toBe("short");
+    expect(filteredFadeSignal(stock, n - 1, upDates(falling), new Set())).toBeNull();
+    expect(filteredFadeSignal(stock, n - 1, new Set([stock[n - 1].t]), known)).toBeNull(); // market up that day
+  });
+
+  it("builds a report with three results, each split by year, over the 151 watched stocks", () => {
+    const market = rising(600);
+    const all: Record<string, Bar[]> = { SPY: market };
+    // The dip ends ten days before the data does, so there is a next open to trade at and room to exit.
+    const base = rising(600);
+    for (const s of ALL_STOCKS.slice(0, 4)) all[s] = [...dip(base.slice(0, 590)), ...base.slice(590)];
+    const r = buildReportV4(all, { splitDate: "2022-01-01", notionalDollars: 250, maxOpen: 4, costBps: 5, feed: "test" });
+    expect(r.version).toBe(4);
+    expect(Object.keys(r.sleeves)).toEqual(["stock_dip_long", "stock_dip_short", "stock_rally_short"]);
+    expect(r.data.symbols).toBe(151);
+    expect(r.data.missing.length).toBe(147);
+    const long = r.sleeves.stock_dip_long as { heldBack: { trades: number }; heldBackByYear: Record<string, unknown>; verdict: string };
+    const short = r.sleeves.stock_dip_short as { heldBack: { trades: number } };
+    expect(long.heldBack.trades).toBe(4); // one dip in each of the four stocks
+    expect(short.heldBack.trades).toBe(4); // the same four days, the other way
+    expect(long.verdict).toBe("too_few_trades");
+    expect(Object.keys(long.heldBackByYear).length).toBeGreaterThan(0);
+  });
+});

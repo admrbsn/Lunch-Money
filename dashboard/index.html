@@ -23,9 +23,9 @@
 <a class="lm-nav-link" href="#overview" aria-current="page">Overview</a>
 <a class="lm-nav-link" href="#rules">Rule sets</a>
 <a class="lm-nav-link" href="#bets">Bets</a>
-<a class="lm-nav-link" href="#brief">Brief and news</a>
-<a class="lm-nav-link" href="#stats">Stats</a>
-<a class="lm-nav-link" href="#drivers">Market drivers</a>
+<a class="lm-nav-link" href="#brief">Log and news</a>
+<a class="lm-nav-link" href="#stats">Results</a>
+<a class="lm-nav-link" href="#drivers">Market backdrop</a>
 <a class="lm-nav-link" href="#settings">Settings</a>
 <a class="lm-nav-link" href="/backtest.html">Backtest</a>
 <div style="margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line-card); display: flex; flex-direction: column; gap: 8px">
@@ -148,7 +148,7 @@
 </div>
 <div style="overflow-x: auto">
 <table>
-<thead><tr><th>Symbol</th><th>Side</th><th>Rule</th><th>Size</th><th>Stop</th><th>Target</th><th>{{dayHead}}</th><th style="text-align: right">P/L</th><th style="padding-right: 0"></th></tr></thead>
+<thead><tr><th>Symbol</th><th>Side</th><th>Rule</th><th>Size</th><th>Stop</th><th>{{dayHead}}</th><th style="text-align: right">P/L</th><th style="padding-right: 0"></th></tr></thead>
 <tbody>
 <sc-for list="{{bets}}" as="b" hint-placeholder-count="3">
 <tr>
@@ -157,7 +157,7 @@
 <td style="color: var(--text-body)">{{b.rule}}</td>
 <td style="font-family: var(--font-mono)">{{b.size}}</td>
 <td style="font-family: var(--font-mono)">{{b.stop}}</td>
-<td style="font-family: var(--font-mono)">{{b.target}}</td>
+
 <td style="font-family: var(--font-mono); color: var(--text-body)">{{b.day}}</td>
 <td style="font-family: var(--font-mono); text-align: right; color: {{b.plColor}}">{{b.pl}}</td>
 <td style="text-align: right; padding-right: 0"><button onClick="{{b.sell}}" class="lm-btn lm-btn--small {{b.sellClass}}" style="display: {{b.sellShow}}">{{b.sellLabel}}</button></td>
@@ -251,7 +251,7 @@
 <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)"><span>20 DAYS AGO</span><span>{{dayBest}}</span><span>{{dayWorst}}</span><span>TODAY</span></div>
 </div>
 <div class="lm-card lm-span-2">
-<h2 class="lm-title">Profit by ETF</h2>
+<h2 class="lm-title">Profit by symbol</h2>
 <sc-for list="{{etfs}}" as="t" hint-placeholder-count="6">
 <div style="display: flex; align-items: center; gap: 12px">
 <span style="flex: 0 0 44px; font-family: var(--font-mono); font-weight: 700; font-size: 13px">{{t.etf}}</span>
@@ -289,7 +289,7 @@
 </section>
 
 <section class="lm-card" id="drivers">
-<h2 class="lm-title">What's moving our sectors</h2>
+<h2 class="lm-title">Market backdrop</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 14px">
 <sc-for list="{{drivers}}" as="m" hint-placeholder-count="4">
 <div class="lm-well" style="flex: 1 1 210px; gap: 10px">
@@ -628,7 +628,7 @@ function liveVals(s, v) {
   var symList = Object.keys(bySymbol).map(function (k) { return [k, bySymbol[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 8);
   var symMax = Math.max.apply(null, symList.map(function (x) { return Math.abs(x[1]); })) || 1;
 
-  var why = { stop: 'Hit stop', bounce: 'Bounced back', time: 'Ran out of time', target: 'Hit target', manual: 'Sold by hand' };
+  var why = { stop: 'Hit stop', bounce: 'Bounced back', time: 'Ran out of time', target: 'Hit target', manual: 'Closed by hand' };
   var reasons = ['bounce', 'time', 'stop', 'manual'].map(function (r) {
     var n = closed.filter(function (t) { return t.exit_reason === r; }).length;
     return { label: why[r], count: String(n), w: (closed.length ? Math.round(n / closed.length * 100) : 0) + '%', color: r === 'stop' ? down : r === 'time' ? 'var(--color-info)' : up };

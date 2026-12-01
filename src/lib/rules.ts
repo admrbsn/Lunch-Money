@@ -208,3 +208,40 @@ export const RULE_C_LIVE = {
   /** On the last day of a hold, sell this close to the bell. */
   timeExitMinutesBeforeClose: 15,
 } as const;
+
+// ---------------------------------------------------------------------------------------------
+// Version 4, written on Dec 1, 2026, before running it. Question: does rule C work on individual
+// stocks, and if a single-stock dip tends to keep falling, is the short side the better bet?
+// Rule C has only ever been tested on ETFs. The 151 watched stocks are the universe; 93 of them
+// have never been in any test. Three results are judged, so the bar stays at a t-stat of 2.5.
+// ---------------------------------------------------------------------------------------------
+
+export const RULES_V4 = {
+  betDollars: 100,
+  // G1. Rule C exactly as it trades on ETFs: stock in an uptrend, 3 down closes, market in an uptrend. Buy.
+  //     Uses rule C's own exits (RULES_V2: 8% stop, close back over the 5-day average, 10 days).
+  // G2. The same signal, taken the other way: short the dip, betting a single-stock dip keeps going.
+  //     Rule C's bounce exit makes no sense for a short (it would exit at once), so: 5% stop, 5 days.
+  dipShortStopPct: 0.05,
+  dipShortHoldDays: 5,
+  // G3. Rule C's mirror image: stock in a downtrend, 3 up closes, market in a downtrend. Short the rally.
+  //     Mirrored exits: 8% stop above, close back under the 5-day average, 10 days.
+  minTStat: 2.5,
+} as const;
+
+/** G2. Rule C's entry, as a short. */
+export function dipShortSignal(bars: Bar[], i: number, marketUp: Set<string>): Side | null {
+  return filteredPullbackSignal(bars, i, marketUp) ? "short" : null;
+}
+
+/** G3. Downtrend, 3 up closes, and the market itself below its 200-day average (a known day, not a missing one). */
+export function filteredFadeSignal(bars: Bar[], i: number, marketUp: Set<string>, marketKnown: Set<string>): Side | null {
+  return marketKnown.has(bars[i].t) && !marketUp.has(bars[i].t) ? fadeSignal(bars, i) : null;
+}
+
+/** Dates on which the market has a 200-day average at all. */
+export function trendKnownDates(market: Bar[]): Set<string> {
+  const out = new Set<string>();
+  for (let i = RULE_PARAMS.trendDays - 1; i < market.length; i++) out.add(market[i].t);
+  return out;
+}

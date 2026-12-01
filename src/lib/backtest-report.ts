@@ -2,7 +2,7 @@
 
 import type { Bar } from "./alpaca";
 import { buyAndHoldPct, capConcurrent, DEFAULT_SIM, simulate, simulateMomentum, stats, verdict, type SimParams, type Trade } from "./backtest";
-import { deepDipSignal, driverLagSignal, eventGapSignal, fadeSignal, filteredPullbackSignal, MORE_ETFS, pullbackSignal, RULE_PARAMS, RULES_V2, RULES_V3, STOCKS, uptrendDates } from "./rules";
+import { deepDipSignal, driverLagSignal, eventGapSignal, fadeSignal, filteredPullbackSignal, dipShortSignal, filteredFadeSignal, MORE_ETFS, pullbackSignal, RULE_PARAMS, RULES_V2, RULES_V3, RULES_V4, STOCKS, trendKnownDates, uptrendDates, WATCHED } from "./rules";
 
 export const UNIVERSE = ["JETS", "XLE", "XOP", "ITB", "KRE", "XRT"] as const;
 
@@ -267,6 +267,83 @@ export function buildReportV3(bars: Record<string, Bar[]>, opts: ReportOptions =
       "Shorts assume shares can always be borrowed, at no fee. For stocks gapping down hard, that is often untrue.",
       "Fills assume the next day's opening price is obtainable.",
       `Costs are a flat ${opts.costBps} basis points per side. Single stocks on volatile days can cost more.`,
+    ],
+  };
+}
+
+/** Version 4: rule C on individual stocks, long and short, and its mirror image. */
+export function buildReportV4(bars: Record<string, Bar[]>, opts: ReportOptions = DEFAULT_REPORT) {
+  const market = bars[RULES_V2.marketSymbol] ?? [];
+  const marketUp = uptrendDates(market);
+  const marketKnown = trendKnownDates(market);
+  const ruleC: SimParams = { stopPct: RULES_V2.disasterStopPct, targetPct: null, maxHoldDays: RULES_V2.maxHoldDays, bounceDays: RULES_V2.bounceDays, costBps: opts.costBps };
+  const dipShort: SimParams = { stopPct: RULES_V4.dipShortStopPct, targetPct: null, maxHoldDays: RULES_V4.dipShortHoldDays, bounceDays: 0, costBps: opts.costBps };
+  const universe: readonly string[] = WATCHED;
+  const each = (sleeve: string, signal: (bs: Bar[], i: number) => "long" | "short" | null, p: SimParams) => universe.flatMap((sym) => simulate(sleeve, sym, bars[sym] ?? [], signal, p));
+
+  const runs: Record<string, { label: string; change: string; trades: Trade[] }> = {
+    stock_dip_long: { label: "G1. Rule C on stocks (buy the dip)", change: "Rule C unchanged, on 151 individual stocks: uptrend, 3 down closes, market in an uptrend. Buy the next open. 8% stop, out when the close is back over its 5-day average, or after 10 days.", trades: each("stock_dip_long", (bs, i) => filteredPullbackSignal(bs, i, marketUp), ruleC) },
+    stock_dip_short: { label: "G2. Short the same dip", change: "The same signal taken the other way: short the next open, betting a single-stock dip keeps falling. 5% stop, 5 days.", trades: each("stock_dip_short", (bs, i) => dipShortSignal(bs, i, marketUp), dipShort) },
+    stock_rally_short: { label: "G3. Mirror image (short the rally)", change: "Stock in a downtrend, 3 up closes, market in a downtrend. Short the next open. 8% stop, out when the close is back under its 5-day average, or after 10 days.", trades: each("stock_rally_short", (bs, i) => filteredFadeSignal(bs, i, marketUp, marketKnown), ruleC) },
+  };
+
+  const axis = market.map((b) => b.t);
+  const first = axis[0] ?? opts.splitDate;
+  const last = axis[axis.length - 1] ?? opts.splitDate;
+  const heldDays = axis.filter((d) => d >= opts.splitDate).length;
+  const heldYears = yearsBetween(opts.splitDate, last);
+  const holds = universe.map((s) => buyAndHoldPct(bars[s] ?? [], opts.splitDate, last)).filter((x): x is number => x !== null);
+  const holdPerYear = holds.length ? round(((1 + holds.reduce((a, b) => a + b, 0) / holds.length / 100) ** (1 / heldYears) - 1) * 100) : null;
+
+  const sleeves: Record<string, unknown> = {};
+  for (const [name, run] of Object.entries(runs)) {
+    const heldBack = run.trades.filter((t) => t.entryDate >= opts.splitDate);
+    const held = stats(heldBack, RULES_V4.betDollars);
+    // The best and worst five stocks, so one name carrying the result is easy to spot.
+    const per = [...new Set(heldBack.map((t) => t.symbol))].map((sym) => {
+      const st = stats(heldBack.filter((t) => t.symbol === sym), RULES_V4.betDollars);
+      return [sym, { trades: st.trades, expectancyPct: st.expectancyPct }] as const;
+    }).sort((a, b) => (b[1].expectancyPct ?? 0) - (a[1].expectancyPct ?? 0));
+    const avgOpen = heldDays > 0 ? heldBack.reduce((a, t) => a + t.days, 0) / heldDays : 0;
+    // Each year by itself: a rule that only worked in one year is not a rule.
+    const byYear: Record<string, { trades: number; expectancyPct: number | null }> = {};
+    for (const y of [...new Set(heldBack.map((t) => t.entryDate.slice(0, 4)))].sort()) {
+      const st = stats(heldBack.filter((t) => t.entryDate.startsWith(y)), RULES_V4.betDollars);
+      byYear[y] = { trades: st.trades, expectancyPct: st.expectancyPct };
+    }
+    sleeves[name] = {
+      label: run.label,
+      change: run.change,
+      betDollars: RULES_V4.betDollars,
+      verdict: verdict(held, RULES_V4.minTStat),
+      inSample: stats(run.trades.filter((t) => t.entryDate < opts.splitDate), RULES_V4.betDollars),
+      heldBack: held,
+      heldBackBySymbol: Object.fromEntries([...per.slice(0, 5), ...per.slice(-5)]),
+      heldBackByYear: byYear,
+      heldBackDollarsPerYear: round(held.totalPnlDollars / heldYears),
+      heldBackTradesPerYear: round(held.trades / heldYears, 0),
+      heldBackAvgPositionsOpen: round(avgOpen, 1),
+      heldBackTimeInMarketPct: round((avgOpen / universe.length) * 100, 1),
+      holdDollarsPerYearOnSameExposure: holdPerYear === null ? null : round((RULES_V4.betDollars * avgOpen * holdPerYear) / 100),
+    };
+  }
+
+  return {
+    generatedAt: new Date().toISOString(),
+    version: 4,
+    rules: RULES_V4,
+    options: opts,
+    data: { feed: opts.feed, from: first, to: last, symbols: universe.length, missing: universe.filter((s) => (bars[s] ?? []).length === 0) },
+    sleeves,
+    benchmark: { note: "Buy and hold of the same 151 stocks over the held-back period, average per year.", heldBackAvgPct: null, heldBackAvgPctPerYear: holdPerYear },
+    gate: `A sleeve passes with 30+ held-back trades, a positive average after costs, and a t-stat of ${RULES_V4.minTStat} or more.`,
+    caveats: [
+      "The stock list is today's survivors. Companies that failed or were bought are missing. That flatters buying dips and understates shorting them.",
+      "Shorts assume shares can always be borrowed at no fee, and that a whole-share position of about $100 exists. With $100 bets the live bot cannot short a stock over $150.",
+      "With 151 stocks the rule fires far more often than the bot could trade. These are the results of every signal, not of the 3 a day the bot would take.",
+      "Fills assume the next day's opening price is obtainable.",
+      `Costs are a flat ${opts.costBps} basis points per side.`,
+      "G1 and G2 trade the same days in opposite directions, so they are not two independent results.",
     ],
   };
 }

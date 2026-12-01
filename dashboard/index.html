@@ -9,7 +9,7 @@
      The page is one template plus a tiny renderer: edit the markup in #tpl and the data in vals().
      Design system: read docs/design/README.md before changing how anything looks.
      Colors, type and shape come from tokens.css; component classes (lm-*) from components.css. -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500;700&family=Doto:wght@900&display=swap">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="components.css">
 </head>
@@ -56,17 +56,17 @@
 <section style="display: flex; flex-wrap: wrap; gap: 20px">
 <div class="lm-card" style="flex: 1 1 260px">
 <div class="lm-label">Today</div>
-<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span class="lm-stat" style="color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45">{{todayCents}}</span></span><span class="lm-chip" style="border-color: {{up}}; color: {{up}}">&#9650; {{openChip}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span class="lm-stat" style="color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45"><span class="lm-stat-point">.</span>{{todayCents}}</span></span><span class="lm-chip" style="border-color: {{up}}; color: {{up}}">&#9650; {{openChip}}</span></div>
 <div style="font-size: 14px; color: var(--text-body)">{{todayLine}}</div>
 </div>
 <div class="lm-card" style="flex: 1 1 260px">
 <div class="lm-label">Account</div>
-<div class="lm-stat">{{bookWhole}}<span style="color: var(--text-dim)">{{bookCents}}</span></div>
+<div class="lm-stat">{{bookWhole}}<span style="color: var(--text-dim)"><span class="lm-stat-point">.</span>{{bookCents}}</span></div>
 <div style="font-size: 14px; color: var(--text-body)"><span style="font-family: var(--font-mono); color: {{sinceColor}}">{{sinceStart}}</span> since start. {{bookNote}}</div>
 </div>
 <div class="lm-card" style="flex: 1 1 260px">
 <div style="display: flex; justify-content: space-between; align-items: center"><span class="lm-label">{{rampLabel}}</span><span style="font-family: var(--font-mono); font-size: 12px; color: {{up}}">{{rampCount}}</span></div>
-<div style="font-family: var(--font-mono); font-weight: 700; font-size: 26px; letter-spacing: -0.03em">{{betSize}} <span style="font-size: 13px; font-weight: 400; color: var(--text-muted)">{{betNote}}</span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px"><span class="lm-stat lm-stat--small">{{betSize}}</span><span style="font-family: var(--font-mono); font-size: 13px; color: var(--text-muted)">{{betNote}}</span></div>
 <div class="lm-meter" role="img" aria-label="19 of 20 trades done toward stage 2" style="position: relative"><div class="lm-meter__fill" style="width: {{rampPct}}; --meter-color: {{up}}"></div></div>
 <div style="font-size: 13px; color: var(--text-body)">{{rampLine}}</div>
 </div>
@@ -104,7 +104,7 @@
 
 <div class="lm-card lm-card--glow" style="flex: 1 1 300px">
 <div class="lm-label">Win rate</div>
-<div style="display: flex; align-items: baseline; gap: 10px"><span class="lm-stat">{{winRate}}</span><span style="font-size: 14px; color: var(--text-body)">{{winOf}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="lm-stat">{{winRate}}<span class="lm-stat-unit">{{winUnit}}</span></span><span style="font-size: 14px; color: var(--text-body)">{{winOf}}</span></div>
 <div role="img" aria-label="Sample chart: bets won each week, best in the latest week" style="display: flex; align-items: flex-end; gap: 10px; height: 110px">
 <sc-for list="{{weeks}}" as="w" hint-placeholder-count="4">
 <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: flex-end; height: 100%">
@@ -473,8 +473,8 @@ paperBg: brand, paperFg: 'var(--text-on-accent)', liveBg: 'transparent', liveFg:
 ranges: ['1W', '1M', '3M', 'ALL'].map(function (r) { var on = state.range === r; return { label: r, on: on ? 'true' : 'false', pick: function () { setState({ range: r }); } }; }),
 editOpen: editOpen, editSave: editSave, editCancel: editCancel, modalOpen: 'false', settingsMsg: state.formMsg, fields: [], formMsg: state.formMsg, formMsgColor: state.formOk ? up : down,
 // Sample values for the plain-file preview. Served by the Worker, liveVals() replaces all of these.
-todayColor: up, todayWhole: '+$6', todayCents: '.40', openChip: '2 BETS OPEN', todayLine: 'Enough for a taco. Not the drink.',
-bookWhole: '$2,523', bookCents: '.10', sinceColor: up, sinceStart: '+$23.10', bookNote: 'Sample data.',
+todayColor: up, todayWhole: '+$6', todayCents: '40', openChip: '2 BETS OPEN', todayLine: 'Enough for a taco. Not the drink.',
+bookWhole: '$2,523', bookCents: '10', sinceColor: up, sinceStart: '+$23.10', bookNote: 'Sample data.',
 rampLabel: 'Ramp stage 1 of 3', rampCount: '19 / 20', betSize: '$100', betNote: 'per bet, 2 open max', rampPct: '95%', rampLine: 'One more closed trade, net positive, unlocks stage 2.',
 eqTitle: 'Bot vs. doing nothing', holdShow: 'inline', eqMarkX: 1120, eqTipRight: '9%', eqTipColor: up, eqTip: '+$16.70', eqTipDate: 'Nov 27',
 eqLine: '0,180 80,176 160,164 240,170 320,150 400,156 480,134 560,142 640,116 720,124 800,100 880,108 960,82 1040,90 1120,66 1200,54',
@@ -482,7 +482,7 @@ eqArea: '0,180 80,176 160,164 240,170 320,150 400,156 480,134 560,142 640,116 72
 holdLine: '0,180 80,170 160,192 240,200 320,182 400,166 480,188 560,194 640,170 720,154 800,174 880,164 960,146 1040,160 1120,140 1200,144',
 ax0: 'NOV 2', ax1: 'NOV 9', ax2: 'NOV 16', ax3: 'NOV 23', ax4: 'NOV 30',
 ddWorst: 'WORST -$11.40', ddArea: '0,0 80,5 160,0 240,12 320,0 400,9 480,0 560,16 640,0 720,10 800,0 880,14 960,0 1040,20 1120,0 1200,0',
-winRate: '63%', winOf: '12 of 19 bets',
+winRate: '63', winUnit: '%', winOf: '12 of 19 bets',
 donutLong: '13.6 325.7', donutShort: '13.4 325.9', donutShortOff: '-15.6', cashPct: '92%', cashAmt: '$2,324.50', longAmt: '$99.80', shortAmt: '$98.80',
 killAt: '$2,223.10', floorLabel: 'Shorting floor', floorAmt: '$2,100.00',
 briefTitle: "This morning's brief", logToolsShow: 'none', logFilters: [], logFilterName: '', logFiltersOpen: 'false', logFiltersShow: 'none', toggleLogFilters: function () {}, dayBest: 'BEST +$8.90', dayWorst: 'WORST -$7.20',
@@ -539,7 +539,7 @@ function liveVals(s, v) {
   var up = v.up, down = v.down, quiet = 'var(--text-body)', NA = '--';
   var usd = function (c) { return (c < 0 ? '-$' : '$') + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var signed = function (c) { return (c < 0 ? '-' : '+') + usd(Math.abs(c)); };
-  var split = function (str) { var i = str.lastIndexOf('.'); return [str.slice(0, i), str.slice(i)]; };
+  var split = function (str) { var i = str.lastIndexOf('.'); return [str.slice(0, i), str.slice(i + 1)]; };
   var sum = function (list, f) { return list.reduce(function (n, x) { return n + f(x); }, 0); };
   // The market's calendar day (Eastern). Five hours behind UTC is close enough for grouping by day.
   var dayOf = function (iso) { return new Date(Date.parse(iso) - 5 * 3600000).toISOString().slice(0, 10); };
@@ -691,7 +691,7 @@ function liveVals(s, v) {
     eqTipColor: chartNet < 0 ? down : up, eqTip: charted.length ? signed(chartNet) : 'No closed bets in this range', eqTipDate: charted.length ? (state.range === 'ALL' ? 'so far' : 'last ' + state.range) : '',
     ax0: firstCharted, ax1: '', ax2: '', ax3: '', ax4: 'NOW',
     ddWorst: 'WORST ' + (worst ? signed(-worst) : '$0.00'), ddArea: ddPts.join(' '),
-    winRate: closed.length ? Math.round(wins.length / closed.length * 100) + '%' : NA,
+    winRate: closed.length ? String(Math.round(wins.length / closed.length * 100)) : NA, winUnit: closed.length ? '%' : '',
     winOf: closed.length ? wins.length + ' of ' + closed.length + ' bets' : 'No closed bets yet',
     weeks: weekWins.map(function (n, i) { return { label: i === 3 ? 'THIS WK' : (3 - i) + ' AGO', h: Math.max(4, Math.round(n / weekMax * 100)) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : 'var(--surface-raised)' }; }),
     kpis: [

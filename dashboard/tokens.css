@@ -36,12 +36,13 @@
   /* Type */
   --font-ui: 'Instrument Sans', sans-serif;
   --font-mono: 'Martian Mono', monospace;
+  --font-stat: 'Doto', 'Martian Mono', monospace;
   --fs-label: 10.5px;
   --fs-small: 13px;
   --fs-body: 14px;
   --fs-title: 17px;
   --fs-page: 24px;
-  --fs-stat: 44px;
+  --fs-stat: 48px;
   /* Shape */
   --radius-card: 22px;
   --radius-well: 16px;

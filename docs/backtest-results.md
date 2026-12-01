@@ -47,3 +47,49 @@ It doesn't say no rule could work, and it doesn't say these would lose live. It 
 - Fills assume the opening price is obtainable. Real limit orders can miss.
 - Costs are a flat 5 basis points per side.
 - The max-open cap skips some trades, which shifts the combined line a little either way.
+
+---
+
+# Version 2 results
+
+Run on Nov 30, 2026 at commit `b082067`. Rules in `src/lib/rules.ts` under "Version 2", written before the test ran.
+
+**Verdict: nothing passes.** Removing the tight stop moved the pullback rule from a small loss to roughly break-even, which fits the diagnosis, but break-even is not an edge. Every version made less than buy and hold on the same dollars.
+
+Same data and split as version 1. Gate raised to a t-stat of 2.5 because four ideas were tested at once.
+
+| Rule | Period | Trades | Win rate | Avg per trade | t-stat | Total $ | Verdict |
+|---|---|---|---|---|---|---|---|
+| A. Pullback, no tight stop ($125 bets) | In sample | 214 | 72% | +0.674% | 3.14 | +180.42 | |
+| | Held back | 227 | 60% | +0.061% | 0.29 | +17.30 | Weak |
+| B. Deeper dips only ($125 bets) | In sample | 112 | 78% | +1.125% | 2.98 | +157.48 | |
+| | Held back | 122 | 58% | -0.502% | -1.34 | -76.54 | **Fail** |
+| C. Pullback with a market filter ($125 bets) | In sample | 211 | 72% | +0.697% | 3.31 | +183.79 | |
+| | Held back | 195 | 60% | +0.111% | 0.55 | +26.98 | Weak |
+| D. Sector momentum ($250 bets) | In sample | 38 | 40% | +2.860% | 0.91 | +271.75 | |
+| | Held back | 35 | 51% | +0.571% | 0.33 | +49.92 | Weak |
+
+"Weak" means positive but statistically indistinguishable from zero.
+
+Held back, dollars per year against buy and hold on the same average exposure:
+
+| Rule | Bot, $ a year | Time in market | Buy and hold on the same dollars, $ a year |
+|---|---|---|---|
+| A | +3.52 | 14% | +9.93 |
+| B | -15.58 | 8% | +5.49 |
+| C | +5.49 | 12% | +8.79 |
+| D | +10.16 | 91% | +43.13 |
+
+## What this says
+
+- **The same pattern, four more times.** Every dip-buying version looks excellent before 2022 (t-stats near 3) and close to nothing after. Either the effect faded in these ETFs or the earlier period flattered it. Both lead to the same decision.
+- **The stop was a real problem, and fixing it wasn't enough.** A and C beat version 1 by about 0.2% a trade.
+- **Deeper dips were worse, not better.** In 2022 onward, the big 3-day drops kept dropping.
+- **Momentum made money but far less than just holding.** It picked energy in 2022, which helped, and lagged the rest of the time.
+- **No sector stands out.** By-symbol results flip sign from rule to rule, which is what noise looks like.
+
+## Decision
+
+No more rule changes against this data. Two rounds have now looked at the 2022-onward period, and a third would be fitting rules to it. Anything further gets judged forward, on paper. No money goes live on any of these.
+
+If one rule is carried into paper trading as the mechanical baseline, C is the least bad: positive, lowest drawdown ($65), and in the market only 12% of the time.

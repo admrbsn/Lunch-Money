@@ -6,7 +6,7 @@ It's a fun experiment with money I can afford to lose, not an income plan. Nothi
 
 ## Status
 
-**The first backtest failed the gate.** All three rule sets that could be tested lost money on held-back data (2022 onward), while buy and hold of the same ETFs made about 9.5% a year. See [`docs/backtest-results.md`](docs/backtest-results.md). No money goes live on these rules.
+**Two rounds of backtests, nothing passes the gate.** Version 1's three rule sets lost money on held-back data (2022 onward). Version 2's four long-only rules came out between a small loss and roughly break-even, all below buy and hold on the same dollars. See [`docs/backtest-results.md`](docs/backtest-results.md). No money goes live on any of these rules, and no more rule changes get tested against this data.
 
 The bot is **switched off by default** and cannot place a trade yet: the order code exists but nothing calls it.
 
@@ -14,7 +14,7 @@ The bot is **switched off by default** and cannot place a trade yet: the order c
 |---|---|---|
 | 1 | Skeleton: Worker, database, Alpaca client, Telegram alerts | Done |
 | 2 | Guardrails: master switch, entry and exit checks, kill switch, sizing | Built and tested; not yet wired to orders |
-| 3 | Backtest gate | Run on Nov 30, 2026: **failed** |
+| 3 | Backtest gate | Two rounds on Nov 30, 2026: **nothing passes** |
 | 4 | Dashboard on real data | Design done, sample data |
 | 5 | Paper trade 2 to 4 weeks | Not started |
 | 6 | Live at ramp stage 1 | Blocked by the gate |

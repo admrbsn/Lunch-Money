@@ -9,7 +9,7 @@
      The page is one template plus a tiny renderer: edit the markup in #tpl and the data in vals().
      Design system: read docs/design/README.md before changing how anything looks.
      Colors, type and shape come from tokens.css; component classes (lm-*) from components.css. -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500;700&family=Doto:wght@900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500;700&family=Geist+Pixel&display=swap">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="components.css">
 </head>
@@ -56,12 +56,12 @@
 <section class="lm-grid">
 <div class="lm-card lm-span-2">
 <div class="lm-label">Today</div>
-<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span class="lm-stat" style="color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45"><span class="lm-stat-point">.</span>{{todayCents}}</span></span><span class="lm-chip" style="border-color: {{up}}; color: {{up}}">&#9650; {{openChip}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span class="lm-stat" style="color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45">.{{todayCents}}</span></span><span class="lm-chip" style="border-color: {{up}}; color: {{up}}">&#9650; {{openChip}}</span></div>
 <div style="font-size: 14px; color: var(--text-body)">{{todayLine}}</div>
 </div>
 <div class="lm-card lm-span-2">
 <div class="lm-label">Account</div>
-<div class="lm-stat">{{bookWhole}}<span style="color: var(--text-dim)"><span class="lm-stat-point">.</span>{{bookCents}}</span></div>
+<div class="lm-stat">{{bookWhole}}<span style="color: var(--text-dim)">.{{bookCents}}</span></div>
 <div style="font-size: 14px; color: var(--text-body)"><span style="font-family: var(--font-mono); color: {{sinceColor}}">{{sinceStart}}</span> since start. {{bookNote}}</div>
 </div>
 <div class="lm-card lm-span-2">
@@ -102,9 +102,9 @@
 </div>
 </div>
 
-<div class="lm-card lm-card--glow lm-span-2">
+<div class="lm-card lm-span-2">
 <div class="lm-label">Win rate</div>
-<div style="display: flex; align-items: baseline; gap: 10px"><span class="lm-stat">{{winRate}}<span class="lm-stat-unit">{{winUnit}}</span></span><span style="font-size: 14px; color: var(--text-body)">{{winOf}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="lm-stat">{{winRate}}{{winUnit}}</span><span style="font-size: 14px; color: var(--text-body)">{{winOf}}</span></div>
 <div role="img" aria-label="Sample chart: bets won each week, best in the latest week" style="display: flex; align-items: flex-end; gap: 10px; height: 76px">
 <sc-for list="{{weeks}}" as="w" hint-placeholder-count="4">
 <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: flex-end; height: 100%">

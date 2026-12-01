@@ -103,7 +103,7 @@ describe("paper engine: entries", () => {
     const f = fakeBroker({ bars: market(), prices: { XLE: 124.5 } });
     await tick(f, min(0));
     expect(f.placed).toEqual([]);
-    expect((await getSettings(env.DB)).scan).toEqual({ date: "2026-12-01", next: 0, marketUp: true });
+    expect((await getSettings(env.DB)).scan).toEqual({ date: "2026-12-01", next: 0, marketUp: true, marketDown: false });
 
     await tick(f, min(1));
     expect(f.placed).toEqual([{ symbol: "XLE", qty: 0.803, side: "buy", limitPrice: 124.75, clientOrderId: expect.stringMatching(/^lm-paper-\d+-in$/) }]);
@@ -125,7 +125,7 @@ describe("paper engine: entries", () => {
     const f = fakeBroker({ bars: market(), prices: { XLE: 124.5 } });
     await tick(f, min(0));
     await tick(f, min(1));
-    await env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'scan'").bind(JSON.stringify({ date: "2026-12-01", next: 0, marketUp: true })).run();
+    await env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'scan'").bind(JSON.stringify({ date: "2026-12-01", next: 0, marketUp: true, marketDown: false })).run();
     await tick(f, min(2));
     expect(f.placed.length).toBe(1);
   });

@@ -245,3 +245,21 @@ export function trendKnownDates(market: Bar[]): Set<string> {
   for (let i = RULE_PARAMS.trendDays - 1; i < market.length; i++) out.add(market[i].t);
   return out;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Rule C on individual stocks, live on paper from Dec 2026 by Adam's call, BEFORE the version 4
+// backtest was run. These two are experiments, not tested rules: their paper results are the test.
+// Each has its own sleeve so its score never mixes with rule C on ETFs, which did pass.
+//   - rule_c_stocks: rule C unchanged on the watched stocks (uptrend, 3 down closes, market up). Buy.
+//   - rule_c_short:  its mirror image (downtrend, 3 up closes, market down). Short. Needs the Shorting switch.
+// Both use rule C's exits: 8% stop, out once the close crosses back over the 5-day average, 10 days.
+// ---------------------------------------------------------------------------------------------
+
+export const STOCK_RULES = {
+  longSleeve: "rule_c_stocks",
+  shortSleeve: "rule_c_short",
+  symbols: WATCHED as readonly string[],
+} as const;
+
+/** Sleeves whose positions are closed by rule C's "back over the 5-day average" exit. */
+export const MECHANICAL_SLEEVES: readonly string[] = [RULE_C_LIVE.sleeve, STOCK_RULES.longSleeve, STOCK_RULES.shortSleeve];

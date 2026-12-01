@@ -6,7 +6,7 @@ import type { AlpacaClock, AlpacaOrder, Bar, OrderRequest, PricePoint } from "./
 import { logEvent, setStatus } from "./db";
 import { checkEntry, tradingDaysHeld, type GuardLimits, type GuardState } from "./guardrails";
 import { stageFor } from "./ramp";
-import { pullbackSignal, RULE_C_LIVE as C, RULE_PARAMS, sma } from "./rules";
+import { fadeSignal, MECHANICAL_SLEEVES, pullbackSignal, RULE_C_LIVE as C, RULE_PARAMS, sma, STOCK_RULES } from "./rules";
 import { eastern, easternDayStart, easternWeekStart } from "./time";
 
 /** The parts of the Alpaca client the engine uses. Tests pass a fake. */
@@ -87,6 +87,16 @@ interface ScanState {
   date: string;
   next: number;
   marketUp: boolean;
+  /** The market is known to be below its 200-day average. Not the same as "not up": missing data is neither. */
+  marketDown?: boolean;
+}
+
+/** Everything the daily scan covers: the rule C ETFs first, then the watched stocks, starting at a different stock each day so the same names are not always first in line. */
+export function scanList(today: string): string[] {
+  const stocks = STOCK_RULES.symbols;
+  const day = Math.floor(Date.parse(`${today}T00:00:00Z`) / 86_400_000);
+  const start = ((day * 37) % stocks.length + stocks.length) % stocks.length;
+  return [...C.symbols, ...stocks.slice(start), ...stocks.slice(0, start)];
 }
 
 const money = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toFixed(2)}`;
@@ -268,13 +278,22 @@ async function scanStep(c: EngineCtx): Promise<void> {
     const trend = i >= 0 ? sma(spy, i, RULE_PARAMS.trendDays) : null;
     const usable = trend !== null && barAge(spy[i].t, today) <= 1;
     const marketUp = usable && spy[i].c > (trend as number);
-    await setStatus(c.db, "scan", { date: today, next: 0, marketUp } satisfies ScanState);
+    const marketDown = usable && spy[i].c < (trend as number);
+    await setStatus(c.db, "scan", { date: today, next: 0, marketUp, marketDown } satisfies ScanState);
     await logEvent(c.db, usable ? "info" : "warn", "scan_started", usable ? { marketUp, lastBar: spy[i].t } : { problem: "market data missing or stale; no entries today" });
     return;
   }
-  if (scan.next >= C.symbols.length) return;
+  const list = scanList(today);
+  if (scan.next >= list.length) return;
 
-  const batch = C.symbols.slice(scan.next, scan.next + C.batch);
+  const sleeves = (c.settings.sleeves ?? {}) as Record<string, boolean>;
+  const etfs = new Set(C.symbols);
+  const stockDipsOn = sleeves[STOCK_RULES.longSleeve] === true;
+  // The short rule is only looked for when it could trade: its own switch and the Shorting switch.
+  const stockShortsOn = sleeves[STOCK_RULES.shortSleeve] === true && c.settings.shorts_on === true;
+  const betCents = Number(c.settings.position_cents ?? stageFor(Number(c.settings.ramp_stage)).positionCents);
+
+  const batch = list.slice(scan.next, scan.next + C.batch);
   const bars = await loadBars(c, [...batch]);
   const { results: active } = await c.db
     .prepare(`SELECT * FROM trades WHERE mode = ? AND shadow = 0 AND status IN ${ACTIVE}`)
@@ -283,21 +302,31 @@ async function scanStep(c: EngineCtx): Promise<void> {
   const bySymbol = new Map(active.map((t) => [t.symbol, t]));
 
   const exits: TradeRow[] = [];
-  const entries: { symbol: string; age: number; close: number; trend: number }[] = [];
+  const entries: { symbol: string; side: "long" | "short"; sleeve: string; label: string; rule: string; age: number; close: number; trend: number }[] = [];
   for (const symbol of batch) {
     const b = bars[symbol] ?? [];
     const i = b.length - 1;
     if (i < 0) continue;
     const held = bySymbol.get(symbol);
     if (held) {
-      // Bounce exit: yesterday closed back above its 5-day average, on or after the entry day.
+      // The 5-day-average exit belongs to the mechanical rules only. A news bet in the same stock is left alone.
+      // Long: yesterday closed back above the average. Short: back below it. On or after the entry day.
       const avg = sma(b, i, C.bounceDays);
       const enteredBy = held.opened_at ? eastern(Date.parse(held.opened_at)).date <= b[i].t : false;
-      if (held.status === "open" && enteredBy && avg !== null && b[i].c > avg) exits.push(held);
+      const crossed = avg !== null && (held.side === "short" ? b[i].c < avg : b[i].c > avg);
+      if (MECHANICAL_SLEEVES.includes(held.sleeve) && held.status === "open" && enteredBy && crossed) exits.push(held);
       continue;
     }
     const trend = sma(b, i, RULE_PARAMS.trendDays);
-    if (scan.marketUp && trend !== null && pullbackSignal(b, i) === "long") entries.push({ symbol, age: barAge(b[i].t, today), close: b[i].c, trend });
+    if (trend === null) continue;
+    const base = { symbol, age: barAge(b[i].t, today), close: b[i].c, trend };
+    if (etfs.has(symbol)) {
+      if (scan.marketUp && pullbackSignal(b, i) === "long") entries.push({ ...base, side: "long", sleeve: C.sleeve, label: "Rule C: uptrend, 3 down closes", rule: "C" });
+    } else if (stockDipsOn && scan.marketUp && pullbackSignal(b, i) === "long") {
+      entries.push({ ...base, side: "long", sleeve: STOCK_RULES.longSleeve, label: "Rule C on a stock: uptrend, 3 down closes", rule: "C_stocks" });
+    } else if (stockShortsOn && scan.marketDown === true && fadeSignal(b, i) === "short") {
+      entries.push({ ...base, side: "short", sleeve: STOCK_RULES.shortSleeve, label: "Rule C mirror (short): downtrend, 3 up closes", rule: "C_short" });
+    }
   }
 
   if (exits.length + entries.length > 0) {
@@ -313,12 +342,15 @@ async function scanStep(c: EngineCtx): Promise<void> {
         await logEvent(c.db, "warn", "entry_skipped", { symbol: e.symbol, reason: "no fresh price" });
         continue;
       }
+      // Shorts are whole shares. A stock too expensive for the bet size is passed over quietly: it would
+      // be refused anyway, and on a down day there can be many.
+      if (e.side === "short" && p.price * 100 > betCents * SHORT_MAX_OVERSIZE) continue;
       await enter(
         c,
         {
-          symbol: e.symbol, sleeve: C.sleeve, dataAgeDays: e.age, stopPct: C.stopPct, maxHoldDays: C.maxHoldDays,
-          label: "Rule C: uptrend, 3 down closes",
-          signal: { rule: "C", close: e.close, avg200: Math.round(e.trend * 100) / 100 },
+          symbol: e.symbol, side: e.side, sleeve: e.sleeve, dataAgeDays: e.age, stopPct: C.stopPct, maxHoldDays: C.maxHoldDays,
+          label: e.label,
+          signal: { rule: e.rule, close: e.close, avg200: Math.round(e.trend * 100) / 100 },
         },
         p.price,
       );

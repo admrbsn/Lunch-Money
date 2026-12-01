@@ -47,6 +47,30 @@ interface TradeRow {
   order_sent_at: string | null;
   opened_at: string | null;
   pnl_cents: number | null;
+  stop_pct: number | null;
+  max_hold_days: number | null;
+  label: string | null;
+}
+
+/** A request to open a position. Every one goes through the guardrails. */
+export interface EntryPlan {
+  symbol: string;
+  sleeve: string;
+  /** Trading days since the newest data behind the decision. */
+  dataAgeDays: number;
+  /** Stop-loss distance under the fill price, as a fraction. */
+  stopPct: number;
+  maxHoldDays: number;
+  /** One line for the Telegram alert: why this was bought. */
+  label: string;
+  /** Saved with the trade: the values behind the decision. */
+  signal: Record<string, unknown>;
+}
+
+export interface EntryResult {
+  placed: boolean;
+  tradeId?: number;
+  reasons?: string[];
 }
 
 interface ScanState {
@@ -63,18 +87,20 @@ const ACTIVE = "('pending_entry', 'open', 'pending_exit')";
 const entryOrderId = (c: EngineCtx, id: number) => `lm-${c.mode}-${id}-in`;
 const exitOrderId = (c: EngineCtx, t: TradeRow) => `lm-${c.mode}-${t.id}-out-${Math.floor(Date.parse(t.order_sent_at ?? "") / 1000)}`;
 
-export async function runTrading(c: EngineCtx): Promise<void> {
+/** Returns true when the market is open and past the opening delay, so other entry logic may run too. */
+export async function runTrading(c: EngineCtx): Promise<boolean> {
   await syncOrders(c);
 
   const clock = await c.broker.clock();
-  if (!clock.is_open) return;
+  if (!clock.is_open) return false;
   const minutesToClose = (Date.parse(clock.next_close) - c.now.getTime()) / 60_000;
 
   await manageExits(c, minutesToClose);
 
   const delay = Number(c.settings.open_delay_minutes ?? 15);
-  if (eastern(c.now.getTime()).sinceOpen < delay) return;
+  if (eastern(c.now.getTime()).sinceOpen < delay) return false;
   await scanStep(c);
+  return true;
 }
 
 // ---- 1. Orders already sent: did they fill? -------------------------------------------------
@@ -111,13 +137,13 @@ async function syncOrders(c: EngineCtx): Promise<void> {
     if (isEntry) {
       if (filled > 0 && price > 0) {
         const entryCents = Math.round(price * 100);
-        const stopCents = Math.round(entryCents * (1 - C.stopPct));
+        const stopCents = Math.round(entryCents * (1 - (t.stop_pct ?? C.stopPct)));
         const notional = Math.round(price * filled * 100);
         await c.db
           .prepare("UPDATE trades SET status = 'open', qty = ?, entry_cents = ?, stop_cents = ?, notional_cents = ?, broker_order_id = ?, opened_at = ? WHERE id = ?")
           .bind(filled, entryCents, stopCents, notional, order.id, nowIso, t.id)
           .run();
-        await c.notify("trade_opened", `BOUGHT ${filled} ${t.symbol} at ${money(entryCents)} (${money(notional)}). Rule C: uptrend, 3 down closes. Disaster stop ${money(stopCents)}. ${c.mode.toUpperCase()}.`);
+        await c.notify("trade_opened", `BOUGHT ${filled} ${t.symbol} at ${money(entryCents)} (${money(notional)}). ${t.label ?? "Rule C: uptrend, 3 down closes"}. Stop ${money(stopCents)}. ${c.mode.toUpperCase()}.`);
       } else {
         await c.db.prepare("UPDATE trades SET status = 'cancelled', exit_reason = 'unfilled', broker_order_id = ?, closed_at = ? WHERE id = ?").bind(order.id, nowIso, t.id).run();
         await logEvent(c.db, "info", "entry_unfilled", { symbol: t.symbol, orderStatus: order.status });
@@ -163,8 +189,9 @@ async function manageExits(c: EngineCtx, minutesToClose: number): Promise<void> 
       continue;
     }
     const held = t.opened_at ? tradingDaysHeld(new Date(t.opened_at), c.now) : 0;
-    const lastDay = held >= C.maxHoldDays - 1 && minutesToClose <= C.timeExitMinutesBeforeClose;
-    const reason = t.stop_cents !== null && p.price * 100 <= t.stop_cents ? "stop" : lastDay || held >= C.maxHoldDays ? "time" : null;
+    const maxHold = t.max_hold_days ?? C.maxHoldDays;
+    const lastDay = held >= maxHold - 1 && minutesToClose <= C.timeExitMinutesBeforeClose;
+    const reason = t.stop_cents !== null && p.price * 100 <= t.stop_cents ? "stop" : lastDay || held >= maxHold ? "time" : null;
     if (reason) await sendExit(c, t, reason, p.price);
   }
 }
@@ -196,8 +223,8 @@ async function sendExit(c: EngineCtx, t: TradeRow, reason: string, price: number
 
 // ---- 3. The daily scan: a few symbols per tick ----------------------------------------------
 
-async function loadBars(c: EngineCtx, symbols: string[]): Promise<Record<string, Bar[]>> {
-  const start = new Date(c.now.getTime() - 420 * 86_400_000).toISOString().slice(0, 10);
+export async function loadBars(c: Pick<EngineCtx, "broker" | "now">, symbols: string[], days = 420): Promise<Record<string, Bar[]>> {
+  const start = new Date(c.now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
   const end = new Date(c.now.getTime() - 16 * 60_000).toISOString();
   const today = eastern(c.now.getTime()).date;
   let bars: Record<string, Bar[]>;
@@ -271,7 +298,15 @@ async function scanStep(c: EngineCtx): Promise<void> {
         await logEvent(c.db, "warn", "entry_skipped", { symbol: e.symbol, reason: "no fresh price" });
         continue;
       }
-      await tryEntry(c, e, p.price);
+      await enter(
+        c,
+        {
+          symbol: e.symbol, sleeve: C.sleeve, dataAgeDays: e.age, stopPct: C.stopPct, maxHoldDays: C.maxHoldDays,
+          label: "Rule C: uptrend, 3 down closes",
+          signal: { rule: "C", close: e.close, avg200: Math.round(e.trend * 100) / 100 },
+        },
+        p.price,
+      );
     }
   }
 
@@ -279,7 +314,8 @@ async function scanStep(c: EngineCtx): Promise<void> {
   await setStatus(c.db, "scan", { ...scan, next: scan.next + C.batch } satisfies ScanState);
 }
 
-async function tryEntry(c: EngineCtx, e: { symbol: string; age: number; close: number; trend: number }, price: number): Promise<void> {
+/** Sizes a position, runs every guardrail, and only then sends the order. Used by every kind of bet. */
+export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<EntryResult> {
   const stage = stageFor(Number(c.settings.ramp_stage));
   const priceCents = price * 100;
   const qty = Math.floor((stage.positionCents / priceCents) * 1000) / 1000;
@@ -291,10 +327,10 @@ async function tryEntry(c: EngineCtx, e: { symbol: string; age: number; close: n
       `SELECT
          (SELECT COUNT(*) FROM trades WHERE mode = ?1 AND shadow = 0 AND status IN ${ACTIVE}) AS open_count,
          (SELECT COALESCE(SUM(notional_cents), 0) FROM trades WHERE mode = ?1 AND shadow = 0 AND status IN ${ACTIVE}) AS open_notional,
-         (SELECT COUNT(*) FROM trades WHERE mode = ?1 AND shadow = 0 AND status != 'cancelled' AND created_at >= ?2) AS new_today,
+         (SELECT COUNT(*) FROM trades WHERE mode = ?1 AND shadow = 0 AND status != 'cancelled' AND created_at >= ?2 AND sleeve = ?4) AS new_today,
          (SELECT COALESCE(SUM(pnl_cents), 0) FROM trades WHERE mode = ?1 AND shadow = 0 AND status = 'closed' AND closed_at >= ?3) AS week_pnl`,
     )
-    .bind(c.mode, easternDayStart(now).toISOString(), easternWeekStart(now).toISOString())
+    .bind(c.mode, easternDayStart(now).toISOString(), easternWeekStart(now).toISOString(), e.sleeve)
     .first<{ open_count: number; open_notional: number; new_today: number; week_pnl: number }>();
 
   const state: GuardState = {
@@ -312,7 +348,8 @@ async function tryEntry(c: EngineCtx, e: { symbol: string; age: number; close: n
   };
   const limits: GuardLimits = {
     maxOpen: Number(c.settings.max_open ?? stage.maxOpen),
-    maxNewPerDay: Number(c.settings.max_new_trades_per_day ?? 3),
+    // Each kind of bet has its own daily allowance, so rule C can never use up Claude's, or the other way round.
+    maxNewPerDay: e.sleeve === "news_bet" ? Number(c.settings.news_bets_per_day ?? 1) : Number(c.settings.max_new_trades_per_day ?? 3),
     weeklyLossLimitCents: Number(c.settings.weekly_loss_limit_cents ?? 6000),
     shortFloorEquityCents: Number(c.settings.short_floor_equity_cents ?? 210_000),
     openDelayMinutes: Number(c.settings.open_delay_minutes ?? 15),
@@ -321,20 +358,20 @@ async function tryEntry(c: EngineCtx, e: { symbol: string; age: number; close: n
     maxPositionCents: stage.positionCents,
   };
 
-  const verdict = checkEntry(state, limits, { symbol: e.symbol, side: "long", sleeve: C.sleeve, notionalCents: notional, dataAgeDays: e.age });
+  const verdict = checkEntry(state, limits, { symbol: e.symbol, side: "long", sleeve: e.sleeve, notionalCents: notional, dataAgeDays: e.dataAgeDays });
   if (!verdict.allowed) {
     await logEvent(c.db, "info", "entry_refused", { symbol: e.symbol, reasons: verdict.reasons });
-    return;
+    return { placed: false, reasons: verdict.reasons };
   }
 
   const sentAt = c.now.toISOString();
-  const signal = JSON.stringify({ rule: "C", close: e.close, avg200: Math.round(e.trend * 100) / 100, price });
+  const signal = JSON.stringify({ ...e.signal, price });
   const row = await c.db
     .prepare(
-      "INSERT INTO trades (mode, shadow, sleeve, symbol, side, qty, stop_cents, signal, status, order_sent_at, created_at, notional_cents) " +
-        "VALUES (?, 0, ?, ?, 'long', ?, ?, ?, 'pending_entry', ?, ?, ?) RETURNING id",
+      "INSERT INTO trades (mode, shadow, sleeve, symbol, side, qty, stop_cents, signal, status, order_sent_at, created_at, notional_cents, stop_pct, max_hold_days, label) " +
+        "VALUES (?, 0, ?, ?, 'long', ?, ?, ?, 'pending_entry', ?, ?, ?, ?, ?, ?) RETURNING id",
     )
-    .bind(c.mode, C.sleeve, e.symbol, qty, Math.round(priceCents * (1 - C.stopPct)), signal, sentAt, sentAt, notional)
+    .bind(c.mode, e.sleeve, e.symbol, qty, Math.round(priceCents * (1 - e.stopPct)), signal, sentAt, sentAt, notional, e.stopPct, e.maxHoldDays, e.label)
     .first<{ id: number }>();
   if (!row) throw new Error("could not record the trade");
 
@@ -351,4 +388,7 @@ async function tryEntry(c: EngineCtx, e: { symbol: string; age: number; close: n
     // Left as pending on purpose: the request may have reached Alpaca. syncOrders looks it up by ID next minute.
     await c.notify("order_failed", `The buy order for ${e.symbol} may not have gone through: ${(err as Error).message}. Checking again next minute.`, "error");
   }
+  return { placed: true, tradeId: row.id };
 }
+
+export { fresh as freshPrice };

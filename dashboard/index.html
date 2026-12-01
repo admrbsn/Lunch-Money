@@ -250,9 +250,9 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 <div style="flex: 1 1 360px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #171A14 0%, #0F110D 100%); border: 1px solid #262A21; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
 <h2 style="margin: 0; font-size: 17px; font-weight: 600">Is Claude earning its keep?</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 24px">
-<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">With Claude</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: {{up}}">{{withClaude}}</div></div>
-<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">Rules alone</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: #6FD3FF">{{rulesAlone}}</div></div>
-<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">Token cost</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: #FFC53D">{{tokenCost}}</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">{{claudeL1}}</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: {{up}}">{{withClaude}}</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">{{claudeL2}}</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: #6FD3FF">{{rulesAlone}}</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">{{claudeL3}}</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: #FFC53D">{{tokenCost}}</div></div>
 </div>
 <svg viewBox="0 0 560 80" preserveAspectRatio="none" role="img" aria-label="Sample chart: the line with Claude ends slightly above the rules-alone line" style="width: 100%; height: 80px; display: block">
 <polyline fill="none" stroke="#6FD3FF" stroke-width="2" stroke-dasharray="5 5" points="{{claudeLineB}}"></polyline>
@@ -379,7 +379,7 @@ winRate: '63%', winOf: '12 of 19 bets',
 donutLong: '13.6 325.7', donutShort: '13.4 325.9', donutShortOff: '-15.6', cashPct: '92%', cashAmt: '$2,324.50', longAmt: '$99.80', shortAmt: '$98.80',
 killAt: '$2,223.10', floorLabel: 'Shorting floor', floorAmt: '$2,100.00',
 briefTitle: "This morning's brief", dayBest: 'BEST +$8.90', dayWorst: 'WORST -$7.20',
-withClaude: '+$23.10', rulesAlone: '+$19.40', tokenCost: '$1.12',
+claudeL1: 'With Claude', claudeL2: 'Rules alone', claudeL3: 'Token cost', withClaude: '+$23.10', rulesAlone: '+$19.40', tokenCost: '$1.12',
 claudeLineA: '0,64 70,61 140,52 210,54 280,42 350,38 420,30 490,26 560,18', claudeLineB: '0,64 70,60 140,54 210,57 280,46 350,44 420,36 490,34 560,28',
 claudeNote: 'Net effect +$2.58 after cost. Too early to call: 19 trades.', exitNote: 'Average loss -$4.67 against a $4 risk per bet.', driversNote: '',
 dayHead: tab === 'open' ? 'Day' : 'Exit',
@@ -523,6 +523,7 @@ function liveVals(s, v) {
 
   // The bot's own log: what it did and why, newest first.
   var kindWord = { scan_started: 'SCAN', entry_refused: 'REFUSED', entry_skipped: 'SKIPPED', entry_unfilled: 'UNFILLED', trade_opened: 'BOUGHT', trade_closed: 'SOLD', news_alert: 'NEWS',
+    daily_call: 'CALL', call_skipped: 'NO CALL', call_failed: 'CALL ERROR', calendar_refreshed: 'CALENDAR', calendar_failed: 'CAL ERROR',
     tick_failed: 'ERROR', news_failed: 'NEWS ERROR', order_failed: 'ORDER', stale_price: 'STALE', paused: 'PAUSED', resumed: 'RESUMED', keys_missing: 'NO KEYS', kill_switch_tripped: 'KILL SWITCH', kill_switch_reset: 'RESET' };
   var tone = { info: { bg: '#20241B', fg: '#EDEFE6' }, warn: { bg: '#FFC53D', fg: '#0B0C0A' }, error: { bg: down, fg: '#0B0C0A' } };
   var explain = function (e) {
@@ -546,6 +547,21 @@ function liveVals(s, v) {
     return { time: h.published_at ? clock(Date.parse(h.published_at)) : '', match: h.phrase, etfs: syms.slice(0, 4).join(' '), headline: h.headline };
   });
   if (!news.length) news = [{ time: '', match: '', etfs: '', headline: 'No headlines have matched the watchlist yet. The bot checks every 10 minutes.' }];
+
+  // The calendar, and Claude's daily call with its running score.
+  var cal = (s.calendar || []).slice(0, 6).map(function (e) {
+    var dt = new Date(e.date + 'T12:00:00Z');
+    return { day: dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).toUpperCase(), time: dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
+      what: e.label, etfs: e.detail || '', impact: e.kind === 'economic' ? 'MACRO' : 'EARNINGS', color: e.kind === 'economic' ? '#FFC53D' : '#6FD3FF' };
+  });
+  if (!cal.length) cal = [{ day: '', time: '', what: 'Nothing on the calendar yet. It fills in once the Finnhub and FRED keys are added.', etfs: '', impact: '', color: quiet }];
+  var sc = s.score || {};
+  var ret = function (x) { return x == null ? NA : (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%'; };
+  var lastCall = (s.callDays || [])[0];
+  var callNote = !s.claudeReady ? 'Claude has no API key yet, so there is no daily call. Every bet so far is rule C.'
+    : !lastCall ? 'No daily call yet. The first one comes shortly after the next market open.'
+    : lastCall.for_date + ': ' + (lastCall.picks ? 'BUY ' + lastCall.picks.split(',').join(', ') + '. ' + (s.calls || []).filter(function (x) { return x.picked && x.for_date === lastCall.for_date; }).map(function (x) { return x.symbol + ': ' + (x.thesis || ''); }).join(' ') : 'No bet. ' + (lastCall.note || lastCall.market_read || ''));
+  if (sc.dir_graded) callNote += ' Direction right on ' + sc.dir_right + ' of ' + sc.dir_graded + ' graded views.';
 
   var bookStr = split(usd(book)), todayStr = split(signed(todayPnl));
   var frac = book > 0 ? Math.min(1, longOut / book) : 0, C = 339.3;
@@ -578,20 +594,21 @@ function liveVals(s, v) {
       { label: 'Profit factor', value: grossLoss > 0 ? (grossWin / grossLoss).toFixed(1) : NA, color: '#EDEFE6' },
       { label: 'Worst drop', value: worst ? signed(-worst) : NA, color: worst ? down : quiet }
     ],
-    rules: [ruleCard('rule_c', 'Rule C: ETF dips'), ruleCard('news_bet', 'News bets (Claude)', 'NOT BUILT')],
+    rules: [ruleCard('rule_c', 'Rule C: ETF dips'), ruleCard('news_bet', 'News bets (Claude)', s.claudeReady ? null : 'NO KEY')],
     bets: shown, tabs: tabs, dayHead: tab === 'open' ? 'Status' : 'Exit',
     donutLong: (frac * C).toFixed(1) + ' ' + (C - frac * C).toFixed(1), donutShort: '0 ' + C, donutShortOff: '0',
     cashPct: Math.round((1 - frac) * 100) + '%', cashAmt: usd(book - longOut), longAmt: usd(longOut), shortAmt: usd(0),
     killAt: usd(Number(set.peak_equity_cents || start) - Number(set.kill_switch_drawdown_cents || 30000)),
     floorLabel: 'Weekly loss limit', floorAmt: usd(Number(set.weekly_loss_limit_cents || 0)),
     briefTitle: 'Bot log', brief: log,
-    events: [{ day: '', time: '', what: 'The calendar feed (earnings, CPI, Fed days) is not built yet.', etfs: '', impact: '', color: quiet }],
+    events: cal,
     news: news,
     days: dayList.map(function (val) { return { upH: (val > 0 ? Math.max(2, Math.round(val / dayMax * 70)) : 0) + 'px', downH: (val < 0 ? Math.max(2, Math.round(-val / dayMax * 70)) : 0) + 'px' }; }),
     dayBest: 'BEST ' + (best > 0 ? signed(best) : NA), dayWorst: 'WORST ' + (worstDay < 0 ? signed(worstDay) : NA),
     etfs: symList.length ? symList.map(function (x) { return { etf: x[0], w: Math.round(Math.abs(x[1]) / symMax * 100) + '%', color: x[1] < 0 ? down : up, net: signed(x[1]) }; }) : [{ etf: NA, w: '0%', color: quiet, net: NA }],
-    withClaude: NA, rulesAlone: closed.length ? signed(realized) : NA, tokenCost: '$0.00', claudeLineA: '', claudeLineB: '',
-    claudeNote: 'Claude is not making calls yet. Every bet so far is rule C, the mechanical baseline.',
+    claudeL1: 'Its picks, 3 days on', claudeL2: 'What it passed on', claudeL3: 'Cost this month',
+    withClaude: ret(sc.pick_avg_3d), rulesAlone: ret(sc.pass_avg_3d), tokenCost: usd(Math.round(Number(sc.month_cost_cents || 0))), claudeLineA: '', claudeLineB: '',
+    claudeNote: callNote,
     exits: reasons, exitNote: avgLoss === null ? 'No losing bets yet.' : 'Average loss ' + signed(avgLoss) + ' on a ' + usd(betCents).replace('.00', '') + ' bet.',
     drivers: [], driversNote: 'The number feeds (crude oil, 10-year yield, VIX) are not built yet.',
     limits: [

@@ -5,20 +5,22 @@
 import watchlistJson from "../../config/watchlist.json";
 import type { AlpacaNewsItem } from "./alpaca";
 import { setStatus } from "./db";
-import { STOCKS } from "./rules";
+import { WATCHED } from "./rules";
 import { easternDayStart } from "./time";
 import { matchHeadline, type Watchlist } from "./watchlist";
 
 export const WATCHLIST = watchlistJson as unknown as Watchlist;
 
 /** Alpaca tags news by company, not by ETF, so we ask by company ticker. */
-export const NEWS_SYMBOLS: string[] = [...new Set([...WATCHLIST.groups.flatMap((g) => Object.keys(g.companies)), ...STOCKS])];
+export const NEWS_SYMBOLS: string[] = [...new Set([...WATCHLIST.groups.flatMap((g) => Object.keys(g.companies)), ...WATCHED])];
 
 export const NEWS = {
   /** Poll on minutes divisible by this. */
   everyMinutes: 10,
   /** Headlines handled per poll, to stay inside the free plan's CPU limit. The rest wait for the next poll. */
   perPoll: 15,
+  /** Tickers per request. The list is split into groups this size, and each poll takes the next group in turn. */
+  perRequest: 80,
   /** On the very first poll, look back this far. */
   firstLookbackMinutes: 120,
 } as const;
@@ -34,8 +36,13 @@ export interface NewsCtx {
 
 export async function pollNews(c: NewsCtx): Promise<{ seen: number; stored: number; alerted: number }> {
   const list = c.watchlist ?? WATCHLIST;
-  const cursor = typeof c.settings.news_cursor === "string" ? c.settings.news_cursor : new Date(c.now.getTime() - NEWS.firstLookbackMinutes * 60_000).toISOString();
-  const items = await c.fetchNews(NEWS_SYMBOLS, NEWS.perPoll, { start: cursor, sort: "asc" });
+  // Which group this poll covers. Each group keeps its own place in the news.
+  const groups = Math.ceil(NEWS_SYMBOLS.length / NEWS.perRequest);
+  const g = Math.floor(c.now.getTime() / (NEWS.everyMinutes * 60_000)) % groups;
+  const symbols = NEWS_SYMBOLS.slice(g * NEWS.perRequest, (g + 1) * NEWS.perRequest);
+  const cursors = (c.settings.news_cursors ?? {}) as Record<string, string>;
+  const cursor = cursors[g] ?? new Date(c.now.getTime() - NEWS.firstLookbackMinutes * 60_000).toISOString();
+  const items = await c.fetchNews(symbols, NEWS.perPoll, { start: cursor, sort: "asc" });
 
   const maxAlerts = Number(c.settings.max_news_alerts_per_day ?? 12);
   const sentToday = await c.db
@@ -70,6 +77,6 @@ export async function pollNews(c: NewsCtx): Promise<{ seen: number; stored: numb
   }
 
   // Move the cursor one second past the newest headline, so the next poll starts after it.
-  if (items.length > 0) await setStatus(c.db, "news_cursor", new Date(Date.parse(newest) + 1000).toISOString());
+  if (items.length > 0) await setStatus(c.db, "news_cursors", { ...cursors, [g]: new Date(Date.parse(newest) + 1000).toISOString() });
   return { seen: items.length, stored, alerted };
 }

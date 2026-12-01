@@ -1,0 +1,179 @@
+// The one place the bot talks to Claude: the daily call.
+// Claude gets a packet of context for a few stocks and must answer through a fixed form,
+// so the reply is always machine-readable. It never sees account details or keys.
+
+import type { History } from "./history";
+
+export interface Packet {
+  symbol: string;
+  price: number;
+  /** Why this stock is on the list today. */
+  why: string;
+  headlines: string[];
+  history: History;
+  /** Scheduled events in the next few days: earnings for this stock, big economic releases. */
+  calendar: string[];
+}
+
+export interface CandidateView {
+  symbol: string;
+  verdict: "buy" | "pass";
+  expected: "up" | "down" | "unclear";
+  confidence: number;
+  reason: string;
+}
+
+export interface Pick {
+  symbol: string;
+  holdDays: number;
+  thesis: string;
+  wrongIf: string;
+}
+
+export interface DailyCall {
+  marketRead: string;
+  candidates: CandidateView[];
+  /** The stocks to buy today, best first. Empty means no bet. */
+  picks: Pick[];
+}
+
+export interface ClaudeResult {
+  call: DailyCall;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export const SYSTEM = `You make one small, paper-money trading call a day for an experiment called Lunch Money.
+
+You are given a short list of US stocks that are in the news or moving today. For each you get: today's move, recent headlines, how the stock behaved after similar moves in the past, where it sits in its trend, and what is on the calendar.
+
+Your job:
+1. For every stock, say whether you expect it to be higher or lower over the next few trading days, and how confident you are. These direction calls are all scored later, including the ones not traded, so be honest rather than agreeable. "unclear" is a fine answer.
+2. Pick the stocks to buy, best first, up to the limit given with the candidates (long only, a $100 position each, held 1 to 5 trading days, with a 5% stop-loss). The limit is a ceiling, not a target: pick none if nothing is good enough, and never add a weaker pick to fill the list. No bet is the right call on many days.
+
+How to think:
+- The question is always: what does the market not already know? A headline everyone has read is usually in the price already.
+- Weigh the history. If similar moves in this stock usually reversed, a continuation thesis needs a strong reason.
+- A small sample (under about 10 similar days) is weak evidence. Say so.
+- Earnings or a major economic release inside the holding period is a coin flip you did not choose. Avoid it or shorten the hold.
+- Do not invent facts. Use only what is in the packet. If the headlines do not explain the move, say the move is unexplained.
+
+Keep every text field to one or two plain sentences.`;
+
+const TOOL = {
+  name: "submit_call",
+  description: "Submit today's call.",
+  input_schema: {
+    type: "object",
+    properties: {
+      market_read: { type: "string", description: "One or two sentences on what stands out today." },
+      candidates: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            symbol: { type: "string" },
+            verdict: { type: "string", enum: ["buy", "pass"] },
+            expected: { type: "string", enum: ["up", "down", "unclear"], description: "Direction over the next 3 trading days." },
+            confidence: { type: "integer", minimum: 1, maximum: 5 },
+            reason: { type: "string" },
+          },
+          required: ["symbol", "verdict", "expected", "confidence", "reason"],
+        },
+      },
+      picks: {
+        type: "array",
+        description: "Stocks to buy, best first. Empty for no bet.",
+        items: {
+          type: "object",
+          properties: {
+            symbol: { type: "string" },
+            hold_days: { type: "integer", minimum: 1, maximum: 5 },
+            thesis: { type: "string", description: "Why it should work." },
+            wrong_if: { type: "string", description: "What would show the thesis is wrong." },
+          },
+          required: ["symbol", "hold_days", "thesis", "wrong_if"],
+        },
+      },
+    },
+    required: ["market_read", "candidates", "picks"],
+  },
+} as const;
+
+export function buildPrompt(date: string, packets: Packet[], maxPicks: number): string {
+  return `Today is ${date}. You may pick at most ${maxPicks} today. Here are today's candidates.\n\n${JSON.stringify(packets, null, 1)}\n\nMake the call with the submit_call tool.`;
+}
+
+/** Checks Claude's answer against what was asked. Anything off becomes "no bet" rather than a guess. */
+export function parseCall(input: unknown, symbols: string[], maxPicks = 1): DailyCall {
+  const o = (input ?? {}) as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 600) : "");
+  const seen = new Set<string>();
+  const candidates: CandidateView[] = [];
+  for (const raw of Array.isArray(o.candidates) ? o.candidates : []) {
+    const c = (raw ?? {}) as Record<string, unknown>;
+    const symbol = String(c.symbol ?? "").toUpperCase();
+    if (!symbols.includes(symbol) || seen.has(symbol)) continue;
+    seen.add(symbol);
+    candidates.push({
+      symbol,
+      verdict: c.verdict === "buy" ? "buy" : "pass",
+      expected: c.expected === "up" || c.expected === "down" ? c.expected : "unclear",
+      confidence: Math.min(5, Math.max(1, Math.round(Number(c.confidence)) || 1)),
+      reason: text(c.reason),
+    });
+  }
+  // Anything Claude skipped still gets a row, so every candidate is scored.
+  for (const s of symbols) if (!seen.has(s)) candidates.push({ symbol: s, verdict: "pass", expected: "unclear", confidence: 1, reason: "No view given." });
+
+  // A pick must be one of today's candidates, marked buy, and expected up. Anything else is dropped.
+  const picks: Pick[] = [];
+  for (const raw of Array.isArray(o.picks) ? o.picks : []) {
+    const p = (raw ?? {}) as Record<string, unknown>;
+    const symbol = String(p.symbol ?? "").toUpperCase();
+    const view = candidates.find((c) => c.symbol === symbol);
+    if (!view || view.verdict !== "buy" || view.expected !== "up") continue;
+    if (picks.some((x) => x.symbol === symbol) || picks.length >= maxPicks) continue;
+    picks.push({ symbol, holdDays: Math.min(5, Math.max(1, Math.round(Number(p.hold_days)) || 3)), thesis: text(p.thesis), wrongIf: text(p.wrong_if) });
+  }
+  for (const c of candidates) if (!picks.some((p) => p.symbol === c.symbol)) c.verdict = "pass";
+
+  return { marketRead: text(o.market_read), candidates, picks };
+}
+
+export class ClaudeError extends Error {
+  constructor(public status: number) {
+    super(`Claude request failed with HTTP ${status}`);
+  }
+}
+
+export async function askClaude(apiKey: string, model: string, date: string, packets: Packet[], maxPicks: number, fetchFn: typeof fetch = fetch): Promise<ClaudeResult> {
+  const res = await fetchFn("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({
+      model,
+      max_tokens: 2500,
+      system: SYSTEM,
+      tools: [TOOL],
+      tool_choice: { type: "tool", name: TOOL.name },
+      messages: [{ role: "user", content: buildPrompt(date, packets, maxPicks) }],
+    }),
+  });
+  // Errors carry the status only, never the key or the response body.
+  if (!res.ok) throw new ClaudeError(res.status);
+  const body = (await res.json()) as { model?: string; content?: { type: string; input?: unknown }[]; usage?: { input_tokens?: number; output_tokens?: number } };
+  const tool = (body.content ?? []).find((b) => b.type === "tool_use");
+  return {
+    call: parseCall(tool?.input, packets.map((p) => p.symbol), maxPicks),
+    model: body.model ?? model,
+    inputTokens: body.usage?.input_tokens ?? 0,
+    outputTokens: body.usage?.output_tokens ?? 0,
+  };
+}
+
+/** What a request cost, in cents, from the per-million-token prices in settings. */
+export function costCents(inputTokens: number, outputTokens: number, inPerMtok: number, outPerMtok: number): number {
+  return Math.round(((inputTokens * inPerMtok + outputTokens * outPerMtok) / 1_000_000) * 1000) / 1000;
+}

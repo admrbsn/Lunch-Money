@@ -74,7 +74,7 @@ beforeEach(async () => {
     env.DB.prepare("DELETE FROM trades"),
     env.DB.prepare("DELETE FROM events"),
     env.DB.prepare("DELETE FROM headlines"),
-    env.DB.prepare("DELETE FROM settings WHERE key IN ('scan', 'news_cursor')"),
+    env.DB.prepare("DELETE FROM settings WHERE key IN ('scan', 'news_cursors')"),
     env.DB.prepare("UPDATE settings SET value = 'false' WHERE key IN ('paused', 'kill_switch_tripped')"),
   ]);
 });
@@ -303,7 +303,7 @@ describe("news poll", () => {
     expect(res.stored).toBe(1);
     const rows = (await env.DB.prepare("SELECT dedupe_key, group_id, tier, symbols FROM headlines").all<any>()).results;
     expect(rows).toEqual([{ dedupe_key: "alpaca:1", group_id: "oil", tier: expect.any(String), symbols: '["XOM"]' }]);
-    expect((await getSettings(env.DB)).news_cursor).toBe("2026-12-01T14:42:01.000Z");
+    expect(Object.values((await getSettings(env.DB)).news_cursors as Record<string, string>)).toEqual(["2026-12-01T14:42:01.000Z"]);
     if (rows[0].tier === "alert") expect(said[0].text).toContain("OPEC+ agrees");
   });
 

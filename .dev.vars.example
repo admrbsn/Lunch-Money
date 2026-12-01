@@ -14,9 +14,13 @@ TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
 TELEGRAM_WEBHOOK_SECRET=
 
-# Claude daily brief (set a $5 monthly spend limit on this key)
+# Claude's daily call. Without it, the bot runs rule C only.
+# Create the key at console.anthropic.com and set a $5 monthly spend limit on it.
 ANTHROPIC_API_KEY=
 
-# Free data
-FRED_API_KEY=
+# The calendar. Both are free and optional; without one, that part of the calendar is empty.
+FINNHUB_API_KEY=   # earnings dates (finnhub.io)
+FRED_API_KEY=      # economic releases: CPI, jobs, GDP, Fed (fred.stlouisfed.org)
+
+# Not used yet
 EIA_API_KEY=

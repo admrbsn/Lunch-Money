@@ -149,6 +149,29 @@ export const STOCKS = [
   "WMT", "TGT", "COST", "AMZN", "BBY", "DG", "DLTR", "ROST", "TJX", "M", "KSS", "ULTA", "LULU", "NKE", "SBUX", "MCD",
 ] as const;
 
+/**
+ * Added Dec 1, 2026 for the context engine only: large, heavily traded names across the rest of the market.
+ * The backtests above never used these, so STOCKS stays as it was.
+ */
+export const MORE_STOCKS = [
+  // Technology
+  "AAPL", "MSFT", "NVDA", "GOOGL", "META", "TSLA", "AVGO", "ORCL", "CRM", "ADBE", "AMD", "INTC", "CSCO", "QCOM", "TXN", "IBM", "NOW", "INTU", "MU", "AMAT",
+  "NFLX", "UBER", "PLTR", "PANW", "SHOP", "SNOW", "CRWD", "DELL", "COIN",
+  // Health care
+  "UNH", "JNJ", "LLY", "PFE", "MRK", "ABBV", "TMO", "ABT", "AMGN", "GILD", "BMY", "CVS", "MRNA", "ISRG",
+  // Financials beyond the banks
+  "GS", "MS", "AXP", "BLK", "SCHW", "V", "MA", "PYPL", "COF",
+  // Industrials and transport
+  "BA", "CAT", "DE", "GE", "HON", "UPS", "FDX", "LMT", "RTX", "UNP", "MMM",
+  // Consumer, media, travel
+  "DIS", "CMCSA", "PG", "KO", "PEP", "PM", "MDLZ", "CL", "GM", "F", "ABNB", "BKNG", "MAR", "CCL", "RCL", "CMG", "YUM",
+  // Telecom, utilities, materials, property, pipelines
+  "T", "VZ", "TMUS", "NEE", "DUK", "SO", "LIN", "FCX", "NEM", "AMT", "KMI", "WMB", "SHW",
+] as const;
+
+/** Every stock the context engine watches: news, movers, calendar, and Claude's daily call. */
+export const WATCHED: readonly string[] = [...new Set<string>([...STOCKS, ...MORE_STOCKS])];
+
 /** Sector and index ETFs outside the original six. */
 export const MORE_ETFS = ["XLU", "XLP", "XLV", "XLK", "XLF", "XLI", "XLY", "XLB", "XLRE", "XLC", "SPY", "QQQ", "IWM", "SMH"] as const;
 

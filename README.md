@@ -247,6 +247,8 @@ Use Alpaca **paper** keys until the go-live gates pass.
 - Backtest results: [`docs/backtest-results.md`](docs/backtest-results.md)
 - Setup checklist: [`docs/SETUP.md`](docs/SETUP.md)
 - Live plan doc (source of truth for decisions): https://claude.ai/artifact/G9Q1EHPUFJw6qqwrnsq9vu
+- Design system: [`DESIGN.md`](DESIGN.md) (direction), [`docs/design/README.md`](docs/design/README.md) (which doc to read), tokens in [`design/tokens.json`](design/tokens.json). Run `npm run check:system` before handing UI work back; `npm run check` runs everything.
+- Agent rules: [`AGENTS.md`](AGENTS.md)
 - Dashboard design canvas: https://claude.ai/artifact/D5BphCnAUXuWXWDzSghUuU
 
 ## Tech

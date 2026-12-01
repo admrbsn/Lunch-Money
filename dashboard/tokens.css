@@ -1,0 +1,54 @@
+/* Generated from design/tokens.json by `npm run design:tokens`. Do not edit. */
+:root {
+  /* Logo palette */
+  --lm-charcoal: #231B24;
+  --lm-pink: #F90078;
+  --lm-yellow: #FFE500;
+  --lm-teal: #18D4BF;
+  --lm-green: #A3CD59;
+  --lm-orange: #FFA60E;
+  --lm-cream: #FBE6BF;
+  /* Color roles */
+  --color-gain: var(--lm-green);
+  --color-loss: var(--lm-pink);
+  --color-action: var(--lm-yellow);
+  --color-info: var(--lm-teal);
+  --color-warn: var(--lm-orange);
+  /* Surfaces */
+  --surface-inset: #120D13;
+  --surface-page: #140F15;
+  --surface-well: #1A141B;
+  --surface-card-bottom: #1C151D;
+  --surface-track: #251C27;
+  --surface-card-top: #2A2030;
+  --surface-raised: #33273A;
+  /* Lines */
+  --line-row: #33283A;
+  --line-card: #3A2D40;
+  --line-control: #4A3B50;
+  --line-strong: #54445A;
+  /* Text */
+  --text: #FFF6E3;
+  --text-body: #D9CFD6;
+  --text-muted: #A99BAC;
+  --text-dim: #7D6E82;
+  --text-on-accent: var(--lm-charcoal);
+  /* Type */
+  --font-ui: 'Instrument Sans', sans-serif;
+  --font-mono: 'Martian Mono', monospace;
+  --fs-label: 10.5px;
+  --fs-small: 13px;
+  --fs-body: 14px;
+  --fs-title: 17px;
+  --fs-page: 24px;
+  --fs-stat: 44px;
+  /* Shape */
+  --radius-card: 22px;
+  --radius-well: 16px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --control-height: 44px;
+  --shadow-card: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9);
+  --gap: 20px;
+  --pad-card: 24px;
+}

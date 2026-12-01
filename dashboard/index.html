@@ -7,42 +7,36 @@
 <title>Lunch Money</title>
 <!-- Served by the Worker it shows real data; opened as a plain file it shows a sample preview.
      The page is one template plus a tiny renderer: edit the markup in #tpl and the data in vals().
-     Colors come from the logo: charcoal #231B24, pink #F90078, yellow #FFE500, teal #18D4BF, green #A3CD59, orange #FFA60E, cream #FBE6BF. -->
+     Design system: read docs/design/README.md before changing how anything looks.
+     Colors, type and shape come from tokens.css; component classes (lm-*) from components.css. -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500;700&display=swap">
-<style>
-body{margin:0;background:#140F15}
-a{color:#D9CFD6;text-decoration:none}a:hover{color:#FFE500}
-input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #18D4BF;outline-offset:2px}
-button{font:inherit;cursor:pointer}
-table{border-collapse:collapse;width:100%}
-th{font-family:'Martian Mono',monospace;font-size:10.5px;font-weight:400;letter-spacing:.08em;text-transform:uppercase;color:#A99BAC;text-align:left;padding:0 12px 10px 0;white-space:nowrap}
-td{padding:13px 12px 13px 0;border-top:1px solid #33283A;font-size:14px;white-space:nowrap}
-</style>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
 </head>
 <body>
 <div id="root"></div>
 <script type="text/template" id="tpl">
-<div style="min-height: 100vh; background: #140F15; color: #FFF6E3; font-family: 'Instrument Sans', sans-serif; padding: 20px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<div style="min-height: 100vh; background: var(--surface-page); color: var(--text); font-family: var(--font-ui); padding: 20px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
 
-<nav aria-label="Sections" style="flex: 1 1 200px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px; gap: 6px">
+<nav class="lm-card" aria-label="Sections" style="flex: 1 1 200px; gap: 6px">
 <a href="#overview" aria-label="Lunch Money" style="display: block; padding: 0 0 14px"><img src="lunch-money.svg" alt="Lunch Money" width="1254" height="1254" style="display: block; width: 100%; max-width: 190px; height: auto; margin: 0 auto; border-radius: 18px; box-shadow: 0 14px 28px -14px rgba(249,0,120,0.55)"></a>
-<a href="#overview" style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px; background: #33273A; color: #FFF6E3; box-shadow: inset 0 1px 0 rgba(255,255,255,0.07); font-weight: 500">Overview</a>
-<a href="#rules" style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px">Rule sets</a>
-<a href="#bets" style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px">Bets</a>
-<a href="#brief" style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px">Brief and news</a>
-<a href="#stats" style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px">Stats</a>
-<a href="#drivers" style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px">Market drivers</a>
-<a href="#settings" style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px">Settings</a>
-<a href="/backtest.html" style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px">Backtest</a>
-<div style="margin-top: 18px; padding-top: 18px; border-top: 1px solid #3A2D40; display: flex; flex-direction: column; gap: 12px">
-<div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #A99BAC; text-transform: uppercase; padding: 0 10px">Mode</div>
-<div style="display: flex; gap: 6px; padding: 4px; background: #120D13; border: 1px solid #3A2D40; border-radius: 12px">
-<span title="Set in the config file, not here" style="flex: 1 1 0; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: {{paperBg}}; color: {{paperFg}}; font-family: 'Martian Mono', monospace; font-size: 11px; font-weight: 700">PAPER</span>
-<span title="Set in the config file, not here" style="flex: 1 1 0; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: {{liveBg}}; color: {{liveFg}}; font-family: 'Martian Mono', monospace; font-size: 11px; font-weight: 700">LIVE</span>
+<a class="lm-nav-link" href="#overview" aria-current="page">Overview</a>
+<a class="lm-nav-link" href="#rules">Rule sets</a>
+<a class="lm-nav-link" href="#bets">Bets</a>
+<a class="lm-nav-link" href="#brief">Brief and news</a>
+<a class="lm-nav-link" href="#stats">Stats</a>
+<a class="lm-nav-link" href="#drivers">Market drivers</a>
+<a class="lm-nav-link" href="#settings">Settings</a>
+<a class="lm-nav-link" href="/backtest.html">Backtest</a>
+<div style="margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line-card); display: flex; flex-direction: column; gap: 12px">
+<div class="lm-label" style="padding: 0 10px">Mode</div>
+<div style="display: flex; gap: 6px; padding: 4px; background: var(--surface-inset); border: 1px solid var(--line-card); border-radius: 12px">
+<span title="Set in the config file, not here" style="flex: 1 1 0; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: {{paperBg}}; color: {{paperFg}}; font-family: var(--font-mono); font-size: 11px; font-weight: 700">PAPER</span>
+<span title="Set in the config file, not here" style="flex: 1 1 0; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: {{liveBg}}; color: {{liveFg}}; font-family: var(--font-mono); font-size: 11px; font-weight: 700">LIVE</span>
 </div>
-<button onClick="{{togglePause}}" style="min-height: 44px; border-radius: 12px; border: 1px solid {{down}}; background: transparent; color: {{down}}; font-weight: 600; font-size: 14px">{{pauseLabel}}</button>
-<button onClick="{{resetKill}}" style="display: {{resetShow}}; min-height: 44px; border-radius: 12px; border: 0; background: {{down}}; color: #231B24; font-weight: 700; font-size: 14px">Reset kill switch</button>
-<div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #4A3B50; color: #D9CFD6; white-space: nowrap; text-align: center">{{dataChip}}</div>
+<button onClick="{{togglePause}}" class="lm-btn lm-btn--danger-quiet">{{pauseLabel}}</button>
+<button onClick="{{resetKill}}" class="lm-btn lm-btn--danger" style="display: {{resetShow}}">Reset kill switch</button>
+<div class="lm-chip" style="text-align: center">{{dataChip}}</div>
 </div>
 </nav>
 
@@ -51,103 +45,103 @@ td{padding:13px 12px 13px 0;border-top:1px solid #33283A;font-size:14px;white-sp
 <header id="overview" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 6px 4px 0">
 <div style="display: flex; flex-direction: column; gap: 4px">
 <h1 style="margin: 0; font-size: 24px; font-weight: 600">Overview</h1>
-<div style="font-size: 14px; color: #A99BAC">{{subtitle}}</div>
+<div style="font-size: 14px; color: var(--text-muted)">{{subtitle}}</div>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
-<span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #4A3B50; color: #D9CFD6; white-space: nowrap; border-color: {{statusColor}}; color: {{statusColor}}">{{statusLabel}}</span>
-<span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #4A3B50; color: #D9CFD6; white-space: nowrap">{{chip2}}</span>
-<span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #4A3B50; color: #D9CFD6; white-space: nowrap">{{chip3}}</span>
+<span class="lm-chip" style="border-color: {{statusColor}}; color: {{statusColor}}">{{statusLabel}}</span>
+<span class="lm-chip">{{chip2}}</span>
+<span class="lm-chip">{{chip3}}</span>
 </div>
 </header>
 
 <section style="display: flex; flex-wrap: wrap; gap: 20px">
-<div style="flex: 1 1 260px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #A99BAC; text-transform: uppercase">Today</div>
-<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 44px; letter-spacing: -0.04em; color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45">{{todayCents}}</span></span><span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #4A3B50; color: #D9CFD6; white-space: nowrap; border-color: {{up}}; color: {{up}}">&#9650; {{openChip}}</span></div>
-<div style="font-size: 14px; color: #D9CFD6">{{todayLine}}</div>
+<div class="lm-card" style="flex: 1 1 260px">
+<div class="lm-label">Today</div>
+<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span class="lm-stat" style="color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45">{{todayCents}}</span></span><span class="lm-chip" style="border-color: {{up}}; color: {{up}}">&#9650; {{openChip}}</span></div>
+<div style="font-size: 14px; color: var(--text-body)">{{todayLine}}</div>
 </div>
-<div style="flex: 1 1 260px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #A99BAC; text-transform: uppercase">Account</div>
-<div style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 44px; letter-spacing: -0.04em">{{bookWhole}}<span style="color: #7D6E82">{{bookCents}}</span></div>
-<div style="font-size: 14px; color: #D9CFD6"><span style="font-family: 'Martian Mono', monospace; color: {{sinceColor}}">{{sinceStart}}</span> since start. {{bookNote}}</div>
+<div class="lm-card" style="flex: 1 1 260px">
+<div class="lm-label">Account</div>
+<div class="lm-stat">{{bookWhole}}<span style="color: var(--text-dim)">{{bookCents}}</span></div>
+<div style="font-size: 14px; color: var(--text-body)"><span style="font-family: var(--font-mono); color: {{sinceColor}}">{{sinceStart}}</span> since start. {{bookNote}}</div>
 </div>
-<div style="flex: 1 1 260px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #A99BAC; text-transform: uppercase">{{rampLabel}}</span><span style="font-family: 'Martian Mono', monospace; font-size: 12px; color: {{up}}">{{rampCount}}</span></div>
-<div style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 26px; letter-spacing: -0.03em">{{betSize}} <span style="font-size: 13px; font-weight: 400; color: #A99BAC">{{betNote}}</span></div>
-<div role="img" aria-label="19 of 20 trades done toward stage 2" style="position: relative; height: 14px; border-radius: 3px; background: repeating-linear-gradient(90deg, #3A2D40 0 3px, transparent 3px 7px)"><div style="width: {{rampPct}}; height: 100%; border-radius: 3px; background: repeating-linear-gradient(90deg, {{up}} 0 3px, transparent 3px 7px)"></div></div>
-<div style="font-size: 13px; color: #D9CFD6">{{rampLine}}</div>
+<div class="lm-card" style="flex: 1 1 260px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lm-label">{{rampLabel}}</span><span style="font-family: var(--font-mono); font-size: 12px; color: {{up}}">{{rampCount}}</span></div>
+<div style="font-family: var(--font-mono); font-weight: 700; font-size: 26px; letter-spacing: -0.03em">{{betSize}} <span style="font-size: 13px; font-weight: 400; color: var(--text-muted)">{{betNote}}</span></div>
+<div class="lm-meter" role="img" aria-label="19 of 20 trades done toward stage 2" style="position: relative"><div class="lm-meter__fill" style="width: {{rampPct}}; --meter-color: {{up}}"></div></div>
+<div style="font-size: 13px; color: var(--text-body)">{{rampLine}}</div>
 </div>
 </section>
 
 <section style="display: flex; flex-wrap: wrap; gap: 20px">
-<div style="flex: 2 1 520px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
+<div class="lm-card" style="flex: 2 1 520px">
 <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center">
-<div style="display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0; font-size: 17px; font-weight: 600">{{eqTitle}}</h2><div style="display: flex; gap: 16px; font-family: 'Martian Mono', monospace; font-size: 10.5px; color: #D9CFD6"><span><span style="color: {{up}}">&#9632;</span> Lunch Money</span><span style="display: {{holdShow}}"><span style="color: #18D4BF">&#9632;</span> Buy and hold</span></div></div>
-<div style="display: flex; gap: 4px; padding: 4px; background: #120D13; border: 1px solid #3A2D40; border-radius: 999px">
+<div style="display: flex; flex-direction: column; gap: 6px"><h2 class="lm-title">{{eqTitle}}</h2><div style="display: flex; gap: 16px; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-body)"><span><span style="color: {{up}}">&#9632;</span> Lunch Money</span><span style="display: {{holdShow}}"><span style="color: var(--color-info)">&#9632;</span> Buy and hold</span></div></div>
+<div class="lm-seg-group">
 <sc-for list="{{ranges}}" as="r" hint-placeholder-count="4">
-<button onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="min-width: 44px; min-height: 32px; border: 0; border-radius: 999px; background: {{r.bg}}; color: {{r.fg}}; font-family: 'Martian Mono', monospace; font-size: 11px; font-weight: {{r.weight}}">{{r.label}}</button>
+<button onClick="{{r.pick}}" aria-pressed="{{r.on}}" class="lm-seg lm-seg--mono">{{r.label}}</button>
 </sc-for>
 </div>
 </div>
 <div style="position: relative">
 <svg viewBox="0 0 1200 240" preserveAspectRatio="none" role="img" aria-label="Sample chart: the bot's line ends above the buy and hold line" style="width: 100%; height: 240px; display: block">
 <defs><linearGradient id="lmfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{up}}" stop-opacity="0.28"></stop><stop offset="1" stop-color="{{up}}" stop-opacity="0"></stop></linearGradient></defs>
-<line x1="0" y1="60" x2="1200" y2="60" stroke="#33273A" stroke-width="1"></line>
-<line x1="0" y1="120" x2="1200" y2="120" stroke="#33273A" stroke-width="1"></line>
-<line x1="0" y1="180" x2="1200" y2="180" stroke="#33273A" stroke-width="1"></line>
-<line x1="{{eqMarkX}}" y1="0" x2="{{eqMarkX}}" y2="240" stroke="#54445A" stroke-width="1" stroke-dasharray="4 5"></line>
+<line x1="0" y1="60" x2="1200" y2="60" stroke="var(--surface-raised)" stroke-width="1"></line>
+<line x1="0" y1="120" x2="1200" y2="120" stroke="var(--surface-raised)" stroke-width="1"></line>
+<line x1="0" y1="180" x2="1200" y2="180" stroke="var(--surface-raised)" stroke-width="1"></line>
+<line x1="{{eqMarkX}}" y1="0" x2="{{eqMarkX}}" y2="240" stroke="var(--line-strong)" stroke-width="1" stroke-dasharray="4 5"></line>
 <polygon fill="url(#lmfill)" points="{{eqArea}}"></polygon>
-<polyline fill="none" stroke="#18D4BF" stroke-width="2" stroke-dasharray="6 6" points="{{holdLine}}"></polyline>
+<polyline fill="none" stroke="var(--color-info)" stroke-width="2" stroke-dasharray="6 6" points="{{holdLine}}"></polyline>
 <polyline fill="none" stroke="{{up}}" stroke-width="3" stroke-linejoin="round" points="{{eqLine}}"></polyline>
 </svg>
-<div style="position: absolute; right: {{eqTipRight}}; top: 2px; padding: 8px 12px; border-radius: 10px; background: #33273A; border: 1px solid #54445A; box-shadow: 0 10px 20px -8px rgba(0,0,0,0.8); font-family: 'Martian Mono', monospace; font-size: 12px"><span style="color: {{eqTipColor}}">{{eqTip}}</span> <span style="color: #A99BAC">{{eqTipDate}}</span></div>
+<div style="position: absolute; right: {{eqTipRight}}; top: 2px; padding: 8px 12px; border-radius: 10px; background: var(--surface-raised); border: 1px solid var(--line-strong); box-shadow: 0 10px 20px -8px rgba(0,0,0,0.8); font-family: var(--font-mono); font-size: 12px"><span style="color: {{eqTipColor}}">{{eqTip}}</span> <span style="color: var(--text-muted)">{{eqTipDate}}</span></div>
 </div>
-<div style="display: flex; justify-content: space-between; font-family: 'Martian Mono', monospace; font-size: 10.5px; color: #A99BAC"><span>{{ax0}}</span><span>{{ax1}}</span><span>{{ax2}}</span><span>{{ax3}}</span><span>{{ax4}}</span></div>
-<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid #33283A">
-<div style="display: flex; justify-content: space-between"><span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #A99BAC; text-transform: uppercase">Drop from peak</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: {{down}}">{{ddWorst}}</span></div>
+<div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)"><span>{{ax0}}</span><span>{{ax1}}</span><span>{{ax2}}</span><span>{{ax3}}</span><span>{{ax4}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line-row)">
+<div style="display: flex; justify-content: space-between"><span class="lm-label">Drop from peak</span><span style="font-family: var(--font-mono); font-size: 11px; color: {{down}}">{{ddWorst}}</span></div>
 <svg viewBox="0 0 1200 44" preserveAspectRatio="none" role="img" aria-label="Sample chart: drop from the account's peak over the month" style="width: 100%; height: 44px; display: block"><polygon fill="{{down}}" fill-opacity="0.3" stroke="{{down}}" stroke-width="2" points="{{ddArea}}"></polygon></svg>
 </div>
 </div>
 
-<div style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px; background: radial-gradient(120% 80% at 100% 0%, rgba(255,229,0,0.13) 0%, rgba(255,229,0,0) 60%), linear-gradient(180deg, #2A2030 0%, #1C151D 100%)">
-<div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #A99BAC; text-transform: uppercase">Win rate</div>
-<div style="display: flex; align-items: baseline; gap: 10px"><span style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 44px; letter-spacing: -0.04em">{{winRate}}</span><span style="font-size: 14px; color: #D9CFD6">{{winOf}}</span></div>
+<div class="lm-card lm-card--glow" style="flex: 1 1 300px">
+<div class="lm-label">Win rate</div>
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="lm-stat">{{winRate}}</span><span style="font-size: 14px; color: var(--text-body)">{{winOf}}</span></div>
 <div role="img" aria-label="Sample chart: bets won each week, best in the latest week" style="display: flex; align-items: flex-end; gap: 10px; height: 110px">
 <sc-for list="{{weeks}}" as="w" hint-placeholder-count="4">
 <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: flex-end; height: 100%">
-<div style="width: 100%; height: {{w.h}}; border-radius: 12px 12px 6px 6px; background: {{w.bg}}; border: 1px solid #4A3B50; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08)"></div>
-<span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; color: #A99BAC">{{w.label}}</span>
+<div style="width: 100%; height: {{w.h}}; border-radius: 12px 12px 6px 6px; background: {{w.bg}}; border: 1px solid var(--line-control); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08)"></div>
+<span style="font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)">{{w.label}}</span>
 </div>
 </sc-for>
 </div>
 <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
-<div style="display: flex; justify-content: space-between; align-items: baseline; padding-top: 12px; border-top: 1px solid #33283A"><span style="font-size: 14px; color: #D9CFD6">{{k.label}}</span><span style="font-family: 'Martian Mono', monospace; font-size: 15px; color: {{k.color}}">{{k.value}}</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding-top: 12px; border-top: 1px solid var(--line-row)"><span style="font-size: 14px; color: var(--text-body)">{{k.label}}</span><span style="font-family: var(--font-mono); font-size: 15px; color: {{k.color}}">{{k.value}}</span></div>
 </sc-for>
 </div>
 </section>
 
-<section id="rules" style="min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 17px; font-weight: 600">Rule sets</h2><span style="font-size: 13px; color: #A99BAC">Each gets reviewed at 20 trades</span></div>
+<section class="lm-card" id="rules">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 class="lm-title">Rule sets</h2><span style="font-size: 13px; color: var(--text-muted)">Each gets reviewed at 20 trades</span></div>
 <div style="display: flex; flex-wrap: wrap; gap: 14px">
 <sc-for list="{{rules}}" as="r" hint-placeholder-count="5">
-<div style="flex: 1 1 200px; min-width: 0; padding: 18px; border-radius: 16px; background: #1A141B; border: 1px solid #3A2D40; box-shadow: inset 0 1px 0 rgba(255,255,255,0.05); display: flex; flex-direction: column; gap: 12px">
-<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="font-weight: 600; font-size: 15px">{{r.name}}</span><span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #4A3B50; color: #D9CFD6; white-space: nowrap; padding: 4px 8px; border-color: {{r.statusColor}}; color: {{r.statusColor}}">{{r.status}}</span></div>
-<div style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 24px; letter-spacing: -0.03em; color: {{r.netColor}}">{{r.net}}</div>
-<div style="display: flex; gap: 18px; font-size: 13px; color: #A99BAC"><span>Won <span style="font-family: 'Martian Mono', monospace; color: #FFF6E3">{{r.wins}}</span></span><span>Side <span style="font-family: 'Martian Mono', monospace; color: #FFF6E3">{{r.side}}</span></span></div>
-<div style="display: flex; justify-content: space-between; font-family: 'Martian Mono', monospace; font-size: 10.5px; color: #A99BAC"><span>TO REVIEW</span><span>{{r.trades}} / 20</span></div>
-<div style="height: 14px; border-radius: 3px; background: repeating-linear-gradient(90deg, #3A2D40 0 3px, transparent 3px 7px); height: 10px"><div style="width: {{r.w}}; height: 100%; border-radius: 3px; background: repeating-linear-gradient(90deg, {{r.barColor}} 0 3px, transparent 3px 7px)"></div></div>
+<div class="lm-well" style="flex: 1 1 200px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="font-weight: 600; font-size: 15px">{{r.name}}</span><span class="lm-chip" style="padding: 4px 8px; border-color: {{r.statusColor}}; color: {{r.statusColor}}">{{r.status}}</span></div>
+<div style="font-family: var(--font-mono); font-weight: 700; font-size: 24px; letter-spacing: -0.03em; color: {{r.netColor}}">{{r.net}}</div>
+<div style="display: flex; gap: 18px; font-size: 13px; color: var(--text-muted)"><span>Won <span style="font-family: var(--font-mono); color: var(--text)">{{r.wins}}</span></span><span>Side <span style="font-family: var(--font-mono); color: var(--text)">{{r.side}}</span></span></div>
+<div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)"><span>TO REVIEW</span><span>{{r.trades}} / 20</span></div>
+<div class="lm-meter" style="height: 10px"><div class="lm-meter__fill" style="width: {{r.w}}; --meter-color: {{r.barColor}}"></div></div>
 </div>
 </sc-for>
 </div>
 </section>
 
 <section id="bets" style="display: flex; flex-wrap: wrap; gap: 20px">
-<div style="flex: 2 1 520px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
+<div class="lm-card" style="flex: 2 1 520px">
 <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center">
-<h2 style="margin: 0; font-size: 17px; font-weight: 600">Bets</h2>
-<div style="display: flex; gap: 4px; padding: 4px; background: #120D13; border: 1px solid #3A2D40; border-radius: 999px">
+<h2 class="lm-title">Bets</h2>
+<div class="lm-seg-group">
 <sc-for list="{{tabs}}" as="t" hint-placeholder-count="2">
-<button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: {{t.bg}}; color: {{t.fg}}; font-size: 13px; font-weight: 600; box-shadow: {{t.shadow}}">{{t.label}}</button>
+<button onClick="{{t.pick}}" aria-pressed="{{t.on}}" class="lm-seg">{{t.label}}</button>
 </sc-for>
 </div>
 </div>
@@ -157,68 +151,68 @@ td{padding:13px 12px 13px 0;border-top:1px solid #33283A;font-size:14px;white-sp
 <tbody>
 <sc-for list="{{bets}}" as="b" hint-placeholder-count="3">
 <tr>
-<td><span style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 17px">{{b.etf}}</span> <span style="font-size: 12px; color: #A99BAC">{{b.name}}</span></td>
-<td><span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; padding: 4px 8px; border-radius: 6px; border: 1px solid {{b.sideColor}}; color: {{b.sideColor}}">{{b.side}}</span></td>
-<td style="color: #D9CFD6">{{b.rule}}</td>
-<td style="font-family: 'Martian Mono', monospace">{{b.size}}</td>
-<td style="font-family: 'Martian Mono', monospace">{{b.stop}}</td>
-<td style="font-family: 'Martian Mono', monospace">{{b.target}}</td>
-<td style="font-family: 'Martian Mono', monospace; color: #D9CFD6">{{b.day}}</td>
-<td style="font-family: 'Martian Mono', monospace; text-align: right; color: {{b.plColor}}">{{b.pl}}</td>
-<td style="text-align: right; padding-right: 0"><button onClick="{{b.sell}}" style="display: {{b.sellShow}}; min-height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid {{b.sellColor}}; background: transparent; color: {{b.sellColor}}; font-size: 12px; font-weight: 600; white-space: nowrap">{{b.sellLabel}}</button></td>
+<td><span style="font-family: var(--font-mono); font-weight: 700; font-size: 17px">{{b.etf}}</span> <span style="font-size: 12px; color: var(--text-muted)">{{b.name}}</span></td>
+<td><span style="font-family: var(--font-mono); font-size: 10.5px; padding: 4px 8px; border-radius: 6px; border: 1px solid {{b.sideColor}}; color: {{b.sideColor}}">{{b.side}}</span></td>
+<td style="color: var(--text-body)">{{b.rule}}</td>
+<td style="font-family: var(--font-mono)">{{b.size}}</td>
+<td style="font-family: var(--font-mono)">{{b.stop}}</td>
+<td style="font-family: var(--font-mono)">{{b.target}}</td>
+<td style="font-family: var(--font-mono); color: var(--text-body)">{{b.day}}</td>
+<td style="font-family: var(--font-mono); text-align: right; color: {{b.plColor}}">{{b.pl}}</td>
+<td style="text-align: right; padding-right: 0"><button onClick="{{b.sell}}" class="lm-btn lm-btn--small {{b.sellClass}}" style="display: {{b.sellShow}}">{{b.sellLabel}}</button></td>
 </tr>
 </sc-for>
 </tbody>
 </table>
 </div>
 </div>
-<div style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 600">Where the money is</h2>
+<div class="lm-card" style="flex: 1 1 300px">
+<h2 class="lm-title">Where the money is</h2>
 <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap">
 <div style="position: relative; width: 140px; height: 140px; flex: 0 0 140px">
 <svg viewBox="0 0 140 140" role="img" aria-label="92 percent cash, 4 percent long, 4 percent short" style="width: 140px; height: 140px; transform: rotate(-90deg)">
-<circle cx="70" cy="70" r="54" fill="none" stroke="#3A2D40" stroke-width="14"></circle>
+<circle cx="70" cy="70" r="54" fill="none" stroke="var(--line-card)" stroke-width="14"></circle>
 <circle cx="70" cy="70" r="54" fill="none" stroke="{{up}}" stroke-width="14" stroke-dasharray="{{donutLong}}" stroke-dashoffset="0"></circle>
 <circle cx="70" cy="70" r="54" fill="none" stroke="{{down}}" stroke-width="14" stroke-dasharray="{{donutShort}}" stroke-dashoffset="{{donutShortOff}}"></circle>
 </svg>
-<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 22px">{{cashPct}}</span><span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #A99BAC; text-transform: uppercase">Cash</span></div>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-family: var(--font-mono); font-weight: 700; font-size: 22px">{{cashPct}}</span><span class="lm-label">Cash</span></div>
 </div>
 <div style="flex: 1 1 120px; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
-<div style="display: flex; justify-content: space-between; gap: 8px"><span><span style="color: #7D6E82">&#9632;</span> Cash</span><span style="font-family: 'Martian Mono', monospace">{{cashAmt}}</span></div>
-<div style="display: flex; justify-content: space-between; gap: 8px"><span><span style="color: {{up}}">&#9632;</span> Long</span><span style="font-family: 'Martian Mono', monospace">{{longAmt}}</span></div>
-<div style="display: flex; justify-content: space-between; gap: 8px"><span><span style="color: {{down}}">&#9632;</span> Short</span><span style="font-family: 'Martian Mono', monospace">{{shortAmt}}</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span><span style="color: var(--text-dim)">&#9632;</span> Cash</span><span style="font-family: var(--font-mono)">{{cashAmt}}</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span><span style="color: {{up}}">&#9632;</span> Long</span><span style="font-family: var(--font-mono)">{{longAmt}}</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span><span style="color: {{down}}">&#9632;</span> Short</span><span style="font-family: var(--font-mono)">{{shortAmt}}</span></div>
 </div>
 </div>
-<div style="display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid #33283A; font-size: 14px"><span style="color: #D9CFD6">Kill switch trips at</span><span style="font-family: 'Martian Mono', monospace">{{killAt}}</span></div>
-<div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #D9CFD6">{{floorLabel}}</span><span style="font-family: 'Martian Mono', monospace">{{floorAmt}}</span></div>
+<div style="display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--line-row); font-size: 14px"><span style="color: var(--text-body)">Kill switch trips at</span><span style="font-family: var(--font-mono)">{{killAt}}</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: var(--text-body)">{{floorLabel}}</span><span style="font-family: var(--font-mono)">{{floorAmt}}</span></div>
 </div>
 </section>
 
 <section id="brief" style="display: flex; flex-wrap: wrap; gap: 20px">
-<div style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 600">{{briefTitle}}</h2>
+<div class="lm-card" style="flex: 1 1 300px">
+<h2 class="lm-title">{{briefTitle}}</h2>
 <sc-for list="{{brief}}" as="v" hint-placeholder-count="4">
 <div style="display: flex; gap: 12px; align-items: flex-start">
-<span style="flex: 0 0 92px; font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: .04em; text-align: center; padding: 5px 0; border-radius: 6px; background: {{v.bg}}; color: {{v.fg}}">{{v.verdict}}</span>
-<div style="min-width: 0; font-size: 14px; line-height: 1.4"><span style="font-family: 'Martian Mono', monospace; font-weight: 700">{{v.etf}}</span> <span style="color: #D9CFD6">{{v.reason}}</span></div>
+<span style="flex: 0 0 92px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; text-align: center; padding: 5px 0; border-radius: 6px; background: {{v.bg}}; color: {{v.fg}}">{{v.verdict}}</span>
+<div style="min-width: 0; font-size: 14px; line-height: 1.4"><span style="font-family: var(--font-mono); font-weight: 700">{{v.etf}}</span> <span style="color: var(--text-body)">{{v.reason}}</span></div>
 </div>
 </sc-for>
 </div>
-<div style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 600">On the calendar</h2>
+<div class="lm-card" style="flex: 1 1 300px">
+<h2 class="lm-title">On the calendar</h2>
 <sc-for list="{{events}}" as="e" hint-placeholder-count="4">
-<div style="display: flex; gap: 12px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid #33283A">
-<div style="flex: 0 0 64px; font-family: 'Martian Mono', monospace; font-size: 11px; color: #A99BAC; line-height: 1.5">{{e.day}}<br>{{e.time}}</div>
-<div style="flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 1.35">{{e.what}}<div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; color: #18D4BF">{{e.etfs}}</div></div>
-<span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; color: {{e.color}}">{{e.impact}}</span>
+<div style="display: flex; gap: 12px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--line-row)">
+<div style="flex: 0 0 64px; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); line-height: 1.5">{{e.day}}<br>{{e.time}}</div>
+<div style="flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 1.35">{{e.what}}<div style="font-family: var(--font-mono); font-size: 10.5px; color: var(--color-info)">{{e.etfs}}</div></div>
+<span style="font-family: var(--font-mono); font-size: 10.5px; color: {{e.color}}">{{e.impact}}</span>
 </div>
 </sc-for>
 </div>
-<div style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 600">News that got through</h2>
+<div class="lm-card" style="flex: 1 1 300px">
+<h2 class="lm-title">News that got through</h2>
 <sc-for list="{{news}}" as="n" hint-placeholder-count="3">
-<div style="display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid #33283A">
-<div style="display: flex; flex-wrap: wrap; gap: 10px; font-family: 'Martian Mono', monospace; font-size: 10.5px; color: #A99BAC"><span>{{n.time}}</span><span style="color: {{up}}">{{n.match}}</span><span>{{n.etfs}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line-row)">
+<div style="display: flex; flex-wrap: wrap; gap: 10px; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)"><span>{{n.time}}</span><span style="color: {{up}}">{{n.match}}</span><span>{{n.etfs}}</span></div>
 <div style="font-size: 14px; line-height: 1.35">{{n.headline}}</div>
 </div>
 </sc-for>
@@ -226,95 +220,95 @@ td{padding:13px 12px 13px 0;border-top:1px solid #33283A;font-size:14px;white-sp
 </section>
 
 <section id="stats" style="display: flex; flex-wrap: wrap; gap: 20px">
-<div style="flex: 2 1 480px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 600">Daily profit and loss</h2>
+<div class="lm-card" style="flex: 2 1 480px">
+<h2 class="lm-title">Daily profit and loss</h2>
 <div role="img" aria-label="Sample chart: profit or loss for each of the last 20 trading days, 13 up and 7 down" style="display: flex; align-items: stretch; gap: 6px; height: 150px">
 <sc-for list="{{days}}" as="d" hint-placeholder-count="20">
 <div style="flex: 1 1 0; display: flex; flex-direction: column">
-<div style="flex: 1 1 0; display: flex; align-items: flex-end; border-bottom: 1px solid #54445A"><div style="width: 100%; height: {{d.upH}}; background: {{up}}; border-radius: 4px 4px 0 0"></div></div>
+<div style="flex: 1 1 0; display: flex; align-items: flex-end; border-bottom: 1px solid var(--line-strong)"><div style="width: 100%; height: {{d.upH}}; background: {{up}}; border-radius: 4px 4px 0 0"></div></div>
 <div style="flex: 1 1 0"><div style="width: 100%; height: {{d.downH}}; background: {{down}}; border-radius: 0 0 4px 4px"></div></div>
 </div>
 </sc-for>
 </div>
-<div style="display: flex; justify-content: space-between; font-family: 'Martian Mono', monospace; font-size: 10.5px; color: #A99BAC"><span>20 DAYS AGO</span><span>{{dayBest}}</span><span>{{dayWorst}}</span><span>TODAY</span></div>
+<div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)"><span>20 DAYS AGO</span><span>{{dayBest}}</span><span>{{dayWorst}}</span><span>TODAY</span></div>
 </div>
-<div style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 600">Profit by ETF</h2>
+<div class="lm-card" style="flex: 1 1 300px">
+<h2 class="lm-title">Profit by ETF</h2>
 <sc-for list="{{etfs}}" as="t" hint-placeholder-count="6">
 <div style="display: flex; align-items: center; gap: 12px">
-<span style="flex: 0 0 44px; font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 13px">{{t.etf}}</span>
-<div style="flex: 1 1 0; height: 12px; background: #251C27; border-radius: 4px; overflow: hidden"><div style="width: {{t.w}}; height: 100%; background: {{t.color}}"></div></div>
-<span style="flex: 0 0 64px; text-align: right; font-family: 'Martian Mono', monospace; font-size: 12px; color: {{t.color}}">{{t.net}}</span>
+<span style="flex: 0 0 44px; font-family: var(--font-mono); font-weight: 700; font-size: 13px">{{t.etf}}</span>
+<div style="flex: 1 1 0; height: 12px; background: var(--surface-track); border-radius: 4px; overflow: hidden"><div style="width: {{t.w}}; height: 100%; background: {{t.color}}"></div></div>
+<span style="flex: 0 0 64px; text-align: right; font-family: var(--font-mono); font-size: 12px; color: {{t.color}}">{{t.net}}</span>
 </div>
 </sc-for>
 </div>
 </section>
 
 <section style="display: flex; flex-wrap: wrap; gap: 20px">
-<div style="flex: 1 1 360px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 600">Is Claude earning its keep?</h2>
+<div class="lm-card" style="flex: 1 1 360px">
+<h2 class="lm-title">Is Claude earning its keep?</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 24px">
-<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #A99BAC; text-transform: uppercase">{{claudeL1}}</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: {{up}}">{{withClaude}}</div></div>
-<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #A99BAC; text-transform: uppercase">{{claudeL2}}</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: #18D4BF">{{rulesAlone}}</div></div>
-<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #A99BAC; text-transform: uppercase">{{claudeL3}}</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: #FFA60E">{{tokenCost}}</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div class="lm-label">{{claudeL1}}</div><div style="font-family: var(--font-mono); font-size: 24px; color: {{up}}">{{withClaude}}</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div class="lm-label">{{claudeL2}}</div><div style="font-family: var(--font-mono); font-size: 24px; color: var(--color-info)">{{rulesAlone}}</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div class="lm-label">{{claudeL3}}</div><div style="font-family: var(--font-mono); font-size: 24px; color: var(--color-warn)">{{tokenCost}}</div></div>
 </div>
 <svg viewBox="0 0 560 80" preserveAspectRatio="none" role="img" aria-label="Sample chart: the line with Claude ends slightly above the rules-alone line" style="width: 100%; height: 80px; display: {{claudeChartShow}}">
-<polyline fill="none" stroke="#18D4BF" stroke-width="2" stroke-dasharray="5 5" points="{{claudeLineB}}"></polyline>
+<polyline fill="none" stroke="var(--color-info)" stroke-width="2" stroke-dasharray="5 5" points="{{claudeLineB}}"></polyline>
 <polyline fill="none" stroke="{{up}}" stroke-width="3" points="{{claudeLineA}}"></polyline>
 </svg>
-<div style="font-size: 13px; color: #D9CFD6">{{claudeNote}}</div>
+<div style="font-size: 13px; color: var(--text-body)">{{claudeNote}}</div>
 </div>
-<div style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 600">How bets ended</h2>
+<div class="lm-card" style="flex: 1 1 300px">
+<h2 class="lm-title">How bets ended</h2>
 <sc-for list="{{exits}}" as="e" hint-placeholder-count="3">
 <div style="display: flex; flex-direction: column; gap: 8px">
-<div style="display: flex; justify-content: space-between; font-size: 14px"><span>{{e.label}}</span><span style="font-family: 'Martian Mono', monospace">{{e.count}}</span></div>
-<div style="height: 14px; border-radius: 3px; background: repeating-linear-gradient(90deg, #3A2D40 0 3px, transparent 3px 7px); height: 12px"><div style="width: {{e.w}}; height: 100%; border-radius: 3px; background: repeating-linear-gradient(90deg, {{e.color}} 0 3px, transparent 3px 7px)"></div></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span>{{e.label}}</span><span style="font-family: var(--font-mono)">{{e.count}}</span></div>
+<div class="lm-meter" style="height: 12px"><div class="lm-meter__fill" style="width: {{e.w}}; --meter-color: {{e.color}}"></div></div>
 </div>
 </sc-for>
-<div style="font-size: 13px; color: #D9CFD6">{{exitNote}}</div>
+<div style="font-size: 13px; color: var(--text-body)">{{exitNote}}</div>
 </div>
 </section>
 
-<section id="drivers" style="min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 600">What's moving our sectors</h2>
+<section class="lm-card" id="drivers">
+<h2 class="lm-title">What's moving our sectors</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 14px">
 <sc-for list="{{drivers}}" as="m" hint-placeholder-count="4">
-<div style="flex: 1 1 210px; min-width: 0; padding: 18px; border-radius: 16px; background: #1A141B; border: 1px solid #3A2D40; box-shadow: inset 0 1px 0 rgba(255,255,255,0.05); display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; justify-content: space-between; gap: 8px; font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #A99BAC; text-transform: uppercase"><span>{{m.label}}</span><span>{{m.etfs}}</span></div>
-<div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><span style="font-family: 'Martian Mono', monospace; font-size: 24px">{{m.value}}</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: {{m.color}}">{{m.change}}</span></div>
-<svg viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true" style="width: 100%; height: 40px; display: block"><polyline fill="none" stroke="#18D4BF" stroke-width="2" points="{{m.spark}}"></polyline></svg>
-<div style="font-size: 13px; color: #D9CFD6">{{m.note}}</div>
+<div class="lm-well" style="flex: 1 1 210px; gap: 10px">
+<div class="lm-label" style="display: flex; justify-content: space-between; gap: 8px"><span>{{m.label}}</span><span>{{m.etfs}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><span style="font-family: var(--font-mono); font-size: 24px">{{m.value}}</span><span style="font-family: var(--font-mono); font-size: 11px; color: {{m.color}}">{{m.change}}</span></div>
+<svg viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true" style="width: 100%; height: 40px; display: block"><polyline fill="none" stroke="var(--color-info)" stroke-width="2" points="{{m.spark}}"></polyline></svg>
+<div style="font-size: 13px; color: var(--text-body)">{{m.note}}</div>
 </div>
 </sc-for>
 </div>
-<div style="font-size: 13px; color: #A99BAC">{{driversNote}}</div>
+<div style="font-size: 13px; color: var(--text-muted)">{{driversNote}}</div>
 </section>
 
-<section id="settings" style="min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px; flex-direction: row; flex-wrap: wrap; gap: 32px; align-items: flex-end">
+<section class="lm-card" id="settings" style="flex-direction: row; flex-wrap: wrap; gap: 32px; align-items: flex-end">
 <sc-for list="{{limits}}" as="l" hint-placeholder-count="5">
 <div style="display: flex; flex-direction: column; gap: 8px">
-<div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #A99BAC; text-transform: uppercase">{{l.label}}</div>
-<div style="font-family: 'Martian Mono', monospace; font-size: 20px">{{l.value}}</div>
+<div class="lm-label">{{l.label}}</div>
+<div style="font-family: var(--font-mono); font-size: 20px">{{l.value}}</div>
 </div>
 </sc-for>
-<button onClick="{{editOpen}}" style="margin-left: auto; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: {{brand}}; color: #231B24; font-weight: 700; font-size: 14px">{{editLabel}}</button>
+<button onClick="{{editOpen}}" class="lm-btn lm-btn--primary" style="margin-left: auto">{{editLabel}}</button>
 </section>
 
-<section id="edit" style="display: {{formShow}}; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #2A2030 0%, #1C151D 100%); border: 1px solid #3A2D40; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); flex-direction: column; gap: 20px">
-<div style="display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0; font-size: 17px; font-weight: 600">Edit settings</h2><div style="font-size: 13px; color: #A99BAC">Changes apply to the next bet. Every change is saved to the history and sent to Telegram.</div></div>
+<section id="edit" class="lm-card" style="display: {{formShow}}; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px"><h2 class="lm-title">Edit settings</h2><div style="font-size: 13px; color: var(--text-muted)">Changes apply to the next bet. Every change is saved to the history and sent to Telegram.</div></div>
 <div style="display: flex; flex-wrap: wrap; gap: 20px">
 <sc-for list="{{fields}}" as="f" hint-placeholder-count="8">
 <label style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-<span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #A99BAC; text-transform: uppercase">{{f.label}}</span>
-<span style="display: flex; align-items: center; gap: 8px"><span style="font-family: 'Martian Mono', monospace; color: #A99BAC">{{f.prefix}}</span><input data-key="{{f.key}}" type="{{f.type}}" value="{{f.value}}" {{f.checked}} min="{{f.min}}" max="{{f.max}}" step="1" style="{{f.style}}"></span>
-<span style="font-size: 12px; color: #A99BAC">{{f.hint}}</span>
+<span class="lm-label">{{f.label}}</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="font-family: var(--font-mono); color: var(--text-muted)">{{f.prefix}}</span><input data-key="{{f.key}}" type="{{f.type}}" value="{{f.value}}" {{f.checked}} min="{{f.min}}" max="{{f.max}}" step="1" class="{{f.cls}}"></span>
+<span style="font-size: 12px; color: var(--text-muted)">{{f.hint}}</span>
 </label>
 </sc-for>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
-<button onClick="{{editSave}}" style="min-height: 44px; padding: 0 22px; border: 0; border-radius: 12px; background: {{brand}}; color: #231B24; font-weight: 700; font-size: 14px">Save changes</button>
-<button onClick="{{editCancel}}" style="min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid #4A3B50; background: transparent; color: #D9CFD6; font-weight: 600; font-size: 14px">Cancel</button>
+<button onClick="{{editSave}}" class="lm-btn lm-btn--primary">Save changes</button>
+<button onClick="{{editCancel}}" class="lm-btn">Cancel</button>
 <span style="font-size: 14px; color: {{formMsgColor}}">{{formMsg}}</span>
 </div>
 </section>
@@ -403,10 +397,10 @@ function editSave() {
 
 // Everything the template shows. Replace with fetch('/api/...') results later.
 function sampleVals() {
-const up = '#A3CD59';
-const down = '#F90078';
-const brand = '#FFE500'; // the logo's yellow: buttons and active states
-const quiet = '#D9CFD6';
+const up = 'var(--color-gain)';
+const down = 'var(--color-loss)';
+const brand = 'var(--color-action)';
+const quiet = 'var(--text-body)';
 const pl = (s) => (s.startsWith('-') ? down : up);
 const open = [
 { etf: 'JETS', name: 'Airlines', side: 'LONG', rule: 'Pullback', size: '$99.80', stop: '-3.5%', target: '+4%', day: '2 of 5', pl: '+$2.15' },
@@ -420,8 +414,8 @@ const closed = [
 ];
 const tab = state.tab;
 const bets = (tab === 'open' ? open : closed).map((b) => ({ ...b, sideColor: b.side === 'LONG' ? up : down, plColor: pl(b.pl), sellShow: 'none' }));
-const tabs = [['open', 'Open (2)'], ['closed', 'Closed (19)']].map(([id, label]) => ({ label, on: tab === id ? 'true' : 'false', bg: tab === id ? '#3A2D40' : 'transparent', fg: tab === id ? '#FFF6E3' : quiet, shadow: tab === id ? 'inset 0 1px 0 rgba(255,255,255,0.1)' : 'none', pick: () => setState({ tab: id }) }));
-const verdictLook = { OK: { bg: up, fg: '#231B24' }, REDUCE: { bg: '#FFA60E', fg: '#231B24' }, 'STAND ASIDE': { bg: down, fg: '#231B24' } };
+const tabs = [['open', 'Open (2)'], ['closed', 'Closed (19)']].map(([id, label]) => ({ label, on: tab === id ? 'true' : 'false', bg: tab === id ? 'var(--line-card)' : 'transparent', fg: tab === id ? 'var(--text)' : quiet, shadow: tab === id ? 'inset 0 1px 0 rgba(255,255,255,0.1)' : 'none', pick: () => setState({ tab: id }) }));
+const verdictLook = { OK: { bg: up, fg: 'var(--text-on-accent)' }, REDUCE: { bg: 'var(--color-warn)', fg: 'var(--text-on-accent)' }, 'STAND ASIDE': { bg: down, fg: 'var(--text-on-accent)' } };
 const brief = [
 { etf: 'JETS', verdict: 'OK', reason: 'Crude flat, no weather or labor flags.' },
 { etf: 'XLE', verdict: 'REDUCE', reason: 'OPEC meeting Thursday. Half size until then.' },
@@ -438,15 +432,15 @@ const rules = [
 const dayVals = [2.1, -3.4, 4.8, 1.2, -7.2, 3.3, 5.6, -1.8, 8.9, 2.4, -4.1, 0.9, 3.7, -2.6, 6.2, 1.5, -5.3, 4.4, -0.8, 6.4];
 const days = dayVals.map((v) => ({ upH: (v > 0 ? Math.round(v / 8.9 * 70) : 0) + 'px', downH: (v < 0 ? Math.round(-v / 8.9 * 70) : 0) + 'px' }));
 const etfs = [['JETS', 9.4], ['XLE', 6.2], ['ITB', 5.3], ['KRE', 3.1], ['XRT', 1.2], ['XOP', -2.1]].map(([etf, v]) => ({ etf, w: Math.round(Math.abs(v) / 9.4 * 100) + '%', color: v < 0 ? down : up, net: (v < 0 ? '-$' : '+$') + Math.abs(v).toFixed(2) }));
-const weeks = [['WK 1', 2], ['WK 2', 3], ['WK 3', 3], ['WK 4', 4]].map(([label, n], i) => ({ label, h: (n * 20) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : '#33273A' }));
+const weeks = [['WK 1', 2], ['WK 2', 3], ['WK 3', 3], ['WK 4', 4]].map(([label, n], i) => ({ label, h: (n * 20) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : 'var(--surface-raised)' }));
 const paused = state.paused;
 // From the Worker when served by it; a simple guess when opened as a plain file.
 const botStatus = state.botStatus || (paused ? 'paused' : 'running');
 return {
 up, down, brand, bets, tabs, brief, rules, days, etfs, weeks,
 subtitle: 'Monday, November 30. Market closed. This is a preview on sample data.', chip2: 'LONG ONLY', chip3: 'CLAUDE $1.12 OF $20', dataChip: 'SAMPLE DATA',
-paperBg: brand, paperFg: '#231B24', liveBg: 'transparent', liveFg: '#7D6E82', resetShow: 'none', resetKill: resetKill,
-ranges: ['1W', '1M', '3M', 'ALL'].map(function (r) { var on = state.range === r; return { label: r, on: on ? 'true' : 'false', bg: on ? brand : 'transparent', fg: on ? '#231B24' : '#D9CFD6', weight: on ? '700' : '400', pick: function () { setState({ range: r }); } }; }),
+paperBg: brand, paperFg: 'var(--text-on-accent)', liveBg: 'transparent', liveFg: 'var(--text-dim)', resetShow: 'none', resetKill: resetKill,
+ranges: ['1W', '1M', '3M', 'ALL'].map(function (r) { var on = state.range === r; return { label: r, on: on ? 'true' : 'false', pick: function () { setState({ range: r }); } }; }),
 editOpen: editOpen, editSave: editSave, editCancel: editCancel, editLabel: 'Edit settings', formShow: 'none', fields: [], formMsg: state.formMsg, formMsgColor: state.formOk ? up : down,
 // Sample values for the plain-file preview. Served by the Worker, liveVals() replaces all of these.
 todayColor: up, todayWhole: '+$6', todayCents: '.40', openChip: '2 BETS OPEN', todayLine: 'Enough for a taco. Not the drink.',
@@ -468,24 +462,24 @@ claudeNote: 'Net effect +$2.58 after cost. Too early to call: 19 trades.', exitN
 dayHead: tab === 'open' ? 'Day' : 'Exit',
 pauseLabel: paused ? 'Resume bot' : 'Pause bot',
 statusLabel: ({ off: 'SWITCHED OFF', kill_switch: 'KILL SWITCH TRIPPED', paused: 'PAUSED', running: 'RUNNING' })[botStatus],
-statusColor: botStatus === 'running' ? up : botStatus === 'off' ? '#FFA60E' : down,
+statusColor: botStatus === 'running' ? up : botStatus === 'off' ? 'var(--color-warn)' : down,
 togglePause: togglePause,
 kpis: [
 { label: 'Average win', value: '+$4.65', color: up },
 { label: 'Average loss', value: '-$4.67', color: down },
-{ label: 'Profit factor', value: '1.7', color: '#FFF6E3' },
+{ label: 'Profit factor', value: '1.7', color: 'var(--text)' },
 { label: 'Worst drop', value: '-$11.40', color: down }
 ],
 exits: [
 { label: 'Hit target', count: '9', w: '47%', color: up },
-{ label: 'Ran out of time (5 days)', count: '6', w: '32%', color: '#18D4BF' },
+{ label: 'Ran out of time (5 days)', count: '6', w: '32%', color: 'var(--color-info)' },
 { label: 'Hit stop', count: '4', w: '21%', color: down }
 ],
 events: [
 { day: 'TUE', time: '8:30', what: 'Inflation report (CPI)', etfs: 'ITB KRE', impact: 'HIGH', color: down },
-{ day: 'WED', time: '10:30', what: 'Weekly oil inventories', etfs: 'XLE XOP JETS', impact: 'MED', color: '#FFA60E' },
+{ day: 'WED', time: '10:30', what: 'Weekly oil inventories', etfs: 'XLE XOP JETS', impact: 'MED', color: 'var(--color-warn)' },
 { day: 'THU', time: 'All day', what: 'OPEC+ meeting', etfs: 'XLE XOP JETS', impact: 'HIGH', color: down },
-{ day: 'THU', time: '6:30', what: 'Delta investor update', etfs: 'JETS', impact: 'MED', color: '#FFA60E' }
+{ day: 'THU', time: '6:30', what: 'Delta investor update', etfs: 'JETS', impact: 'MED', color: 'var(--color-warn)' }
 ],
 news: [
 { time: '7:42 AM', match: 'OPEC+', etfs: 'XLE XOP JETS', headline: 'OPEC+ delegates signal no change to output ahead of Thursday meeting' },
@@ -512,7 +506,7 @@ limits: [
 // ---- Real data. Everything below reads /api/state; nothing here is made up. -------------------
 // Where there is no data yet, the page says so instead of showing a number.
 function liveVals(s, v) {
-  var up = v.up, down = v.down, quiet = '#D9CFD6', NA = '--';
+  var up = v.up, down = v.down, quiet = 'var(--text-body)', NA = '--';
   var usd = function (c) { return (c < 0 ? '-$' : '$') + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var signed = function (c) { return (c < 0 ? '-' : '+') + usd(Math.abs(c)); };
   var split = function (str) { var i = str.lastIndexOf('.'); return [str.slice(0, i), str.slice(i)]; };
@@ -582,7 +576,7 @@ function liveVals(s, v) {
   var why = { stop: 'Hit stop', bounce: 'Bounced back', time: 'Ran out of time', target: 'Hit target', manual: 'Sold by hand' };
   var reasons = ['bounce', 'time', 'stop', 'manual'].map(function (r) {
     var n = closed.filter(function (t) { return t.exit_reason === r; }).length;
-    return { label: why[r], count: String(n), w: (closed.length ? Math.round(n / closed.length * 100) : 0) + '%', color: r === 'stop' ? down : r === 'time' ? '#18D4BF' : up };
+    return { label: why[r], count: String(n), w: (closed.length ? Math.round(n / closed.length * 100) : 0) + '%', color: r === 'stop' ? down : r === 'time' ? 'var(--color-info)' : up };
   });
 
   var sleeves = set.sleeves || {};
@@ -605,13 +599,13 @@ function liveVals(s, v) {
       pl: isClosed ? signed(t.pnl_cents || 0) : openPnl(t) === null ? NA : signed(openPnl(t)),
       plColor: isClosed ? ((t.pnl_cents || 0) < 0 ? down : up) : openPnl(t) === null ? quiet : openPnl(t) < 0 ? down : up,
       sellShow: t.status === 'open' && !t.close_requested ? 'inline-block' : 'none', sellLabel: state.confirmSell === t.id ? 'Confirm sell' : 'Sell',
-      sellColor: state.confirmSell === t.id ? down : quiet, sell: function () { sell(t.id); } };
+      sellClass: state.confirmSell === t.id ? 'lm-btn--danger-quiet' : '', sell: function () { sell(t.id); } };
   };
   var tab = state.tab;
   var shown = (tab === 'open' ? open : closed.slice().reverse()).map(row);
   var tabs = [['open', 'Open (' + open.length + ')'], ['closed', 'Closed (' + closed.length + ')']].map(function (x) {
     var on = tab === x[0];
-    return { label: x[1], on: on ? 'true' : 'false', bg: on ? '#3A2D40' : 'transparent', fg: on ? '#FFF6E3' : quiet, shadow: on ? 'inset 0 1px 0 rgba(255,255,255,0.1)' : 'none', pick: function () { setState({ tab: x[0] }); } };
+    return { label: x[1], on: on ? 'true' : 'false', bg: on ? 'var(--line-card)' : 'transparent', fg: on ? 'var(--text)' : quiet, shadow: on ? 'inset 0 1px 0 rgba(255,255,255,0.1)' : 'none', pick: function () { setState({ tab: x[0] }); } };
   });
 
   // The bot's own log: what it did and why, newest first.
@@ -619,7 +613,7 @@ function liveVals(s, v) {
     daily_call: 'CALL', call_skipped: 'NO CALL', call_failed: 'CALL ERROR', calendar_refreshed: 'CALENDAR', calendar_failed: 'CAL ERROR',
     settings_changed: 'SETTINGS', close_requested: 'SELL', bet_waiting: 'APPROVE?', telegram_control_failed: 'TG ERROR',
     tick_failed: 'ERROR', news_failed: 'NEWS ERROR', order_failed: 'ORDER', stale_price: 'STALE', paused: 'PAUSED', resumed: 'RESUMED', keys_missing: 'NO KEYS', kill_switch_tripped: 'KILL SWITCH', kill_switch_reset: 'RESET' };
-  var tone = { info: { bg: '#33273A', fg: '#FFF6E3' }, warn: { bg: '#FFA60E', fg: '#231B24' }, error: { bg: down, fg: '#231B24' } };
+  var tone = { info: { bg: 'var(--surface-raised)', fg: 'var(--text)' }, warn: { bg: 'var(--color-warn)', fg: 'var(--text-on-accent)' }, error: { bg: down, fg: 'var(--text-on-accent)' } };
   var explain = function (e) {
     var dt = {};
     try { dt = JSON.parse(e.detail) || {}; } catch (err) { return e.detail || ''; }
@@ -646,7 +640,7 @@ function liveVals(s, v) {
   var cal = (s.calendar || []).slice(0, 6).map(function (e) {
     var dt = new Date(e.date + 'T12:00:00Z');
     return { day: dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).toUpperCase(), time: dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
-      what: e.label, etfs: e.detail || '', impact: e.kind === 'economic' ? 'MACRO' : 'EARNINGS', color: e.kind === 'economic' ? '#FFA60E' : '#18D4BF' };
+      what: e.label, etfs: e.detail || '', impact: e.kind === 'economic' ? 'MACRO' : 'EARNINGS', color: e.kind === 'economic' ? 'var(--color-warn)' : 'var(--color-info)' };
   });
   if (!cal.length) cal = [{ day: '', time: '', what: 'Nothing on the calendar yet. It fills in once the Finnhub and FRED keys are added.', etfs: '', impact: '', color: quiet }];
   var sc = s.score || {};
@@ -683,11 +677,11 @@ function liveVals(s, v) {
     ddWorst: 'WORST ' + (worst ? signed(-worst) : '$0.00'), ddArea: ddPts.join(' '),
     winRate: closed.length ? Math.round(wins.length / closed.length * 100) + '%' : NA,
     winOf: closed.length ? wins.length + ' of ' + closed.length + ' bets' : 'No closed bets yet',
-    weeks: weekWins.map(function (n, i) { return { label: i === 3 ? 'THIS WK' : (3 - i) + ' AGO', h: Math.max(4, Math.round(n / weekMax * 100)) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : '#33273A' }; }),
+    weeks: weekWins.map(function (n, i) { return { label: i === 3 ? 'THIS WK' : (3 - i) + ' AGO', h: Math.max(4, Math.round(n / weekMax * 100)) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : 'var(--surface-raised)' }; }),
     kpis: [
       { label: 'Average win', value: avgWin === null ? NA : signed(avgWin), color: avgWin === null ? quiet : up },
       { label: 'Average loss', value: avgLoss === null ? NA : signed(avgLoss), color: avgLoss === null ? quiet : down },
-      { label: 'Profit factor', value: grossLoss > 0 ? (grossWin / grossLoss).toFixed(1) : NA, color: '#FFF6E3' },
+      { label: 'Profit factor', value: grossLoss > 0 ? (grossWin / grossLoss).toFixed(1) : NA, color: 'var(--text)' },
       { label: 'Worst drop', value: worst ? signed(-worst) : NA, color: worst ? down : quiet }
     ],
     rules: [ruleCard('rule_c', 'Rule C: ETF dips'), ruleCard('news_bet', 'News bets (Claude)', s.claudeReady ? null : 'NO KEY')],
@@ -698,7 +692,7 @@ function liveVals(s, v) {
     floorLabel: 'Weekly loss limit', floorAmt: usd(Number(set.weekly_loss_limit_cents || 0)),
     subtitle: new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + '. Market ' + (s.marketOpen === true ? 'open' : s.marketOpen === false ? 'closed' : 'status unknown') + '.' + (s.lastTick ? ' Bot last checked in at ' + new Date(s.lastTick).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '.' : ''),
     chip2: 'LONG ONLY', chip3: 'CLAUDE ' + usd(Math.round(Number(sc.month_cost_cents || 0))) + ' OF ' + usd(Number(set.claude_budget_cents || 0)).replace('.00', ''),
-    dataChip: 'REAL DATA', paperBg: s.mode === 'live' ? 'transparent' : v.brand, paperFg: s.mode === 'live' ? '#7D6E82' : '#231B24', liveBg: s.mode === 'live' ? down : 'transparent', liveFg: s.mode === 'live' ? '#231B24' : '#7D6E82',
+    dataChip: 'REAL DATA', paperBg: s.mode === 'live' ? 'transparent' : v.brand, paperFg: s.mode === 'live' ? 'var(--text-dim)' : 'var(--text-on-accent)', liveBg: s.mode === 'live' ? down : 'transparent', liveFg: s.mode === 'live' ? 'var(--text-on-accent)' : 'var(--text-dim)',
     resetShow: s.killSwitchTripped ? 'block' : 'none',
     editLabel: state.editing ? 'Editing below' : 'Edit settings', formShow: state.editing ? 'flex' : 'none', formMsg: state.formMsg, formMsgColor: state.formOk ? up : down,
     fields: FORM.map(function (f) {
@@ -707,7 +701,7 @@ function liveVals(s, v) {
       return { key: f[0], label: f[1], hint: f[2], type: flag ? 'checkbox' : 'number', prefix: cents ? '$' : '',
         value: flag ? 'on' : val, checked: flag && val === true ? 'checked' : '',
         min: flag ? '' : (cents ? rule.min / 100 : rule.min), max: flag ? '' : (cents ? rule.max / 100 : rule.max),
-        style: flag ? 'width: 24px; height: 24px; accent-color: ' + v.brand : "width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; border: 1px solid #4A3B50; background: #120D13; color: #FFF6E3; font-family: 'Martian Mono', monospace; font-size: 16px" };
+        cls: flag ? 'lm-check' : 'lm-input' };
     }),
     briefTitle: 'Bot log', brief: log,
     events: cal,

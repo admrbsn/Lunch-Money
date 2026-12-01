@@ -176,6 +176,28 @@ Every position has a stop, a target, and a 5-day time limit. Thresholds are plac
 | `PLAN.md` | One-page plan summary |
 | `wrangler.jsonc` | Worker config: database, schedule, static files |
 
+## Deploying
+
+It runs at `https://lunch-money.admrbsn.workers.dev`, behind Cloudflare Access (only members of the Cloudflare account can open it).
+
+**Merging to `main` deploys it.** Cloudflare Workers Builds watches the repo and runs:
+
+```
+npx wrangler d1 migrations apply lunch-money --remote && npx wrangler deploy
+```
+
+So the database and the code always update together. Work happens on a branch, goes through a pull request, and ships when merged. `npx wrangler deploy` from a laptop still works but should be the exception.
+
+What lives where:
+
+| Thing | Where it is set | Changed by |
+|---|---|---|
+| `MODE`, `BOT_ENABLED`, `ALLOW_LIVE` | `wrangler.jsonc` | A pull request. Do not edit these in the Cloudflare dashboard: the next deploy overwrites them. |
+| API keys and tokens | Worker secrets | `npx wrangler secret put <NAME>`, or the dashboard. They survive every deploy. |
+| Limits and settings (max open, loss limits, pause) | The database | The dashboard, or a migration |
+
+Turning the bot on in production is a one-line pull request that sets `BOT_ENABLED` to `"true"`.
+
 ## Secrets
 
 Never commit keys, and never paste them into chat or issues.

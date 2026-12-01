@@ -371,7 +371,8 @@ function loadState() {
   fetch('/api/state')
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
     .then(function (s) { live = true; setState({ paused: s.paused, botStatus: s.status, live: s }); })
-    .catch(function () {});
+    // No bot to ask (the page was opened as a plain file, or the request failed): show the sample preview, once.
+    .catch(function () { if (!drawn) render(); });
 }
 function togglePause() {
   var next = !state.paused;
@@ -787,8 +788,9 @@ function fill(str, scope) {
     .replace(/onClick="\{\{\s*([\w.]+)\s*\}\}"/g, function (_, p) { handlers.push(look(scope, p)); return 'data-h="' + (handlers.length - 1) + '"'; })
     .replace(/\{\{\s*([\w.$]+)\s*\}\}/g, function (_, p) { var v = look(scope, p); return v == null ? '' : esc(v); });
 }
-var modalWasOpen = false;
+var modalWasOpen = false, drawn = false;
 function render() {
+  drawn = true;
   var v = vals();
   handlers = [];
   var html = document.getElementById('tpl').textContent.replace(
@@ -826,7 +828,10 @@ document.getElementById('root').addEventListener('click', function (e) {
   var el = e.target.closest('[data-h]');
   if (el && handlers[el.dataset.h]) handlers[el.dataset.h]();
 });
-render();
+// Served by the bot, wait for the real numbers before drawing anything: drawing the sample first made
+// sample figures flash on every refresh. Opened as a plain file, there is nothing to wait for.
+if (location.protocol === 'file:') render();
+else document.getElementById('root').innerHTML = '<p role="status" class="lm-meta" style="padding: 24px">Loading the dashboard.</p>';
 loadState();
 setInterval(loadState, 60000); // keep the page current without a reload
 </script>

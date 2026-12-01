@@ -1,0 +1,8 @@
+# Copy to .dev.vars for local dev (gitignored). In production use: wrangler secret put <NAME>
+ALPACA_KEY_ID=
+ALPACA_SECRET_KEY=
+ALPACA_PAPER=true
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+# Optional
+ANTHROPIC_API_KEY=

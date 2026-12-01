@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "updated": "2026-11-30",
+  "notes": "Starter watchlist. 'bias' is the usual first reaction, used as a hint for scoring, never as a trade trigger. Tune by results: cut phrases that fire often and never matter.",
+  "matching": {
+    "case_insensitive": true,
+    "whole_phrase": true,
+    "require_pair": true,
+    "pair_explained": "A headline counts only if it matches a rule phrase AND one of the group's context terms, company names, or tickers. Rules marked standalone skip this.",
+    "dedupe_window_hours": 12,
+    "max_alerts_per_day": 12,
+    "max_brief_items_per_day": 10
+  },
+  "tiers": {
+    "alert": "Send to Telegram right away, then score",
+    "brief": "Hold for the daily pre-market brief only"
+  },
+  "mute": [
+    "price target", "stocks to watch", "top picks", "should you buy", "best stocks",
+    "analyst rating", "reiterates", "initiates coverage", "maintains rating",
+    "motley fool", "zacks rank", "options activity", "unusual options",
+    "stock moves", "why shares are", "shares are trading", "movers",
+    "sponsored", "press release distribution", "dividend declaration",
+    "technical analysis", "elliott wave", "crypto", "bitcoin"
+  ],
+  "groups": [
+    {
+      "id": "oil",
+      "etfs": ["XLE", "XOP", "JETS"],
+      "context_terms": ["oil", "crude", "barrel", "petroleum", "gasoline", "diesel", "energy", "refinery", "refiner", "WTI", "Brent"],
+      "companies": {"XOM": ["Exxon", "ExxonMobil"], "CVX": ["Chevron"], "COP": ["ConocoPhillips"], "VLO": ["Valero"], "MPC": ["Marathon Petroleum"], "PSX": ["Phillips 66"]},
+      "rules": [
+        {"tier": "alert", "standalone": true, "phrases": ["OPEC", "OPEC+"], "bias": {}, "note": "Direction depends on the decision; score the headline"},
+        {"tier": "alert", "phrases": ["production cut", "output cut", "extends cuts", "deepens cuts", "supply cut"], "bias": {"XLE": "up", "XOP": "up", "JETS": "down"}},
+        {"tier": "alert", "phrases": ["output hike", "production increase", "raises output", "unwinds cuts", "boost supply"], "bias": {"XLE": "down", "XOP": "down", "JETS": "up"}},
+        {"tier": "alert", "standalone": true, "phrases": ["Strait of Hormuz", "Red Sea shipping", "tanker attack", "tanker seized"], "bias": {"XLE": "up", "XOP": "up", "JETS": "down"}},
+        {"tier": "alert", "phrases": ["sanctions", "embargo", "price cap", "export ban"], "bias": {"XLE": "up", "XOP": "up", "JETS": "down"}},
+        {"tier": "alert", "phrases": ["sanctions relief", "sanctions eased", "ceasefire", "peace deal"], "bias": {"XLE": "down", "XOP": "down", "JETS": "up"}},
+        {"tier": "alert", "phrases": ["refinery outage", "refinery fire", "refinery explosion", "refinery shutdown", "pipeline shutdown", "pipeline leak", "pipeline attack"], "bias": {"XLE": "mixed", "XOP": "mixed", "JETS": "down"}, "note": "Fuel prices up; crude can dip"},
+        {"tier": "alert", "phrases": ["hurricane", "tropical storm"], "extra_context": ["Gulf", "Gulf Coast", "offshore", "Louisiana", "Texas"], "bias": {"XLE": "mixed", "XOP": "up", "JETS": "down"}},
+        {"tier": "alert", "phrases": ["strategic petroleum reserve", "SPR release", "SPR refill", "emergency reserve"], "bias": {}},
+        {"tier": "alert", "phrases": ["oil plunges", "oil surges", "crude plunges", "crude surges", "oil slumps", "oil spikes", "oil tumbles", "oil jumps"], "bias": {}, "note": "Cross-check against the price alert before trusting the headline"},
+        {"tier": "brief", "phrases": ["crude inventories", "crude stockpiles", "inventory draw", "inventory build", "gasoline stocks", "distillate stocks", "API inventory"], "bias": {}},
+        {"tier": "brief", "phrases": ["rig count", "Baker Hughes", "shale output", "Permian", "US production record"], "bias": {}},
+        {"tier": "brief", "phrases": ["demand forecast", "demand outlook", "oil market report", "supply surplus", "supply deficit", "glut"], "bias": {}},
+        {"tier": "brief", "phrases": ["crack spread", "refining margin", "jet fuel price"], "bias": {}},
+        {"tier": "brief", "phrases": ["China demand", "China imports", "China stimulus"], "bias": {"XLE": "up", "XOP": "up"}}
+      ]
+    },
+    {
+      "id": "airlines",
+      "etfs": ["JETS"],
+      "context_terms": ["airline", "airlines", "carrier", "flight", "flights", "air travel", "aviation", "airport", "passengers"],
+      "companies": {"DAL": ["Delta Air Lines", "Delta"], "UAL": ["United Airlines"], "AAL": ["American Airlines"], "LUV": ["Southwest Airlines", "Southwest"], "ALK": ["Alaska Air", "Alaska Airlines"], "JBLU": ["JetBlue"]},
+      "rules": [
+        {"tier": "alert", "phrases": ["ground stop", "grounding", "grounded", "nationwide outage", "system outage", "IT outage", "flights halted"], "bias": {"JETS": "down"}},
+        {"tier": "alert", "phrases": ["FAA order", "FAA cuts flights", "air traffic control shortage", "controller shortage", "airspace closed", "airspace closure"], "bias": {"JETS": "down"}},
+        {"tier": "alert", "phrases": ["pilot strike", "strike vote", "strike authorization", "flight attendants strike", "walkout", "tentative agreement", "contract ratified"], "bias": {}, "note": "Strike risk down; deal reached is relief but raises costs"},
+        {"tier": "alert", "phrases": ["crash", "emergency landing", "safety directive", "airworthiness directive", "fleet inspection"], "bias": {"JETS": "down"}},
+        {"tier": "alert", "phrases": ["government shutdown"], "bias": {"JETS": "down"}},
+        {"tier": "alert", "phrases": ["winter storm", "blizzard", "mass cancellations", "thousands of flights canceled", "thousands of flights cancelled"], "bias": {"JETS": "down"}},
+        {"tier": "alert", "phrases": ["merger", "acquisition", "takeover bid", "Chapter 11", "bankruptcy", "ceases operations"], "bias": {}},
+        {"tier": "alert", "phrases": ["cuts guidance", "lowers outlook", "profit warning", "raises guidance", "raises outlook", "investor day"], "bias": {}},
+        {"tier": "alert", "phrases": ["travel ban", "travel advisory", "outbreak", "pandemic"], "bias": {"JETS": "down"}},
+        {"tier": "brief", "phrases": ["TSA record", "record passengers", "checkpoint volume", "busiest travel day", "holiday travel forecast"], "bias": {"JETS": "up"}},
+        {"tier": "brief", "phrases": ["capacity cut", "trims capacity", "cuts flights", "adds capacity", "capacity growth"], "bias": {}, "note": "Industry capacity cuts usually help fares"},
+        {"tier": "brief", "phrases": ["fares", "airfare", "unit revenue", "premium demand", "corporate travel", "booking trends", "load factor"], "bias": {}},
+        {"tier": "brief", "phrases": ["Boeing deliveries", "Airbus deliveries", "delivery delays", "engine shortage"], "bias": {}},
+        {"tier": "brief", "phrases": ["fuel hedge", "jet fuel costs", "fuel surcharge"], "bias": {}}
+      ]
+    },
+    {
+      "id": "rates",
+      "etfs": ["ITB", "KRE"],
+      "context_terms": ["Fed", "Federal Reserve", "interest rate", "rates", "yield", "Treasury", "mortgage", "housing", "homebuilder", "home builder", "bank", "banks", "lender", "inflation"],
+      "companies": {"DHI": ["D.R. Horton", "DR Horton"], "LEN": ["Lennar"], "PHM": ["PulteGroup"], "TOL": ["Toll Brothers"], "NVR": ["NVR Inc"]},
+      "rules": [
+        {"tier": "alert", "standalone": true, "phrases": ["FOMC", "Fed decision", "Fed holds", "Fed cuts", "Fed raises", "Fed chair"], "bias": {}},
+        {"tier": "alert", "phrases": ["rate cut", "cuts rates", "dovish", "easing"], "bias": {"ITB": "up", "KRE": "mixed"}},
+        {"tier": "alert", "phrases": ["rate hike", "raises rates", "hawkish", "higher for longer"], "bias": {"ITB": "down", "KRE": "mixed"}},
+        {"tier": "alert", "phrases": ["hotter than expected", "inflation accelerates", "CPI rises more", "yields surge", "yields jump"], "bias": {"ITB": "down", "KRE": "down"}},
+        {"tier": "alert", "phrases": ["cooler than expected", "inflation cools", "CPI falls", "yields plunge", "yields tumble"], "bias": {"ITB": "up", "KRE": "up"}},
+        {"tier": "alert", "standalone": true, "phrases": ["bank failure", "bank collapses", "FDIC seizes", "bank run", "deposit flight"], "bias": {"KRE": "down"}},
+        {"tier": "alert", "phrases": ["Treasury auction weak", "weak auction", "debt ceiling", "credit rating downgrade", "US downgrade"], "bias": {"ITB": "down", "KRE": "down"}},
+        {"tier": "alert", "phrases": ["cuts guidance", "lowers outlook", "orders fall", "cancellations rise", "raises guidance"], "bias": {}},
+        {"tier": "brief", "phrases": ["CPI", "PCE", "PPI", "payrolls", "jobs report", "unemployment rate", "jobless claims"], "bias": {}},
+        {"tier": "brief", "phrases": ["10-year yield", "mortgage rates", "30-year mortgage", "mortgage applications", "refinancing"], "bias": {}},
+        {"tier": "brief", "phrases": ["housing starts", "building permits", "new home sales", "pending home sales", "existing home sales", "builder confidence", "home prices", "housing inventory"], "bias": {}},
+        {"tier": "brief", "phrases": ["lumber prices", "construction costs", "incentives", "price cuts", "buydowns"], "bias": {}},
+        {"tier": "brief", "phrases": ["commercial real estate", "office loans", "loan losses", "charge-offs", "net interest margin", "deposit costs", "stress test", "capital rules"], "bias": {}},
+        {"tier": "brief", "phrases": ["bank merger", "regional bank deal"], "bias": {"KRE": "up"}}
+      ]
+    },
+    {
+      "id": "consumer",
+      "etfs": ["XRT"],
+      "context_terms": ["retail", "retailer", "retailers", "shoppers", "consumer", "consumers", "stores", "spending"],
+      "companies": {"WMT": ["Walmart"], "TGT": ["Target Corp", "Target's"], "COST": ["Costco"], "HD": ["Home Depot"], "BBY": ["Best Buy"]},
+      "rules": [
+        {"tier": "alert", "phrases": ["tariff", "tariffs", "import duties", "trade deal", "trade truce"], "bias": {"XRT": "mixed"}, "note": "New tariffs down, relief up"},
+        {"tier": "alert", "phrases": ["port strike", "dockworkers strike", "supply chain disruption", "shipping disruption"], "bias": {"XRT": "down"}},
+        {"tier": "alert", "phrases": ["cuts guidance", "lowers outlook", "profit warning", "raises guidance", "raises outlook"], "bias": {}},
+        {"tier": "alert", "phrases": ["store closures", "Chapter 11", "bankruptcy", "liquidation"], "bias": {}},
+        {"tier": "alert", "phrases": ["stimulus checks", "tax rebate", "tax refunds"], "bias": {"XRT": "up"}},
+        {"tier": "brief", "phrases": ["retail sales", "consumer sentiment", "consumer confidence", "consumer spending", "personal income"], "bias": {}},
+        {"tier": "brief", "phrases": ["same-store sales", "comparable sales", "foot traffic", "holiday sales", "Black Friday", "Cyber Monday", "back-to-school"], "bias": {}},
+        {"tier": "brief", "phrases": ["inventory glut", "markdowns", "discounting", "shrink", "margin pressure"], "bias": {"XRT": "down"}},
+        {"tier": "brief", "phrases": ["credit card delinquencies", "buy now pay later", "consumer debt", "student loan payments", "gas prices"], "bias": {}}
+      ]
+    },
+    {
+      "id": "macro",
+      "etfs": ["JETS", "XLE", "XOP", "ITB", "KRE", "XRT"],
+      "context_terms": [],
+      "companies": {},
+      "rules": [
+        {"tier": "alert", "standalone": true, "phrases": ["trading halted", "circuit breaker", "market-wide halt", "flash crash"], "bias": {}, "note": "Pause new entries until reviewed"},
+        {"tier": "alert", "standalone": true, "phrases": ["declares war", "invasion", "missile strike", "military strike", "state of emergency"], "bias": {"JETS": "down", "XLE": "up", "XOP": "up"}},
+        {"tier": "brief", "standalone": true, "phrases": ["recession", "GDP contracts", "GDP growth", "soft landing", "VIX spikes"], "bias": {}}
+      ]
+    }
+  ]
+}

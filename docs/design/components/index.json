@@ -110,6 +110,17 @@
       ]
     },
     {
+      "id": "loader",
+      "name": "Loader",
+      "status": "proposed",
+      "summary": "A pixel loading bar, centered on the page, shown while the first numbers arrive.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/loader.md",
+      "related": [
+        "stat"
+      ]
+    },
+    {
       "id": "meter",
       "name": "Meter",
       "status": "beta",

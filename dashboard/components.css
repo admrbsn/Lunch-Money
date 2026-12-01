@@ -136,3 +136,17 @@ html:has(.lm-modal[open]) { overflow: hidden; }
   .lm-span-3 { grid-column: span 3; }
   .lm-span-4 { grid-column: span 4; }
 }
+
+/* loader: docs/design/components/loader.md */
+/* A pixel loading bar, centered on the page: an outlined box that fills with blocks, one step at a time. */
+.lm-loader { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.lm-loader__bar { width: min(320px, 70vw); height: 28px; box-sizing: border-box; padding: 4px; border: 2px solid var(--text-muted); }
+.lm-loader__fill {
+  height: 100%; width: 100%;
+  /* 16 blocks with a gap after each. */
+  background: repeating-linear-gradient(90deg, var(--color-action) 0 calc(6.25% - 3px), transparent calc(6.25% - 3px) 6.25%);
+  clip-path: inset(0 100% 0 0); animation: lm-loader-fill 1000ms steps(16) forwards;
+}
+.lm-loader__text { font-family: var(--font-stat); font-size: 20px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-action); }
+@keyframes lm-loader-fill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .lm-loader__fill { animation: none; clip-path: none; } }

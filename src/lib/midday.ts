@@ -3,8 +3,10 @@
 // Every five minutes the bot checks the watched stocks for three things:
 //   - a new alert-level headline
 //   - a sudden move (2% or more inside about 15 minutes)
-//   - a big move on the day (4% or more) in a stock Claude has not looked at today
-// Any of them starts a look: up to three stocks, the same context packet as the morning, one request to Claude.
+//   - a big move on the day (4% or more than the S&P 500's own move) in a stock Claude has not looked at today
+// A headline or a sudden move starts a look at once. A big move waits until 45 minutes after the last look,
+// and whatever else crossed the line in the meantime goes into the same look.
+// A look is: up to three stocks, the same context packet as the morning, one request to Claude.
 //
 // A trigger never buys anything by itself. It only decides when Claude is asked. Looks are capped per day
 // (3 unless changed), and a trigger that arrives after the cap is logged, not looked at, so the
@@ -24,7 +26,12 @@ export const MIDDAY = {
   /** An anchor older than this is too old to call a move sudden. */
   anchorMaxMinutes: 40,
   suddenPct: 0.02,
+  /** Measured against the S&P 500's move today, so a stock rising with the whole market does not count. */
   bigMovePct: 0.04,
+  /** A big move on its own waits this long after the last look. Headlines and sudden moves do not wait. */
+  bigMoveGapMinutes: 45,
+  /** This many of the day's looks are kept for headlines and sudden moves. Big moves cannot use them. */
+  keptForUrgent: 2,
   /** Stocks per look. */
   perLook: 3,
   /** No new looks after 3:30 PM Eastern: too little time left to act. */
@@ -52,6 +59,8 @@ export interface MiddayState {
   /** Stocks that have already set off a trigger today. Each sets one off once. */
   flagged: string[];
   anchor?: { at: number; prices: Record<string, number> };
+  /** When the last look started, in milliseconds. */
+  lastLookAt?: number;
   look?: Look;
 }
 
@@ -64,7 +73,7 @@ export async function runMidday(c: CallCtx): Promise<void> {
   const morning = c.settings.call as CallState | undefined;
   if (morning?.date !== today || morning.step !== "done") return; // the morning call goes first
   if (!c.anthropicKey || (c.settings.sleeves as Record<string, boolean> | undefined)?.news_bet !== true) return;
-  const cap = Number(c.settings.midday_looks_per_day ?? 3);
+  const cap = Number(c.settings.midday_looks_per_day ?? 5);
   if (cap <= 0) return;
 
   let st = c.settings.midday as MiddayState | undefined;
@@ -100,8 +109,16 @@ export async function runMidday(c: CallCtx): Promise<void> {
   const { results: seen } = await c.db.prepare("SELECT DISTINCT symbol FROM calls WHERE for_date = ?").bind(today).all<{ symbol: string }>();
   const viewed = new Set(seen.map((r) => r.symbol));
   const anchorAge = st.anchor ? (c.now.getTime() - st.anchor.at) / 60_000 : Infinity;
+  // The S&P 500's own move today. Without it, a big move is measured from zero, as before.
+  let marketMove = 0;
+  try {
+    const spy = freshPrice(c, (await c.broker.latestPrices(["SPY"])).SPY);
+    if (spy?.prevClose) marketMove = spy.price / spy.prevClose - 1;
+  } catch {
+    // Carry on without it.
+  }
   const fresh: Record<string, number> = {};
-  const found: (Candidate & { score: number })[] = [];
+  const found: (Candidate & { score: number; urgent: boolean })[] = [];
   for (const symbol of WATCHED) {
     const p = freshPrice(c, prices[symbol]);
     if (!p) continue;
@@ -115,14 +132,21 @@ export async function runMidday(c: CallCtx): Promise<void> {
     const headline = news.get(symbol);
     if (headline) (why.push(headline), (score += 3));
     if (Math.abs(sudden) >= MIDDAY.suddenPct) (why.push(`${pct(sudden)} in the last ${Math.round(anchorAge)} minutes`), (score += 2 + Math.min(2, Math.abs(sudden) / MIDDAY.suddenPct)));
-    if (move !== null && Math.abs(move) >= MIDDAY.bigMovePct && !viewed.has(symbol)) (why.push("a big move not looked at yet today"), (score += 1 + Math.min(2, Math.abs(move) / MIDDAY.bigMovePct)));
+    const urgent = why.length > 0;
+    const excess = move === null ? 0 : move - marketMove;
+    if (Math.abs(excess) >= MIDDAY.bigMovePct && !viewed.has(symbol)) (why.push(`a big move not looked at yet today, ${pct(excess)} against the S&P 500`), (score += 1 + Math.min(2, Math.abs(excess) / MIDDAY.bigMovePct)));
     if (why.length === 0) continue;
     if (move !== null) why.push(`${pct(move)} today`);
-    found.push({ symbol, price: p.price, why: why.join("; "), score });
+    found.push({ symbol, price: p.price, why: why.join("; "), score, urgent });
   }
   if (anchorAge >= MIDDAY.anchorMinutes) st.anchor = { at: c.now.getTime(), prices: fresh };
 
   if (found.length === 0) return save(c, st);
+
+  // Big moves on their own are not urgent: hold them until the gap since the last look has passed.
+  // They are not marked as used, so they come back at the next check, together with anything new.
+  const sinceLook = st.lastLookAt ? (c.now.getTime() - st.lastLookAt) / 60_000 : Infinity;
+  if (sinceLook < MIDDAY.bigMoveGapMinutes && !found.some((x) => x.urgent)) return save(c, st);
 
   found.sort((a, b) => b.score - a.score);
   const chosen = found.slice(0, MIDDAY.perLook).map(({ symbol, price, why }) => ({ symbol, price, why }));
@@ -131,8 +155,11 @@ export async function runMidday(c: CallCtx): Promise<void> {
 
   // Reasons not to look. Each is logged with what set it off, so the triggers can be tuned later.
   const budget = Number(c.settings.claude_budget_cents ?? 500);
+  // Big moves may not use the last looks of the day: those are kept for a headline or a sudden move.
+  const kept = Math.min(MIDDAY.keptForUrgent, cap - 1);
   const blocked =
     st.used >= cap ? `today's ${cap} midday looks are used up`
+    : !found.some((x) => x.urgent) && st.used >= cap - kept ? `the last ${kept} of today's ${cap} looks are kept for headlines and sudden moves`
     : (await betsLeft(c)) <= 0 ? "no news bets left today"
     : (await monthSpendCents(c.db, today)) >= budget ? "this month's Claude budget is used up"
     : null;
@@ -143,6 +170,7 @@ export async function runMidday(c: CallCtx): Promise<void> {
   }
 
   st.used++;
+  st.lastLookAt = c.now.getTime();
   st.look = { n: st.used, reason, candidates: chosen, packets: [], next: 0, attempts: 0, market: await marketLines(c) };
   await logEvent(c.db, "info", "look_started", { text: `Midday look ${st.used} of ${cap} at ${clock(et.minutes)} ET: ${reason}` });
   await save(c, st);

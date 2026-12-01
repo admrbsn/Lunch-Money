@@ -65,7 +65,8 @@ describe("midday looks", () => {
       env.DB.prepare("DELETE FROM calls"), env.DB.prepare("DELETE FROM looks"), env.DB.prepare("DELETE FROM call_days"),
       env.DB.prepare("DELETE FROM settings WHERE key IN ('midday', 'pending_bets')"),
       env.DB.prepare("UPDATE settings SET value = 'false' WHERE key IN ('paused', 'kill_switch_tripped', 'approve_news_bets')"),
-      env.DB.prepare("UPDATE settings SET value = '3' WHERE key IN ('midday_looks_per_day', 'news_bets_per_day')"),
+      env.DB.prepare("UPDATE settings SET value = '3' WHERE key = 'news_bets_per_day'"),
+      env.DB.prepare("UPDATE settings SET value = '5' WHERE key = 'midday_looks_per_day'"),
     ]);
     await setStatus(env.DB, "call", { date: TODAY, step: "done", candidates: [], packets: [], next: 0, attempts: 0 });
   });
@@ -105,7 +106,7 @@ describe("midday looks", () => {
     expect(look?.look).toBe(1);
     expect(look?.picks).toBeNull();
     expect(look?.cost_cents).toBeGreaterThan(0);
-    expect(said.at(-1)!.text).toContain("MIDDAY LOOK 1 OF 3");
+    expect(said.at(-1)!.text).toContain("MIDDAY LOOK 1 OF 5");
     expect(said.at(-1)!.text).toContain("no bet");
     expect((await state()).look).toBeUndefined();
 
@@ -138,7 +139,62 @@ describe("midday looks", () => {
     await env.DB.prepare("DELETE FROM settings WHERE key = 'midday'").run();
     px = { XOM: 105 }; // already up 5% at the first check: no anchor yet, so it is a big move, not a sudden one
     await tick(10);
-    expect((await state()).look?.reason).toBe("XOM (a big move not looked at yet today; +5.0% today)");
+    expect((await state()).look?.reason).toBe("XOM (a big move not looked at yet today, +5.0% against the S&P 500; +5.0% today)");
+  });
+
+  it("measures a big move against the market, so a stock rising with everything else does not count", async () => {
+    px = { SPY: 102, XOM: 105 }; // up 5%, but only 3% more than the market
+    await tick(0);
+    expect((await state()).look).toBeUndefined();
+
+    await env.DB.prepare("DELETE FROM settings WHERE key = 'midday'").run();
+    px = { SPY: 102, XOM: 106.5 };
+    await tick(5);
+    expect((await state()).look?.reason).toBe("XOM (a big move not looked at yet today, +4.5% against the S&P 500; +6.5% today)");
+  });
+
+  it("holds a big move until 45 minutes after the last look, then takes everything that crossed in one look", async () => {
+    await setStatus(env.DB, "midday", { date: TODAY, used: 1, missed: 0, seenHeadline: 0, flagged: [], lastLookAt: at(0).getTime() });
+    px = { XOM: 105, DAL: 95 };
+    await tick(5);
+    let st = await state();
+    expect(st.look).toBeUndefined();
+    expect(st.used).toBe(1);
+    expect(st.missed).toBe(0);
+    expect(st.flagged).toEqual([]); // held, not used up
+
+    await tick(40);
+    expect((await state()).look).toBeUndefined();
+    await tick(45);
+    st = await state();
+    expect(st.look?.candidates.map((x) => x.symbol).sort()).toEqual(["DAL", "XOM"]);
+    expect(st.used).toBe(2);
+  });
+
+  it("keeps the last two looks for headlines and sudden moves", async () => {
+    await env.DB.prepare("UPDATE settings SET value = '5' WHERE key = 'midday_looks_per_day'").run();
+    // Three looks used, long enough ago that the gap has passed.
+    await setStatus(env.DB, "midday", { date: TODAY, used: 3, missed: 0, seenHeadline: 0, flagged: [], lastLookAt: at(0).getTime() - 3_600_000 });
+    px = { XOM: 105 };
+    await tick(0); // a big move on its own: not allowed to use look 4
+    let st = await state();
+    expect(st.look).toBeUndefined();
+    expect(st.used).toBe(3);
+    expect((await events("look_skipped"))[0]).toContain("the last 2 of today's 5 looks are kept for headlines and sudden moves");
+
+    px = { XOM: 105, AMD: 103 };
+    await tick(5); // AMD moved 3% in five minutes: that is what the kept looks are for
+    st = await state();
+    expect(st.look?.candidates.map((x) => x.symbol)).toEqual(["AMD"]);
+    expect(st.used).toBe(4);
+  });
+
+  it("does not make a headline or a sudden move wait", async () => {
+    await setStatus(env.DB, "midday", { date: TODAY, used: 1, missed: 0, seenHeadline: 0, flagged: [], lastLookAt: at(0).getTime(), anchor: { at: at(0).getTime(), prices: { AMD: 100 } } });
+    px = { AMD: 103, XOM: 105 };
+    await tick(5);
+    // AMD moved suddenly, so the look starts now, and the waiting big move rides along.
+    expect((await state()).look?.candidates.map((x) => x.symbol)).toEqual(["AMD", "XOM"]);
   });
 
   it("takes at most three stocks a look, the strongest first", async () => {
@@ -172,7 +228,7 @@ describe("midday looks", () => {
     await tick(0);
     expect(await state()).toBeUndefined();
 
-    await env.DB.prepare("UPDATE settings SET value = '3' WHERE key = 'midday_looks_per_day'").run();
+    await env.DB.prepare("UPDATE settings SET value = '5' WHERE key = 'midday_looks_per_day'").run();
     await runMidday(await ctx(new Date(Date.UTC(2026, 11, 1, 20, 35)))); // 3:35 PM Eastern
     expect(await state()).toBeUndefined();
     expect(MIDDAY.lastMinute).toBe(930);

@@ -92,6 +92,22 @@ Every view is recorded, picked or not, so the score answers two questions: do th
 
 Guardrails on Claude itself: it only sees the packet (no account details, no keys), its answer must fit a fixed form, anything malformed becomes "no bet", and a monthly spending guard (`claude_budget_cents`, default $20) stops the calls when reached. One call costs a few cents. Rule C and news bets each have their own daily allowance (3 a day each), with at most 10 positions open in total.
 
+#### Midday looks
+
+After the morning call, the bot keeps watching. Every five minutes it checks the 151 watched stocks for three things (`src/lib/midday.ts`):
+
+- a new alert-level headline
+- a sudden move: 2% or more inside about 15 minutes
+- a big move on the day (4% or more) in a stock Claude has not looked at yet
+
+Any of them starts a look: up to three stocks, the same context packet as the morning, one request to Claude, told what set it off. Picks pass the same guardrails and count against the same daily news-bet limit.
+
+A trigger never buys anything by itself. It only decides when Claude is asked. Looks are capped at 3 a day (`midday_looks_per_day`, 0 to 5, on the settings form). A trigger that arrives after the cap is written to the bot log as "not looked at" with what set it off, so the triggers can be tuned from what they would have caught. Each stock sets off one trigger a day, and no look starts after 3:30 PM Eastern.
+
+#### Chart readings
+
+Each packet carries a few textbook chart readings by name (`src/lib/technicals.ts`): the 50 and 200-day moving averages and any golden or death cross, RSI, Bollinger Bands, MACD, 20-day breakout levels (Donchian channel), and the 52-week range. Claude may cite them. It is told they describe where the price sits and are not forecasts, because rules built on signals like these mostly failed our own backtests, and that the stock's own history after similar moves outranks a textbook reading.
+
 The one known gap between paper and the backtest: the backtest buys at the open, the bot buys about 15 minutes later.
 
 ## Controlling it from Telegram
@@ -132,7 +148,7 @@ One Cloudflare Worker does everything, on the free plan.
 | D1 database | Settings, trades, calls and their scores, headlines, calendar, events |
 | Dashboard | Static page served by the Worker, behind Cloudflare Access |
 | Alpaca | Broker (paper and live), prices, orders, news |
-| Claude API | One request a day: the daily call |
+| Claude API | The morning call, plus up to 3 midday looks a day |
 | Finnhub, FRED | Earnings dates and economic releases. Also the market backdrop (yields, VIX, crude, the dollar, credit), a second news source, and SEC filings for the day's candidates |
 | Telegram | Alerts for fills, exits, the daily call, important headlines, and errors |
 
@@ -179,6 +195,8 @@ The full plan is in [`docs/plan.md`](docs/plan.md).
 | `src/lib/switches.ts` | The on/off switches |
 | `src/lib/engine.ts` | The paper trading engine: order tracking, exits, the daily scan, entries |
 | `src/lib/call.ts` | Claude's daily call: grade, pick candidates, build context, ask, act |
+| `src/lib/midday.ts` | Midday looks: triggers, the daily cap, and the look itself |
+| `src/lib/technicals.ts` | Textbook chart readings for the packet |
 | `src/lib/history.ts` | "How it behaved before": what a stock did after similar moves |
 | `src/lib/claude.ts` | The request to Claude and the checks on its answer |
 | `src/lib/calendar.ts` | Earnings dates (Finnhub), economic releases (FRED), Fed days (`config/fomc.json`) |

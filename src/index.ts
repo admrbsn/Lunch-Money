@@ -8,6 +8,7 @@ import { getSettings, logEvent, setSetting, setStatus } from "./lib/db";
 import { runTrading } from "./lib/engine";
 import { killSwitchShouldTrip } from "./lib/guardrails";
 import { INTRADAY, intradayReport, runSymbol, type SymbolResult } from "./lib/intraday";
+import { runMidday } from "./lib/midday";
 import { NEWS, pollNews } from "./lib/news";
 import { notify, notifyThrottled } from "./lib/notify";
 import { stageFor } from "./lib/ramp";
@@ -78,7 +79,7 @@ export default {
           "SELECT for_date, market_read, picks, bought, note, cost_cents FROM call_days ORDER BY for_date DESC LIMIT 5",
         ).all();
         const calls = await env.DB.prepare(
-          "SELECT for_date, symbol, picked, expected, confidence, reason, hold_days, thesis, ret_1d, ret_3d, ret_5d FROM calls ORDER BY id DESC LIMIT 40",
+          "SELECT for_date, symbol, look, picked, expected, confidence, reason, hold_days, thesis, ret_1d, ret_3d, ret_5d FROM calls ORDER BY id DESC LIMIT 40",
         ).all();
         // The honest score: do Claude's picks beat the stocks it passed on, and does it call direction right?
         const score = await env.DB.prepare(
@@ -89,7 +90,7 @@ export default {
              (SELECT AVG(ret_3d) FROM calls WHERE picked = 0 AND ret_3d IS NOT NULL) AS pass_avg_3d,
              (SELECT COUNT(*) FROM calls WHERE expected IN ('up', 'down') AND ret_3d IS NOT NULL) AS dir_graded,
              (SELECT COUNT(*) FROM calls WHERE ret_3d IS NOT NULL AND ((expected = 'up' AND ret_3d > 0) OR (expected = 'down' AND ret_3d < 0))) AS dir_right,
-             (SELECT COALESCE(SUM(cost_cents), 0) FROM call_days WHERE for_date >= ?) AS month_cost_cents`,
+             (SELECT COALESCE(SUM(cost_cents), 0) FROM call_days WHERE for_date >= ?1) + (SELECT COALESCE(SUM(cost_cents), 0) FROM looks WHERE for_date >= ?1) AS month_cost_cents`,
         )
           .bind(`${today.slice(0, 7)}-01`)
           .first();
@@ -115,6 +116,7 @@ export default {
           calendar: calendar.results,
           drivers: await loadDrivers(env.DB).catch(() => []),
           driversReady: Boolean(env.FRED_API_KEY),
+          looks: (await env.DB.prepare("SELECT for_date, look, reason, market_read, picks, bought, cost_cents, created_at FROM looks ORDER BY id DESC LIMIT 10").all()).results,
           callDays: callDays.results,
           calls: calls.results,
           score,
@@ -299,6 +301,8 @@ export default {
       if (entriesOpen) {
         try {
           await runDailyCall({ ...ctx, anthropicKey: env.ANTHROPIC_API_KEY, finnhubKey: env.FINNHUB_API_KEY });
+          // Later in the day: another look when a headline lands or a stock moves suddenly. Capped per day.
+          await runMidday({ ...ctx, anthropicKey: env.ANTHROPIC_API_KEY, finnhubKey: env.FINNHUB_API_KEY });
         } catch (err) {
           await notifyThrottled(env, "call_failed", `The daily call hit an error: ${err instanceof Error ? err.message : String(err)}. Rule C is not affected.`, 6 * 60, "warn").catch(() => {});
         }

@@ -12,6 +12,7 @@ export const EDITABLE: Record<string, Range | Flag> = {
   max_open: { kind: "number", min: 1, max: 20, label: "Max open positions" },
   max_new_trades_per_day: { kind: "number", min: 0, max: 5, label: "Rule C bets a day" },
   news_bets_per_day: { kind: "number", min: 0, max: 5, label: "News bets a day" },
+  midday_looks_per_day: { kind: "number", min: 0, max: 5, label: "Midday looks a day" },
   weekly_loss_limit_cents: { kind: "number", min: 1_000, max: 50_000, label: "Weekly loss limit" },
   kill_switch_drawdown_cents: { kind: "number", min: 5_000, max: 100_000, label: "Kill switch drop" },
   claude_budget_cents: { kind: "number", min: 100, max: 10_000, label: "Claude monthly budget" },

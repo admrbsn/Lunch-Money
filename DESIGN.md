@@ -37,9 +37,9 @@ and a dry line of copy here and there. Retro in color, modern in layout. Never a
 
 ## Brand essentials
 
-**Logo.** The pink sandwich tile, at the top of the nav and as the tab icon. Use the pink
-version on the dark page. The transparent version loses its charcoal outlines there. Do not
-recolor, crop or restyle it.
+**Logo.** The sandwich mark with no background, at the top of the nav, cropped to the art
+so its margins match the card's padding. The pink tile version is the tab icon only. Do not
+recolor or restyle it.
 
 **Color.** Seven colors, all from the logo, plus shades of its charcoal for surfaces. See
 [docs/design/tokens.md](docs/design/tokens.md).

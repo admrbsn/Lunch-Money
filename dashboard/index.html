@@ -55,8 +55,8 @@
 
 <section class="lm-grid">
 <div class="lm-card lm-span-2">
-<div class="lm-label">Today</div>
-<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span class="lm-stat" style="color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45">.{{todayCents}}</span></span><span class="lm-chip" style="border-color: {{up}}; color: {{up}}">&#9650; {{openChip}}</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lm-label">Today</span><span style="font-family: var(--font-mono); font-size: 12px; color: {{up}}">{{openChip}}</span></div>
+<div class="lm-stat" style="color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45">.{{todayCents}}</span></div>
 <div style="font-size: 14px; color: var(--text-body)">{{todayLine}}</div>
 </div>
 <div class="lm-card lm-span-2">
@@ -311,13 +311,25 @@
 <button onClick="{{editOpen}}" class="lm-btn lm-btn--primary"><svg class="lm-icon" aria-hidden="true"><use href="icons.svg#settings-04"></use></svg>Edit settings</button>
 </div>
 </div>
-<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 24px">
-<sc-for list="{{limits}}" as="l" hint-placeholder-count="5">
-<div style="display: flex; flex-direction: column; gap: 6px">
-<div class="lm-label">{{l.label}}</div>
-<div class="lm-figure" style="color: {{l.color}}">{{l.value}}</div>
-</div>
+<div class="lm-grid" style="gap: 8px 40px">
+<div class="lm-span-2" style="min-width: 0">
+<div class="lm-label" style="padding-bottom: 10px; border-bottom: 1px solid var(--line-row)">Bets</div>
+<sc-for list="{{setBets}}" as="l" hint-placeholder-count="4">
+<div class="lm-row" style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 9px; padding-bottom: 9px; border-top: 0; border-bottom: 1px solid var(--line-row)"><span>{{l.label}}</span><span style="font-family: var(--font-mono); font-weight: 500; color: {{l.color}}">{{l.value}}</span></div>
 </sc-for>
+</div>
+<div class="lm-span-2" style="min-width: 0">
+<div class="lm-label" style="padding-bottom: 10px; border-bottom: 1px solid var(--line-row)">Limits</div>
+<sc-for list="{{setLimits}}" as="l" hint-placeholder-count="4">
+<div class="lm-row" style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 9px; padding-bottom: 9px; border-top: 0; border-bottom: 1px solid var(--line-row)"><span>{{l.label}}</span><span style="font-family: var(--font-mono); font-weight: 500; color: {{l.color}}">{{l.value}}</span></div>
+</sc-for>
+</div>
+<div class="lm-span-2" style="min-width: 0">
+<div class="lm-label" style="padding-bottom: 10px; border-bottom: 1px solid var(--line-row)">Switches</div>
+<sc-for list="{{setSwitches}}" as="l" hint-placeholder-count="4">
+<div class="lm-row" style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 9px; padding-bottom: 9px; border-top: 0; border-bottom: 1px solid var(--line-row)"><span>{{l.label}}</span><span style="font-family: var(--font-mono); font-weight: 500; color: {{l.color}}">{{l.value}}</span></div>
+</sc-for>
+</div>
 </div>
 </section>
 
@@ -407,6 +419,14 @@ function currentValue(key) {
   if (((state.live || {}).editable || {})[key] && state.live.editable[key].kind === 'flag') return set[key] === true;
   return /_cents$/.test(key) ? Number(set[key] || 0) / 100 : Number(set[key] || 0);
 }
+// One row per setting for the Settings card: its name and its value now. Switches read ON or OFF.
+function settingRows(keys) {
+  return FORM.filter(function (f) { return keys.indexOf(f[0]) >= 0; }).map(function (f) {
+    var val = currentValue(f[0]);
+    if (typeof val === 'boolean') return { label: f[1], value: val ? 'ON' : 'OFF', color: val ? 'var(--color-gain)' : 'var(--text-dim)' };
+    return { label: f[1], value: /_cents$/.test(f[0]) ? '$' + (val % 1 ? val.toFixed(2) : val) : String(val), color: 'var(--text)' };
+  });
+}
 function editOpen() {
   if (!live || !state.live) return setState({ formMsg: 'Settings can be edited when the page is served by the bot.', formOk: false });
   var form = {};
@@ -476,7 +496,7 @@ paperBg: brand, paperFg: 'var(--text-on-accent)', liveBg: 'transparent', liveFg:
 ranges: ['1W', '1M', '3M', 'ALL'].map(function (r) { var on = state.range === r; return { label: r, on: on ? 'true' : 'false', pick: function () { setState({ range: r }); } }; }),
 editOpen: editOpen, editSave: editSave, editCancel: editCancel, modalOpen: 'false', settingsMsg: state.formMsg, fields: [], formMsg: state.formMsg, formMsgColor: state.formOk ? up : down,
 // Sample values for the plain-file preview. Served by the Worker, liveVals() replaces all of these.
-todayColor: up, todayWhole: '+$6', todayCents: '40', openChip: '2 BETS OPEN', todayLine: 'Enough for a taco. Not the drink.',
+todayColor: up, todayWhole: '+$6', todayCents: '40', openChip: '2 OPEN', todayLine: 'Enough for a taco. Not the drink.',
 bookWhole: '$2,523', bookCents: '10', sinceColor: up, sinceStart: '+$23.10', bookNote: 'Sample data.',
 rampLabel: 'Ramp stage 1 of 3', rampCount: '19 / 20', betSize: '$100', betNote: 'per bet, 2 open max', rampPct: '95%', rampLine: 'One more closed trade, net positive, unlocks stage 2.',
 eqTitle: 'Bot vs. doing nothing', holdShow: 'inline', eqMarkX: 1120, eqTipRight: '9%', eqTipColor: up, eqTip: '+$16.70', eqTipDate: 'Nov 27',
@@ -525,13 +545,9 @@ drivers: [
 { label: 'VIX (fear gauge)', etfs: 'ALL', value: '15.8', change: 'calm', color: up, spark: '0,22 25,24 50,20 75,26 100,23 125,27 150,25 175,28 200,27', note: 'Above 25, the bot cuts bet size.' },
 { label: 'TSA passengers', etfs: 'JETS', value: '2.61M', change: '+3.1% vs. last year', color: up, spark: '0,26 25,22 50,24 75,18 100,20 125,14 150,16 175,10 200,8', note: '7-day average, yesterday.' }
 ],
-limits: [
-{ label: 'Risk per bet', value: '$4', color: 'var(--text)' },
-{ label: 'Max open', value: '2', color: 'var(--text)' },
-{ label: 'Weekly loss limit', value: '$60', color: 'var(--text)' },
-{ label: 'Kill switch', value: '-$300', color: 'var(--text)' },
-{ label: 'Side-bet cap', value: '$150', color: 'var(--text)' }
-]
+setBets: [{ label: 'Bet size', value: '$100', color: 'var(--text)' }, { label: 'Max open positions', value: '2', color: 'var(--text)' }, { label: 'New bets a day', value: '3', color: 'var(--text)' }],
+setLimits: [{ label: 'Weekly loss limit', value: '$60', color: 'var(--text)' }, { label: 'Kill switch drop', value: '$300', color: 'var(--text)' }, { label: 'Claude monthly budget', value: '$20', color: 'var(--text)' }],
+setSwitches: [{ label: 'Rule C', value: 'ON', color: up }, { label: 'News bets', value: 'ON', color: up }, { label: 'Shorting', value: 'OFF', color: 'var(--text-dim)' }]
 };
 }
 
@@ -681,7 +697,7 @@ function liveVals(s, v) {
 
   return {
     todayColor: todayPnl + unrealized < 0 ? down : up, todayWhole: todayStr[0], todayCents: todayStr[1],
-    openChip: open.length + (open.length === 1 ? ' BET OPEN' : ' BETS OPEN'),
+    openChip: open.length + ' OPEN',
     todayLine: open.length ? 'Closed today ' + signed(todayPnl) + ', open bets ' + signed(unrealized) + ' at current prices.' : 'Bets closed today. Nothing is open.',
     bookWhole: bookStr[0], bookCents: bookStr[1], sinceColor: realized < 0 ? down : up, sinceStart: signed(realized),
     bookNote: (s.mode === 'live' ? 'Real money.' : 'Paper money.') + ' ' + closed.length + ' closed ' + (closed.length === 1 ? 'bet.' : 'bets.'),
@@ -751,12 +767,10 @@ function liveVals(s, v) {
     }),
     driversNote: (s.drivers || []).length ? 'End-of-day readings from FRED, a day or so behind. Claude sees these with each daily call.'
       : s.driversReady ? 'No readings yet. They load from 6 AM Eastern, one a minute.' : 'No FRED key, so there are no number feeds.',
-    // Every setting on the form, as it stands now. Switches read On or Off.
-    limits: FORM.map(function (f) {
-      var val = currentValue(f[0]);
-      if (typeof val === 'boolean') return { label: f[1], value: val ? 'On' : 'Off', color: val ? up : 'var(--text-dim)' };
-      return { label: f[1], value: /_cents$/.test(f[0]) ? usd(Math.round(val * 100)).replace('.00', '') : String(val), color: 'var(--text)' };
-    })
+    // Every setting on the form as it stands now, in three groups.
+    setBets: settingRows(['position_cents', 'max_open', 'max_new_trades_per_day', 'news_bets_per_day', 'midday_looks_per_day']),
+    setLimits: settingRows(['weekly_loss_limit_cents', 'kill_switch_drawdown_cents', 'claude_budget_cents']),
+    setSwitches: settingRows(['rule_c_on', 'news_bets_on', 'approve_news_bets', 'shorts_on'])
   };
 }
 function vals() {

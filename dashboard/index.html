@@ -59,26 +59,26 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 <section style="display: flex; flex-wrap: wrap; gap: 20px">
 <div style="flex: 1 1 260px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #171A14 0%, #0F110D 100%); border: 1px solid #262A21; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
 <div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">Today</div>
-<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 44px; letter-spacing: -0.04em; color: {{up}}">+$6<span style="opacity: 0.45">.40</span></span><span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #333829; color: #C9CDBD; white-space: nowrap; border-color: {{up}}; color: {{up}}">&#9650; 2 BETS OPEN</span></div>
-<div style="font-size: 14px; color: #C9CDBD">Enough for a taco. Not the drink.</div>
+<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 44px; letter-spacing: -0.04em; color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45">{{todayCents}}</span></span><span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; border: 1px solid #333829; color: #C9CDBD; white-space: nowrap; border-color: {{up}}; color: {{up}}">&#9650; {{openChip}}</span></div>
+<div style="font-size: 14px; color: #C9CDBD">{{todayLine}}</div>
 </div>
 <div style="flex: 1 1 260px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #171A14 0%, #0F110D 100%); border: 1px solid #262A21; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
 <div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">Account</div>
-<div style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 44px; letter-spacing: -0.04em">$2,523<span style="color: #6E7364">.10</span></div>
-<div style="font-size: 14px; color: #C9CDBD"><span style="font-family: 'Martian Mono', monospace; color: {{up}}">+$23.10</span> since start, <span style="font-family: 'Martian Mono', monospace; color: {{up}}">+$9.30</span> vs. buy and hold</div>
+<div style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 44px; letter-spacing: -0.04em">{{bookWhole}}<span style="color: #6E7364">{{bookCents}}</span></div>
+<div style="font-size: 14px; color: #C9CDBD"><span style="font-family: 'Martian Mono', monospace; color: {{sinceColor}}">{{sinceStart}}</span> since start. {{bookNote}}</div>
 </div>
 <div style="flex: 1 1 260px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #171A14 0%, #0F110D 100%); border: 1px solid #262A21; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">Ramp stage 1 of 3</span><span style="font-family: 'Martian Mono', monospace; font-size: 12px; color: {{up}}">19 / 20</span></div>
-<div style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 26px; letter-spacing: -0.03em">$100 <span style="font-size: 13px; font-weight: 400; color: #9BA08F">per bet, 2 open max</span></div>
-<div role="img" aria-label="19 of 20 trades done toward stage 2" style="position: relative; height: 14px; border-radius: 3px; background: repeating-linear-gradient(90deg, #2A2E25 0 3px, transparent 3px 7px)"><div style="width: 95%; height: 100%; border-radius: 3px; background: repeating-linear-gradient(90deg, {{up}} 0 3px, transparent 3px 7px)"></div></div>
-<div style="font-size: 13px; color: #C9CDBD">One more closed trade, net positive, unlocks stage 2.</div>
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">{{rampLabel}}</span><span style="font-family: 'Martian Mono', monospace; font-size: 12px; color: {{up}}">{{rampCount}}</span></div>
+<div style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 26px; letter-spacing: -0.03em">{{betSize}} <span style="font-size: 13px; font-weight: 400; color: #9BA08F">{{betNote}}</span></div>
+<div role="img" aria-label="19 of 20 trades done toward stage 2" style="position: relative; height: 14px; border-radius: 3px; background: repeating-linear-gradient(90deg, #2A2E25 0 3px, transparent 3px 7px)"><div style="width: {{rampPct}}; height: 100%; border-radius: 3px; background: repeating-linear-gradient(90deg, {{up}} 0 3px, transparent 3px 7px)"></div></div>
+<div style="font-size: 13px; color: #C9CDBD">{{rampLine}}</div>
 </div>
 </section>
 
 <section style="display: flex; flex-wrap: wrap; gap: 20px">
 <div style="flex: 2 1 520px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #171A14 0%, #0F110D 100%); border: 1px solid #262A21; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center">
-<div style="display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0; font-size: 17px; font-weight: 600">Bot vs. doing nothing</h2><div style="display: flex; gap: 16px; font-family: 'Martian Mono', monospace; font-size: 10.5px; color: #C9CDBD"><span><span style="color: {{up}}">&#9632;</span> Lunch Money</span><span><span style="color: #6FD3FF">&#9632;</span> Buy and hold</span></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0; font-size: 17px; font-weight: 600">{{eqTitle}}</h2><div style="display: flex; gap: 16px; font-family: 'Martian Mono', monospace; font-size: 10.5px; color: #C9CDBD"><span><span style="color: {{up}}">&#9632;</span> Lunch Money</span><span style="display: {{holdShow}}"><span style="color: #6FD3FF">&#9632;</span> Buy and hold</span></div></div>
 <div style="display: flex; gap: 4px; padding: 4px; background: #0B0C09; border: 1px solid #262A21; border-radius: 999px">
 <button aria-pressed="false" style="min-width: 44px; min-height: 32px; border: 0; border-radius: 999px; background: transparent; color: #C9CDBD; font-family: 'Martian Mono', monospace; font-size: 11px">1W</button>
 <button aria-pressed="true" style="min-width: 44px; min-height: 32px; border: 0; border-radius: 999px; background: {{up}}; color: #0B0C0A; font-family: 'Martian Mono', monospace; font-size: 11px; font-weight: 700">1M</button>
@@ -92,23 +92,23 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 <line x1="0" y1="60" x2="1200" y2="60" stroke="#20241B" stroke-width="1"></line>
 <line x1="0" y1="120" x2="1200" y2="120" stroke="#20241B" stroke-width="1"></line>
 <line x1="0" y1="180" x2="1200" y2="180" stroke="#20241B" stroke-width="1"></line>
-<line x1="1120" y1="0" x2="1120" y2="240" stroke="#3A3E33" stroke-width="1" stroke-dasharray="4 5"></line>
-<polygon fill="url(#lmfill)" points="0,180 80,176 160,164 240,170 320,150 400,156 480,134 560,142 640,116 720,124 800,100 880,108 960,82 1040,90 1120,66 1200,54 1200,240 0,240"></polygon>
-<polyline fill="none" stroke="#6FD3FF" stroke-width="2" stroke-dasharray="6 6" points="0,180 80,170 160,192 240,200 320,182 400,166 480,188 560,194 640,170 720,154 800,174 880,164 960,146 1040,160 1120,140 1200,144"></polyline>
-<polyline fill="none" stroke="{{up}}" stroke-width="3" stroke-linejoin="round" points="0,180 80,176 160,164 240,170 320,150 400,156 480,134 560,142 640,116 720,124 800,100 880,108 960,82 1040,90 1120,66 1200,54"></polyline>
+<line x1="{{eqMarkX}}" y1="0" x2="{{eqMarkX}}" y2="240" stroke="#3A3E33" stroke-width="1" stroke-dasharray="4 5"></line>
+<polygon fill="url(#lmfill)" points="{{eqArea}}"></polygon>
+<polyline fill="none" stroke="#6FD3FF" stroke-width="2" stroke-dasharray="6 6" points="{{holdLine}}"></polyline>
+<polyline fill="none" stroke="{{up}}" stroke-width="3" stroke-linejoin="round" points="{{eqLine}}"></polyline>
 </svg>
-<div style="position: absolute; right: 9%; top: 2px; padding: 8px 12px; border-radius: 10px; background: #20241B; border: 1px solid #3A3E33; box-shadow: 0 10px 20px -8px rgba(0,0,0,0.8); font-family: 'Martian Mono', monospace; font-size: 12px"><span style="color: {{up}}">+$16.70</span> <span style="color: #9BA08F">Nov 27</span></div>
+<div style="position: absolute; right: {{eqTipRight}}; top: 2px; padding: 8px 12px; border-radius: 10px; background: #20241B; border: 1px solid #3A3E33; box-shadow: 0 10px 20px -8px rgba(0,0,0,0.8); font-family: 'Martian Mono', monospace; font-size: 12px"><span style="color: {{eqTipColor}}">{{eqTip}}</span> <span style="color: #9BA08F">{{eqTipDate}}</span></div>
 </div>
-<div style="display: flex; justify-content: space-between; font-family: 'Martian Mono', monospace; font-size: 10.5px; color: #9BA08F"><span>NOV 2</span><span>NOV 9</span><span>NOV 16</span><span>NOV 23</span><span>NOV 30</span></div>
+<div style="display: flex; justify-content: space-between; font-family: 'Martian Mono', monospace; font-size: 10.5px; color: #9BA08F"><span>{{ax0}}</span><span>{{ax1}}</span><span>{{ax2}}</span><span>{{ax3}}</span><span>{{ax4}}</span></div>
 <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid #23261F">
-<div style="display: flex; justify-content: space-between"><span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">Drop from peak</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: {{down}}">WORST -$11.40</span></div>
-<svg viewBox="0 0 1200 44" preserveAspectRatio="none" role="img" aria-label="Sample chart: drop from the account's peak over the month" style="width: 100%; height: 44px; display: block"><polygon fill="{{down}}" fill-opacity="0.3" stroke="{{down}}" stroke-width="2" points="0,0 80,5 160,0 240,12 320,0 400,9 480,0 560,16 640,0 720,10 800,0 880,14 960,0 1040,20 1120,0 1200,0"></polygon></svg>
+<div style="display: flex; justify-content: space-between"><span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">Drop from peak</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: {{down}}">{{ddWorst}}</span></div>
+<svg viewBox="0 0 1200 44" preserveAspectRatio="none" role="img" aria-label="Sample chart: drop from the account's peak over the month" style="width: 100%; height: 44px; display: block"><polygon fill="{{down}}" fill-opacity="0.3" stroke="{{down}}" stroke-width="2" points="{{ddArea}}"></polygon></svg>
 </div>
 </div>
 
 <div style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #171A14 0%, #0F110D 100%); border: 1px solid #262A21; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px; background: radial-gradient(120% 80% at 100% 0%, rgba(182,255,60,0.16) 0%, rgba(182,255,60,0) 60%), linear-gradient(180deg, #171A14 0%, #0F110D 100%)">
 <div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">Win rate</div>
-<div style="display: flex; align-items: baseline; gap: 10px"><span style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 44px; letter-spacing: -0.04em">63%</span><span style="font-size: 14px; color: #C9CDBD">12 of 19 bets</span></div>
+<div style="display: flex; align-items: baseline; gap: 10px"><span style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 44px; letter-spacing: -0.04em">{{winRate}}</span><span style="font-size: 14px; color: #C9CDBD">{{winOf}}</span></div>
 <div role="img" aria-label="Sample chart: bets won each week, best in the latest week" style="display: flex; align-items: flex-end; gap: 10px; height: 110px">
 <sc-for list="{{weeks}}" as="w" hint-placeholder-count="4">
 <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: flex-end; height: 100%">
@@ -174,25 +174,25 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 <div style="position: relative; width: 140px; height: 140px; flex: 0 0 140px">
 <svg viewBox="0 0 140 140" role="img" aria-label="92 percent cash, 4 percent long, 4 percent short" style="width: 140px; height: 140px; transform: rotate(-90deg)">
 <circle cx="70" cy="70" r="54" fill="none" stroke="#2A2E25" stroke-width="14"></circle>
-<circle cx="70" cy="70" r="54" fill="none" stroke="{{up}}" stroke-width="14" stroke-dasharray="13.6 325.7" stroke-dashoffset="0"></circle>
-<circle cx="70" cy="70" r="54" fill="none" stroke="{{down}}" stroke-width="14" stroke-dasharray="13.4 325.9" stroke-dashoffset="-15.6"></circle>
+<circle cx="70" cy="70" r="54" fill="none" stroke="{{up}}" stroke-width="14" stroke-dasharray="{{donutLong}}" stroke-dashoffset="0"></circle>
+<circle cx="70" cy="70" r="54" fill="none" stroke="{{down}}" stroke-width="14" stroke-dasharray="{{donutShort}}" stroke-dashoffset="{{donutShortOff}}"></circle>
 </svg>
-<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 22px">92%</span><span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">Cash</span></div>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-family: 'Martian Mono', monospace; font-weight: 700; font-size: 22px">{{cashPct}}</span><span style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">Cash</span></div>
 </div>
 <div style="flex: 1 1 120px; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
-<div style="display: flex; justify-content: space-between; gap: 8px"><span><span style="color: #6E7364">&#9632;</span> Cash</span><span style="font-family: 'Martian Mono', monospace">$2,324.50</span></div>
-<div style="display: flex; justify-content: space-between; gap: 8px"><span><span style="color: {{up}}">&#9632;</span> Long</span><span style="font-family: 'Martian Mono', monospace">$99.80</span></div>
-<div style="display: flex; justify-content: space-between; gap: 8px"><span><span style="color: {{down}}">&#9632;</span> Short</span><span style="font-family: 'Martian Mono', monospace">$98.80</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span><span style="color: #6E7364">&#9632;</span> Cash</span><span style="font-family: 'Martian Mono', monospace">{{cashAmt}}</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span><span style="color: {{up}}">&#9632;</span> Long</span><span style="font-family: 'Martian Mono', monospace">{{longAmt}}</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span><span style="color: {{down}}">&#9632;</span> Short</span><span style="font-family: 'Martian Mono', monospace">{{shortAmt}}</span></div>
 </div>
 </div>
-<div style="display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid #23261F; font-size: 14px"><span style="color: #C9CDBD">Kill switch trips at</span><span style="font-family: 'Martian Mono', monospace">$2,223.10</span></div>
-<div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #C9CDBD">Shorting floor</span><span style="font-family: 'Martian Mono', monospace">$2,100.00</span></div>
+<div style="display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid #23261F; font-size: 14px"><span style="color: #C9CDBD">Kill switch trips at</span><span style="font-family: 'Martian Mono', monospace">{{killAt}}</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #C9CDBD">{{floorLabel}}</span><span style="font-family: 'Martian Mono', monospace">{{floorAmt}}</span></div>
 </div>
 </section>
 
 <section id="brief" style="display: flex; flex-wrap: wrap; gap: 20px">
 <div style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #171A14 0%, #0F110D 100%); border: 1px solid #262A21; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
-<h2 style="margin: 0; font-size: 17px; font-weight: 600">This morning's brief</h2>
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">{{briefTitle}}</h2>
 <sc-for list="{{brief}}" as="v" hint-placeholder-count="4">
 <div style="display: flex; gap: 12px; align-items: flex-start">
 <span style="flex: 0 0 92px; font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: .04em; text-align: center; padding: 5px 0; border-radius: 6px; background: {{v.bg}}; color: {{v.fg}}">{{v.verdict}}</span>
@@ -232,7 +232,7 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 </div>
 </sc-for>
 </div>
-<div style="display: flex; justify-content: space-between; font-family: 'Martian Mono', monospace; font-size: 10.5px; color: #9BA08F"><span>20 DAYS AGO</span><span>BEST +$8.90</span><span>WORST -$7.20</span><span>TODAY</span></div>
+<div style="display: flex; justify-content: space-between; font-family: 'Martian Mono', monospace; font-size: 10.5px; color: #9BA08F"><span>20 DAYS AGO</span><span>{{dayBest}}</span><span>{{dayWorst}}</span><span>TODAY</span></div>
 </div>
 <div style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #171A14 0%, #0F110D 100%); border: 1px solid #262A21; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
 <h2 style="margin: 0; font-size: 17px; font-weight: 600">Profit by ETF</h2>
@@ -250,15 +250,15 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 <div style="flex: 1 1 360px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #171A14 0%, #0F110D 100%); border: 1px solid #262A21; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
 <h2 style="margin: 0; font-size: 17px; font-weight: 600">Is Claude earning its keep?</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 24px">
-<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">With Claude</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: {{up}}">+$23.10</div></div>
-<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">Rules alone</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: #6FD3FF">+$19.40</div></div>
-<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">Token cost</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: #FFC53D">$1.12</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">With Claude</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: {{up}}">{{withClaude}}</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">Rules alone</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: #6FD3FF">{{rulesAlone}}</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="font-family: 'Martian Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: #9BA08F; text-transform: uppercase">Token cost</div><div style="font-family: 'Martian Mono', monospace; font-size: 24px; color: #FFC53D">{{tokenCost}}</div></div>
 </div>
 <svg viewBox="0 0 560 80" preserveAspectRatio="none" role="img" aria-label="Sample chart: the line with Claude ends slightly above the rules-alone line" style="width: 100%; height: 80px; display: block">
-<polyline fill="none" stroke="#6FD3FF" stroke-width="2" stroke-dasharray="5 5" points="0,64 70,60 140,54 210,57 280,46 350,44 420,36 490,34 560,28"></polyline>
-<polyline fill="none" stroke="{{up}}" stroke-width="3" points="0,64 70,61 140,52 210,54 280,42 350,38 420,30 490,26 560,18"></polyline>
+<polyline fill="none" stroke="#6FD3FF" stroke-width="2" stroke-dasharray="5 5" points="{{claudeLineB}}"></polyline>
+<polyline fill="none" stroke="{{up}}" stroke-width="3" points="{{claudeLineA}}"></polyline>
 </svg>
-<div style="font-size: 13px; color: #C9CDBD">Net effect +$2.58 after cost. Too early to call: 19 trades.</div>
+<div style="font-size: 13px; color: #C9CDBD">{{claudeNote}}</div>
 </div>
 <div style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #171A14 0%, #0F110D 100%); border: 1px solid #262A21; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px">
 <h2 style="margin: 0; font-size: 17px; font-weight: 600">How bets ended</h2>
@@ -268,7 +268,7 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 <div style="height: 14px; border-radius: 3px; background: repeating-linear-gradient(90deg, #2A2E25 0 3px, transparent 3px 7px); height: 12px"><div style="width: {{e.w}}; height: 100%; border-radius: 3px; background: repeating-linear-gradient(90deg, {{e.color}} 0 3px, transparent 3px 7px)"></div></div>
 </div>
 </sc-for>
-<div style="font-size: 13px; color: #C9CDBD">Average loss -$4.67 against a $4 risk per bet.</div>
+<div style="font-size: 13px; color: #C9CDBD">{{exitNote}}</div>
 </div>
 </section>
 
@@ -284,6 +284,7 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 </div>
 </sc-for>
 </div>
+<div style="font-size: 13px; color: #9BA08F">{{driversNote}}</div>
 </section>
 
 <section id="settings" style="min-width: 0; box-sizing: border-box; background: linear-gradient(180deg, #171A14 0%, #0F110D 100%); border: 1px solid #262A21; border-radius: 22px; padding: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9); display: flex; flex-direction: column; gap: 16px; flex-direction: row; flex-wrap: wrap; gap: 32px; align-items: flex-end">
@@ -310,7 +311,7 @@ var live = false;
 function loadState() {
   fetch('/api/state')
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-    .then(function (s) { live = true; setState({ paused: s.paused, botStatus: s.status, trades: s.trades || [] }); })
+    .then(function (s) { live = true; setState({ paused: s.paused, botStatus: s.status, live: s }); })
     .catch(function () {});
 }
 function togglePause() {
@@ -323,7 +324,7 @@ function togglePause() {
 }
 
 // Everything the template shows. Replace with fetch('/api/...') results later.
-function vals() {
+function sampleVals() {
 const up = '#B6FF3C';
 const down = '#FF3EA5';
 const quiet = '#C9CDBD';
@@ -338,25 +339,9 @@ const closed = [
 { etf: 'XOP', name: 'Oil and gas', side: 'SHORT', rule: 'Fade', size: '$97.60', stop: '+4%', target: '-5%', day: 'Hit stop', pl: '-$4.10' },
 { etf: 'JETS', name: 'Airlines', side: 'LONG', rule: 'Driver lag', size: '$99.90', stop: '-3.5%', target: '+4%', day: 'Hit target', pl: '+$4.00' }
 ];
-// Served by the Worker: show the bot's real trades instead of the samples above.
-if (live && state.trades) {
-  const usd = (c) => (c < 0 ? '-$' : '$') + (Math.abs(c) / 100).toFixed(2);
-  const ruleName = { rule_c: 'Rule C', news_bet: 'News bet' };
-  const why = { stop: 'Hit stop', bounce: 'Bounced', time: 'Time exit', target: 'Hit target' };
-  const row = (t) => ({
-    etf: t.symbol, name: '', side: t.side === 'short' ? 'SHORT' : 'LONG', rule: ruleName[t.sleeve] || t.sleeve,
-    size: usd(t.notional_cents || 0),
-    stop: t.stop_cents ? usd(t.stop_cents) : '',
-    target: 'None',
-    day: t.status === 'closed' ? (why[t.exit_reason] || t.exit_reason || 'Closed') : t.status === 'pending_entry' ? 'Buying' : t.status === 'pending_exit' ? 'Selling' : 'Holding',
-    pl: t.pnl_cents == null ? '$0.00' : (t.pnl_cents < 0 ? '-$' : '+$') + (Math.abs(t.pnl_cents) / 100).toFixed(2)
-  });
-  open.length = 0; closed.length = 0;
-  state.trades.forEach((t) => (t.status === 'closed' ? closed : open).push(row(t)));
-}
 const tab = state.tab;
 const bets = (tab === 'open' ? open : closed).map((b) => ({ ...b, sideColor: b.side === 'LONG' ? up : down, plColor: pl(b.pl) }));
-const tabs = [['open', 'Open (' + (live ? open.length : 2) + ')'], ['closed', 'Closed (' + (live ? closed.length : 19) + ')']].map(([id, label]) => ({ label, on: tab === id ? 'true' : 'false', bg: tab === id ? '#262A21' : 'transparent', fg: tab === id ? '#EDEFE6' : quiet, shadow: tab === id ? 'inset 0 1px 0 rgba(255,255,255,0.1)' : 'none', pick: () => setState({ tab: id }) }));
+const tabs = [['open', 'Open (2)'], ['closed', 'Closed (19)']].map(([id, label]) => ({ label, on: tab === id ? 'true' : 'false', bg: tab === id ? '#262A21' : 'transparent', fg: tab === id ? '#EDEFE6' : quiet, shadow: tab === id ? 'inset 0 1px 0 rgba(255,255,255,0.1)' : 'none', pick: () => setState({ tab: id }) }));
 const verdictLook = { OK: { bg: up, fg: '#0B0C0A' }, REDUCE: { bg: '#FFC53D', fg: '#0B0C0A' }, 'STAND ASIDE': { bg: down, fg: '#0B0C0A' } };
 const brief = [
 { etf: 'JETS', verdict: 'OK', reason: 'Crude flat, no weather or labor flags.' },
@@ -380,6 +365,23 @@ const paused = state.paused;
 const botStatus = state.botStatus || (paused ? 'paused' : 'running');
 return {
 up, down, bets, tabs, brief, rules, days, etfs, weeks,
+// Sample values for the plain-file preview. Served by the Worker, liveVals() replaces all of these.
+todayColor: up, todayWhole: '+$6', todayCents: '.40', openChip: '2 BETS OPEN', todayLine: 'Enough for a taco. Not the drink.',
+bookWhole: '$2,523', bookCents: '.10', sinceColor: up, sinceStart: '+$23.10', bookNote: 'Sample data.',
+rampLabel: 'Ramp stage 1 of 3', rampCount: '19 / 20', betSize: '$100', betNote: 'per bet, 2 open max', rampPct: '95%', rampLine: 'One more closed trade, net positive, unlocks stage 2.',
+eqTitle: 'Bot vs. doing nothing', holdShow: 'inline', eqMarkX: 1120, eqTipRight: '9%', eqTipColor: up, eqTip: '+$16.70', eqTipDate: 'Nov 27',
+eqLine: '0,180 80,176 160,164 240,170 320,150 400,156 480,134 560,142 640,116 720,124 800,100 880,108 960,82 1040,90 1120,66 1200,54',
+eqArea: '0,180 80,176 160,164 240,170 320,150 400,156 480,134 560,142 640,116 720,124 800,100 880,108 960,82 1040,90 1120,66 1200,54 1200,240 0,240',
+holdLine: '0,180 80,170 160,192 240,200 320,182 400,166 480,188 560,194 640,170 720,154 800,174 880,164 960,146 1040,160 1120,140 1200,144',
+ax0: 'NOV 2', ax1: 'NOV 9', ax2: 'NOV 16', ax3: 'NOV 23', ax4: 'NOV 30',
+ddWorst: 'WORST -$11.40', ddArea: '0,0 80,5 160,0 240,12 320,0 400,9 480,0 560,16 640,0 720,10 800,0 880,14 960,0 1040,20 1120,0 1200,0',
+winRate: '63%', winOf: '12 of 19 bets',
+donutLong: '13.6 325.7', donutShort: '13.4 325.9', donutShortOff: '-15.6', cashPct: '92%', cashAmt: '$2,324.50', longAmt: '$99.80', shortAmt: '$98.80',
+killAt: '$2,223.10', floorLabel: 'Shorting floor', floorAmt: '$2,100.00',
+briefTitle: "This morning's brief", dayBest: 'BEST +$8.90', dayWorst: 'WORST -$7.20',
+withClaude: '+$23.10', rulesAlone: '+$19.40', tokenCost: '$1.12',
+claudeLineA: '0,64 70,61 140,52 210,54 280,42 350,38 420,30 490,26 560,18', claudeLineB: '0,64 70,60 140,54 210,57 280,46 350,44 420,36 490,34 560,28',
+claudeNote: 'Net effect +$2.58 after cost. Too early to call: 19 trades.', exitNote: 'Average loss -$4.67 against a $4 risk per bet.', driversNote: '',
 dayHead: tab === 'open' ? 'Day' : 'Exit',
 pauseLabel: paused ? 'Resume bot' : 'Pause bot',
 statusLabel: ({ off: 'SWITCHED OFF', kill_switch: 'KILL SWITCH TRIPPED', paused: 'PAUSED', running: 'RUNNING' })[botStatus],
@@ -423,6 +425,189 @@ limits: [
 };
 }
 
+
+// ---- Real data. Everything below reads /api/state; nothing here is made up. -------------------
+// Where there is no data yet, the page says so instead of showing a number.
+function liveVals(s, v) {
+  var up = v.up, down = v.down, quiet = '#C9CDBD', NA = '--';
+  var usd = function (c) { return (c < 0 ? '-$' : '$') + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var signed = function (c) { return (c < 0 ? '-' : '+') + usd(Math.abs(c)); };
+  var split = function (str) { var i = str.lastIndexOf('.'); return [str.slice(0, i), str.slice(i)]; };
+  var sum = function (list, f) { return list.reduce(function (n, x) { return n + f(x); }, 0); };
+  // The market's calendar day (Eastern). Five hours behind UTC is close enough for grouping by day.
+  var dayOf = function (iso) { return new Date(Date.parse(iso) - 5 * 3600000).toISOString().slice(0, 10); };
+  var clock = function (ms) { return new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+
+  var set = s.settings || {};
+  var trades = s.trades || [];
+  var closed = trades.filter(function (t) { return t.status === 'closed' && t.closed_at; }).sort(function (a, b) { return a.closed_at < b.closed_at ? -1 : 1; });
+  var open = trades.filter(function (t) { return t.status !== 'closed'; });
+  var wins = closed.filter(function (t) { return (t.pnl_cents || 0) > 0; });
+  var losses = closed.filter(function (t) { return (t.pnl_cents || 0) <= 0; });
+  var start = Number(set.starting_capital_cents || 250000);
+  var realized = sum(closed, function (t) { return t.pnl_cents || 0; });
+  var book = start + realized;
+  var today = dayOf(new Date().toISOString());
+  var todayPnl = sum(closed.filter(function (t) { return dayOf(t.closed_at) === today; }), function (t) { return t.pnl_cents || 0; });
+  var longOut = sum(open, function (t) { return t.notional_cents || 0; });
+  var maxOpen = Number(set.max_open || (s.stage && s.stage.maxOpen) || 0);
+  var betCents = (s.stage && s.stage.positionCents) || 10000;
+  var GOAL = 40;
+
+  // Book value after each closed trade, as chart points.
+  var curve = [0];
+  closed.forEach(function (t) { curve.push(curve[curve.length - 1] + (t.pnl_cents || 0)); });
+  var lo = Math.min.apply(null, curve), hi = Math.max.apply(null, curve);
+  var span = hi - lo || 1;
+  var xy = function (list, y) { return list.map(function (val, i) { return Math.round(list.length < 2 ? 0 : i / (list.length - 1) * 1200) + ',' + y(val); }); };
+  var eqPts = curve.length < 2 ? ['0,120', '1200,120'] : xy(curve, function (val) { return Math.round(220 - (val - lo) / span * 200); });
+  var peak = 0, worst = 0;
+  var dd = curve.map(function (val) { peak = Math.max(peak, val); worst = Math.max(worst, peak - val); return peak - val; });
+  var ddPts = worst === 0 ? ['0,0', '1200,0'] : xy(dd, function (val) { return Math.round(val / worst * 40); });
+
+  // Last 20 weekdays of realized profit.
+  var byDay = {};
+  closed.forEach(function (t) { var k = dayOf(t.closed_at); byDay[k] = (byDay[k] || 0) + (t.pnl_cents || 0); });
+  var dayList = [];
+  for (var d = new Date(today + 'T12:00:00Z'); dayList.length < 20; d.setUTCDate(d.getUTCDate() - 1)) {
+    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) dayList.unshift(byDay[d.toISOString().slice(0, 10)] || 0);
+  }
+  var dayMax = Math.max.apply(null, dayList.map(Math.abs)) || 1;
+  var best = Math.max.apply(null, dayList), worstDay = Math.min.apply(null, dayList);
+
+  // Wins in each of the last four weeks (weeks start Monday).
+  var monday = function (iso) { var x = new Date(dayOf(iso) + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - (x.getUTCDay() + 6) % 7); return x.toISOString().slice(0, 10); };
+  var thisMon = new Date(monday(new Date().toISOString()) + 'T12:00:00Z');
+  var weekWins = [3, 2, 1, 0].map(function (back) {
+    var key = new Date(thisMon.getTime() - back * 7 * 86400000).toISOString().slice(0, 10);
+    return wins.filter(function (t) { return monday(t.closed_at) === key; }).length;
+  });
+  var weekMax = Math.max.apply(null, weekWins) || 1;
+
+  var bySymbol = {};
+  closed.forEach(function (t) { bySymbol[t.symbol] = (bySymbol[t.symbol] || 0) + (t.pnl_cents || 0); });
+  var symList = Object.keys(bySymbol).map(function (k) { return [k, bySymbol[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 8);
+  var symMax = Math.max.apply(null, symList.map(function (x) { return Math.abs(x[1]); })) || 1;
+
+  var why = { stop: 'Hit stop', bounce: 'Bounced back', time: 'Ran out of time (10 days)', target: 'Hit target' };
+  var reasons = ['bounce', 'time', 'stop'].map(function (r) {
+    var n = closed.filter(function (t) { return t.exit_reason === r; }).length;
+    return { label: why[r], count: String(n), w: (closed.length ? Math.round(n / closed.length * 100) : 0) + '%', color: r === 'stop' ? down : r === 'time' ? '#6FD3FF' : up };
+  });
+
+  var sleeves = set.sleeves || {};
+  var ruleCard = function (id, name, note) {
+    var mine = closed.filter(function (t) { return t.sleeve === id; });
+    var net = sum(mine, function (t) { return t.pnl_cents || 0; });
+    var won = mine.filter(function (t) { return (t.pnl_cents || 0) > 0; }).length;
+    var status = note || (sleeves[id] ? 'ON' : 'OFF');
+    return { name: name, trades: mine.length, wins: won + ' of ' + mine.length, side: 'Long', net: mine.length ? signed(net) : '$0.00', status: status,
+      w: Math.min(100, mine.length / 20 * 100) + '%', netColor: !mine.length ? quiet : net < 0 ? down : up, barColor: net < 0 ? down : up, statusColor: status === 'ON' ? up : quiet };
+  };
+
+  var statusWord = { pending_entry: 'Buying', open: 'Holding', pending_exit: 'Selling' };
+  var row = function (t) {
+    var isClosed = t.status === 'closed';
+    return { etf: t.symbol, name: '', side: t.side === 'short' ? 'SHORT' : 'LONG', sideColor: t.side === 'short' ? down : up,
+      rule: ({ rule_c: 'Rule C', news_bet: 'News bet' })[t.sleeve] || t.sleeve,
+      size: usd(t.notional_cents || 0), stop: t.stop_cents ? usd(t.stop_cents) : NA, target: 'None',
+      day: isClosed ? (why[t.exit_reason] || t.exit_reason || 'Closed') : statusWord[t.status] || t.status,
+      pl: isClosed ? signed(t.pnl_cents || 0) : NA, plColor: !isClosed ? quiet : (t.pnl_cents || 0) < 0 ? down : up };
+  };
+  var tab = state.tab;
+  var shown = (tab === 'open' ? open : closed.slice().reverse()).map(row);
+  var tabs = [['open', 'Open (' + open.length + ')'], ['closed', 'Closed (' + closed.length + ')']].map(function (x) {
+    var on = tab === x[0];
+    return { label: x[1], on: on ? 'true' : 'false', bg: on ? '#262A21' : 'transparent', fg: on ? '#EDEFE6' : quiet, shadow: on ? 'inset 0 1px 0 rgba(255,255,255,0.1)' : 'none', pick: function () { setState({ tab: x[0] }); } };
+  });
+
+  // The bot's own log: what it did and why, newest first.
+  var kindWord = { scan_started: 'SCAN', entry_refused: 'REFUSED', entry_skipped: 'SKIPPED', entry_unfilled: 'UNFILLED', trade_opened: 'BOUGHT', trade_closed: 'SOLD', news_alert: 'NEWS',
+    tick_failed: 'ERROR', news_failed: 'NEWS ERROR', order_failed: 'ORDER', stale_price: 'STALE', paused: 'PAUSED', resumed: 'RESUMED', keys_missing: 'NO KEYS', kill_switch_tripped: 'KILL SWITCH', kill_switch_reset: 'RESET' };
+  var tone = { info: { bg: '#20241B', fg: '#EDEFE6' }, warn: { bg: '#FFC53D', fg: '#0B0C0A' }, error: { bg: down, fg: '#0B0C0A' } };
+  var explain = function (e) {
+    var dt = {};
+    try { dt = JSON.parse(e.detail) || {}; } catch (err) { return e.detail || ''; }
+    if (dt.text) return dt.text;
+    if (e.kind === 'scan_started') return dt.problem ? dt.problem : 'Market ' + (dt.marketUp ? 'is above its 200-day average: looking for dips.' : 'is below its 200-day average: no new buys today.');
+    if (dt.reasons) return (dt.symbol || '') + ': ' + dt.reasons.join(', ');
+    if (dt.symbol) return dt.symbol + (dt.reason ? ': ' + dt.reason : '');
+    return e.detail || '';
+  };
+  var log = (s.events || []).slice(0, 8).map(function (e) {
+    var l = tone[e.level] || tone.info;
+    return { verdict: kindWord[e.kind] || e.kind.replace(/_/g, ' ').toUpperCase(), etf: clock(Date.parse(e.created_at.replace(' ', 'T') + 'Z')), reason: explain(e), bg: l.bg, fg: l.fg };
+  });
+  if (!log.length) log = [{ verdict: 'QUIET', etf: '', reason: 'Nothing logged yet.', bg: tone.info.bg, fg: tone.info.fg }];
+
+  var news = (s.headlines || []).slice(0, 5).map(function (h) {
+    var syms = [];
+    try { syms = JSON.parse(h.symbols) || []; } catch (err) {}
+    return { time: h.published_at ? clock(Date.parse(h.published_at)) : '', match: h.phrase, etfs: syms.slice(0, 4).join(' '), headline: h.headline };
+  });
+  if (!news.length) news = [{ time: '', match: '', etfs: '', headline: 'No headlines have matched the watchlist yet. The bot checks every 10 minutes.' }];
+
+  var bookStr = split(usd(book)), todayStr = split(signed(todayPnl));
+  var frac = book > 0 ? Math.min(1, longOut / book) : 0, C = 339.3;
+  var avg = function (list) { return list.length ? Math.round(sum(list, function (t) { return t.pnl_cents || 0; }) / list.length) : null; };
+  var avgWin = avg(wins), avgLoss = avg(losses);
+  var grossWin = sum(wins, function (t) { return t.pnl_cents || 0; }), grossLoss = -sum(losses, function (t) { return t.pnl_cents || 0; });
+  var firstDay = closed.length ? new Date(Date.parse(closed[0].closed_at)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase() : 'START';
+
+  return {
+    todayColor: todayPnl < 0 ? down : up, todayWhole: todayStr[0], todayCents: todayStr[1],
+    openChip: open.length + (open.length === 1 ? ' BET OPEN' : ' BETS OPEN'),
+    todayLine: 'Closed bets only. Open bets are not priced on this page yet.',
+    bookWhole: bookStr[0], bookCents: bookStr[1], sinceColor: realized < 0 ? down : up, sinceStart: signed(realized),
+    bookNote: (s.mode === 'live' ? 'Real money.' : 'Paper money.') + ' ' + closed.length + ' closed ' + (closed.length === 1 ? 'bet.' : 'bets.'),
+    rampLabel: s.mode === 'live' ? 'Ramp stage ' + s.rampStage + ' of 3' : 'Paper phase', rampCount: closed.length + ' / ' + GOAL,
+    betSize: usd(betCents).replace('.00', ''), betNote: 'per bet, ' + maxOpen + ' open max',
+    rampPct: Math.min(100, closed.length / GOAL * 100) + '%',
+    rampLine: closed.length >= GOAL ? GOAL + ' closed bets reached. Time to review against the backtest.' : (GOAL - closed.length) + ' more closed bets before real money is on the table.',
+    eqTitle: 'Book value, bet by bet', holdShow: 'none', holdLine: '', eqMarkX: 1200, eqTipRight: '1%',
+    eqLine: eqPts.join(' '), eqArea: eqPts.join(' ') + ' 1200,240 0,240',
+    eqTipColor: realized < 0 ? down : up, eqTip: closed.length ? signed(realized) : 'No closed bets yet', eqTipDate: closed.length ? 'so far' : '',
+    ax0: firstDay, ax1: '', ax2: '', ax3: '', ax4: 'NOW',
+    ddWorst: 'WORST ' + (worst ? signed(-worst) : '$0.00'), ddArea: ddPts.join(' '),
+    winRate: closed.length ? Math.round(wins.length / closed.length * 100) + '%' : NA,
+    winOf: closed.length ? wins.length + ' of ' + closed.length + ' bets' : 'No closed bets yet',
+    weeks: weekWins.map(function (n, i) { return { label: i === 3 ? 'THIS WK' : (3 - i) + ' AGO', h: Math.max(4, Math.round(n / weekMax * 100)) + 'px', bg: i === 3 ? 'repeating-linear-gradient(135deg, ' + up + ' 0 2px, transparent 2px 7px)' : '#20241B' }; }),
+    kpis: [
+      { label: 'Average win', value: avgWin === null ? NA : signed(avgWin), color: avgWin === null ? quiet : up },
+      { label: 'Average loss', value: avgLoss === null ? NA : signed(avgLoss), color: avgLoss === null ? quiet : down },
+      { label: 'Profit factor', value: grossLoss > 0 ? (grossWin / grossLoss).toFixed(1) : NA, color: '#EDEFE6' },
+      { label: 'Worst drop', value: worst ? signed(-worst) : NA, color: worst ? down : quiet }
+    ],
+    rules: [ruleCard('rule_c', 'Rule C: ETF dips'), ruleCard('news_bet', 'News bets (Claude)', 'NOT BUILT')],
+    bets: shown, tabs: tabs, dayHead: tab === 'open' ? 'Status' : 'Exit',
+    donutLong: (frac * C).toFixed(1) + ' ' + (C - frac * C).toFixed(1), donutShort: '0 ' + C, donutShortOff: '0',
+    cashPct: Math.round((1 - frac) * 100) + '%', cashAmt: usd(book - longOut), longAmt: usd(longOut), shortAmt: usd(0),
+    killAt: usd(Number(set.peak_equity_cents || start) - Number(set.kill_switch_drawdown_cents || 30000)),
+    floorLabel: 'Weekly loss limit', floorAmt: usd(Number(set.weekly_loss_limit_cents || 0)),
+    briefTitle: 'Bot log', brief: log,
+    events: [{ day: '', time: '', what: 'The calendar feed (earnings, CPI, Fed days) is not built yet.', etfs: '', impact: '', color: quiet }],
+    news: news,
+    days: dayList.map(function (val) { return { upH: (val > 0 ? Math.max(2, Math.round(val / dayMax * 70)) : 0) + 'px', downH: (val < 0 ? Math.max(2, Math.round(-val / dayMax * 70)) : 0) + 'px' }; }),
+    dayBest: 'BEST ' + (best > 0 ? signed(best) : NA), dayWorst: 'WORST ' + (worstDay < 0 ? signed(worstDay) : NA),
+    etfs: symList.length ? symList.map(function (x) { return { etf: x[0], w: Math.round(Math.abs(x[1]) / symMax * 100) + '%', color: x[1] < 0 ? down : up, net: signed(x[1]) }; }) : [{ etf: NA, w: '0%', color: quiet, net: NA }],
+    withClaude: NA, rulesAlone: closed.length ? signed(realized) : NA, tokenCost: '$0.00', claudeLineA: '', claudeLineB: '',
+    claudeNote: 'Claude is not making calls yet. Every bet so far is rule C, the mechanical baseline.',
+    exits: reasons, exitNote: avgLoss === null ? 'No losing bets yet.' : 'Average loss ' + signed(avgLoss) + ' on a ' + usd(betCents).replace('.00', '') + ' bet.',
+    drivers: [], driversNote: 'The number feeds (crude oil, 10-year yield, VIX) are not built yet.',
+    limits: [
+      { label: 'Bet size', value: usd(betCents).replace('.00', '') },
+      { label: 'Max open', value: String(maxOpen) },
+      { label: 'New bets a day', value: String(set.max_new_trades_per_day || NA) },
+      { label: 'Weekly loss limit', value: usd(Number(set.weekly_loss_limit_cents || 0)).replace('.00', '') },
+      { label: 'Kill switch', value: '-' + usd(Number(set.kill_switch_drawdown_cents || 0)).replace('.00', '') }
+    ]
+  };
+}
+function vals() {
+  var v = sampleVals();
+  return live && state.live ? Object.assign(v, liveVals(state.live, v)) : v;
+}
+
 // Tiny template renderer: {{path}} holes, <sc-for list as> loops, onClick="{{fn}}" handlers.
 var handlers = [];
 function esc(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -448,6 +633,7 @@ document.getElementById('root').addEventListener('click', function (e) {
 });
 render();
 loadState();
+setInterval(loadState, 60000); // keep the page current without a reload
 </script>
 </body>
 </html>

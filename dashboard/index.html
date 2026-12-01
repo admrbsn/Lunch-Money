@@ -560,7 +560,7 @@ function liveVals(s, v) {
   var lastCall = (s.callDays || [])[0];
   var callNote = !s.claudeReady ? 'Claude has no API key yet, so there is no daily call. Every bet so far is rule C.'
     : !lastCall ? 'No daily call yet. The first one comes shortly after the next market open.'
-    : lastCall.for_date + ': ' + (lastCall.pick ? 'BUY ' + lastCall.pick + ', hold ' + lastCall.hold_days + (lastCall.hold_days === 1 ? ' day. ' : ' days. ') + (lastCall.thesis || '') : 'No bet. ' + (lastCall.note || lastCall.market_read || ''));
+    : lastCall.for_date + ': ' + (lastCall.picks ? 'BUY ' + lastCall.picks.split(',').join(', ') + '. ' + (s.calls || []).filter(function (x) { return x.picked && x.for_date === lastCall.for_date; }).map(function (x) { return x.symbol + ': ' + (x.thesis || ''); }).join(' ') : 'No bet. ' + (lastCall.note || lastCall.market_read || ''));
   if (sc.dir_graded) callNote += ' Direction right on ' + sc.dir_right + ' of ' + sc.dir_graded + ' graded views.';
 
   var bookStr = split(usd(book)), todayStr = split(signed(todayPnl));

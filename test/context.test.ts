@@ -59,26 +59,33 @@ describe("history: how it behaved before", () => {
 });
 
 describe("reading Claude's answer", () => {
-  const ok = { market_read: "Oil is the story.", candidates: [{ symbol: "XOM", verdict: "buy", expected: "up", confidence: 4, reason: "r" }, { symbol: "DAL", verdict: "pass", expected: "down", confidence: 2, reason: "r" }], pick: "XOM", hold_days: 3, thesis: "t", wrong_if: "w" };
+  const ok = { market_read: "Oil is the story.", candidates: [{ symbol: "XOM", verdict: "buy", expected: "up", confidence: 4, reason: "r" }, { symbol: "DAL", verdict: "pass", expected: "down", confidence: 2, reason: "r" }], picks: [{ symbol: "XOM", hold_days: 3, thesis: "t", wrong_if: "w" }] };
 
   it("accepts a clean answer", () => {
     const c = parseCall(ok, ["XOM", "DAL"]);
-    expect(c.pick).toBe("XOM");
-    expect(c.holdDays).toBe(3);
+    expect(c.picks).toEqual([{ symbol: "XOM", holdDays: 3, thesis: "t", wrongIf: "w" }]);
     expect(c.candidates.map((v) => v.verdict)).toEqual(["buy", "pass"]);
   });
 
   it("turns anything off into no bet", () => {
-    expect(parseCall({ ...ok, pick: "TSLA" }, ["XOM", "DAL"]).pick).toBeNull(); // not a candidate
-    expect(parseCall({ ...ok, pick: "DAL" }, ["XOM", "DAL"]).pick).toBeNull(); // marked pass
-    expect(parseCall({ ...ok, candidates: [{ ...ok.candidates[0], expected: "down" }] }, ["XOM"]).pick).toBeNull(); // buy but expects down
-    expect(parseCall(null, ["XOM"]).pick).toBeNull();
+    const pickOf = (symbol: string) => [{ symbol, hold_days: 3, thesis: "t", wrong_if: "w" }];
+    expect(parseCall({ ...ok, picks: pickOf("TSLA") }, ["XOM", "DAL"]).picks).toEqual([]); // not a candidate
+    expect(parseCall({ ...ok, picks: pickOf("DAL") }, ["XOM", "DAL"]).picks).toEqual([]); // marked pass
+    expect(parseCall({ ...ok, candidates: [{ ...ok.candidates[0], expected: "down" }] }, ["XOM"]).picks).toEqual([]); // buy but expects down
+    expect(parseCall(null, ["XOM"]).picks).toEqual([]);
     expect(parseCall("garbage", ["XOM"]).candidates).toEqual([{ symbol: "XOM", verdict: "pass", expected: "unclear", confidence: 1, reason: "No view given." }]);
   });
 
+  it("never takes more picks than the daily limit, and ignores repeats", () => {
+    const both = { ...ok, candidates: ok.candidates.map((c) => ({ ...c, verdict: "buy", expected: "up" })), picks: [...ok.picks, ...ok.picks, { symbol: "DAL", hold_days: 1, thesis: "t", wrong_if: "w" }] };
+    expect(parseCall(both, ["XOM", "DAL"], 1).picks.map((p) => p.symbol)).toEqual(["XOM"]);
+    expect(parseCall(both, ["XOM", "DAL"], 3).picks.map((p) => p.symbol)).toEqual(["XOM", "DAL"]);
+    expect(parseCall(both, ["XOM", "DAL"], 1).candidates.find((c) => c.symbol === "DAL")!.verdict).toBe("pass");
+  });
+
   it("keeps the hold between 1 and 5 days and prices the request", () => {
-    expect(parseCall({ ...ok, hold_days: 30 }, ["XOM", "DAL"]).holdDays).toBe(5);
-    expect(costCents(4000, 600, 200, 1000)).toBe(1.4);
+    expect(parseCall({ ...ok, picks: [{ ...ok.picks[0], hold_days: 30 }] }, ["XOM", "DAL"]).picks[0].holdDays).toBe(5);
+    expect(costCents(4000, 600, 500, 2500)).toBe(3.5);
   });
 });
 
@@ -123,11 +130,11 @@ describe("the daily call", () => {
         cancelOrder: async () => {},
         news: async (symbols: string[]) => [{ id: 1, headline: `${symbols[0]} headline`, source: "s", url: "", symbols, created_at: "" }],
       },
-      ask: async (_k: string, model: string, _d: string, packets: Packet[]): Promise<ClaudeResult> => {
+      ask: async (_k: string, model: string, _d: string, packets: Packet[], maxPicks: number): Promise<ClaudeResult> => {
         asked.push(packets);
         if (over.fail) throw new Error("Claude request failed with HTTP 529");
-        const raw = over.answer ? over.answer(packets) : { market_read: "Energy leads.", candidates: packets.map((p) => ({ symbol: p.symbol, verdict: p.symbol === "XOM" ? "buy" : "pass", expected: p.symbol === "XOM" ? "up" : "down", confidence: 4, reason: "because" })), pick: "XOM", hold_days: 2, thesis: "Cut is bigger than expected.", wrong_if: "Crude gives back the move." };
-        return { call: parseCall(raw, packets.map((p) => p.symbol)), model, inputTokens: 4000, outputTokens: 600 };
+        const raw = over.answer ? over.answer(packets) : { market_read: "Energy leads.", candidates: packets.map((p) => ({ symbol: p.symbol, verdict: p.symbol === "XOM" ? "buy" : "pass", expected: p.symbol === "XOM" ? "up" : "down", confidence: 4, reason: "because" })), picks: [{ symbol: "XOM", hold_days: 2, thesis: "Cut is bigger than expected.", wrong_if: "Crude gives back the move." }] };
+        return { call: parseCall(raw, packets.map((p) => p.symbol), maxPicks), model, inputTokens: 4000, outputTokens: 600 };
       },
       ...over,
     }));
@@ -158,17 +165,16 @@ describe("the daily call", () => {
     expect(xom.headlines).toEqual(["XOM headline"]);
     expect(xom.calendar).toEqual(["Earnings dates unknown: do not assume none are near.", "Economic release dates unknown."]);
 
-    const calls = (await env.DB.prepare("SELECT symbol, picked, expected, price_cents FROM calls ORDER BY symbol").all()).results;
-    expect(calls).toEqual([{ symbol: "DAL", picked: 0, expected: "down", price_cents: 10450 }, { symbol: "XOM", picked: 1, expected: "up", price_cents: 11550 }]);
-    const day = await env.DB.prepare("SELECT pick, hold_days, cost_cents, trade_id FROM call_days").first<any>();
-    expect(day).toMatchObject({ pick: "XOM", hold_days: 2, cost_cents: 1.4 });
-    expect(day.trade_id).toBeGreaterThan(0);
+    const calls = (await env.DB.prepare("SELECT symbol, picked, expected, price_cents, hold_days FROM calls ORDER BY symbol").all()).results;
+    expect(calls).toEqual([{ symbol: "DAL", picked: 0, expected: "down", price_cents: 10450, hold_days: null }, { symbol: "XOM", picked: 1, expected: "up", price_cents: 11550, hold_days: 2 }]);
+    const day = await env.DB.prepare("SELECT picks, bought, cost_cents FROM call_days").first<any>();
+    expect(day).toEqual({ picks: "XOM", bought: "XOM", cost_cents: 3.5 });
 
     expect(placed).toEqual([expect.objectContaining({ symbol: "XOM", side: "buy", qty: 0.865 })]);
     const t = await env.DB.prepare("SELECT sleeve, stop_pct, max_hold_days, label FROM trades").first<any>();
     expect(t).toMatchObject({ sleeve: "news_bet", stop_pct: 0.05, max_hold_days: 2 });
     expect(t.label).toContain("Cut is bigger than expected.");
-    expect(said.at(-1)!.text).toContain("TODAY'S CALL: BUY XOM, hold 2 days.");
+    expect(said.at(-1)!.text).toContain("BUY XOM, hold 2 days. Cut is bigger than expected.");
     expect(said.at(-1)!.text).toContain("Buy order sent (paper).");
   });
 
@@ -180,7 +186,7 @@ describe("the daily call", () => {
   });
 
   it("makes no bet when Claude passes, and still records the views", async () => {
-    await run(6, { answer: (p) => ({ market_read: "Nothing clear.", candidates: p.map((x) => ({ symbol: x.symbol, verdict: "pass", expected: "unclear", confidence: 2, reason: "priced in" })), pick: null, hold_days: 1, thesis: "", wrong_if: "" }) });
+    await run(6, { answer: (p) => ({ market_read: "Nothing clear.", candidates: p.map((x) => ({ symbol: x.symbol, verdict: "pass", expected: "unclear", confidence: 2, reason: "priced in" })), picks: [] }) });
     expect(placed).toEqual([]);
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM calls").first<{ n: number }>())!.n).toBe(2);
     expect(said.at(-1)!.text).toContain("TODAY'S CALL: no bet.");
@@ -201,7 +207,7 @@ describe("the daily call", () => {
   });
 
   it("stops when the month's Claude budget is used up", async () => {
-    await env.DB.prepare("INSERT INTO call_days (for_date, cost_cents, created_at) VALUES ('2026-12-01x', 600, 'x')").run();
+    await env.DB.prepare("INSERT INTO call_days (for_date, cost_cents, created_at) VALUES ('2026-12-01x', 2100, 'x')").run();
     await run(4);
     expect(asked).toEqual([]);
   });
@@ -211,6 +217,12 @@ describe("the daily call", () => {
     expect(asked.length).toBe(3);
     expect(placed).toEqual([]);
     expect(said.map((s) => s.kind)).toEqual(["call_failed"]);
+  });
+
+  it("buys up to three picks when Claude likes more than one", async () => {
+    await run(6, { answer: (p) => ({ market_read: "Two setups.", candidates: p.map((x) => ({ symbol: x.symbol, verdict: "buy", expected: "up", confidence: 4, reason: "r" })), picks: p.map((x) => ({ symbol: x.symbol, hold_days: 1, thesis: "t", wrong_if: "w" })) }) });
+    expect(placed.map((o) => o.symbol).sort()).toEqual(["DAL", "XOM"]);
+    expect((await env.DB.prepare("SELECT bought FROM call_days").first<{ bought: string }>())!.bought.split(",").sort()).toEqual(["DAL", "XOM"]);
   });
 
   it("asks only once a day", async () => {

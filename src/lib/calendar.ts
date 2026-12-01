@@ -2,7 +2,7 @@
 // Both sources are free and both are optional. With no key, that part of the calendar is simply empty,
 // and the daily call is told the calendar is unknown rather than clear.
 
-import { STOCKS } from "./rules";
+import { WATCHED } from "./rules";
 
 export interface CalendarRow {
   date: string;
@@ -31,7 +31,7 @@ export async function fetchEarnings(apiKey: string, from: string, to: string, fe
   const res = await fetchFn(`https://finnhub.io/api/v1/calendar/earnings?from=${from}&to=${to}`, { headers: { "X-Finnhub-Token": apiKey } });
   if (!res.ok) throw new Error(`Finnhub earnings calendar failed with HTTP ${res.status}`);
   const body = (await res.json()) as { earningsCalendar?: { date?: string; symbol?: string; hour?: string }[] };
-  const watch = new Set<string>(STOCKS);
+  const watch = new Set<string>(WATCHED);
   return (body.earningsCalendar ?? [])
     .filter((e) => e.date && e.symbol && watch.has(e.symbol))
     .map((e) => ({ date: e.date as string, kind: "earnings" as const, symbol: e.symbol as string, label: `${e.symbol} earnings`, detail: HOUR[e.hour ?? ""] ?? null }));

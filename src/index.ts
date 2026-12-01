@@ -69,10 +69,10 @@ export default {
         const today = eastern(Date.now()).date;
         const calendar = await env.DB.prepare("SELECT date, kind, symbol, label, detail FROM calendar WHERE date >= ? ORDER BY date, kind LIMIT 12").bind(today).all();
         const callDays = await env.DB.prepare(
-          "SELECT for_date, market_read, pick, hold_days, thesis, wrong_if, note, cost_cents FROM call_days ORDER BY for_date DESC LIMIT 5",
+          "SELECT for_date, market_read, picks, bought, note, cost_cents FROM call_days ORDER BY for_date DESC LIMIT 5",
         ).all();
         const calls = await env.DB.prepare(
-          "SELECT for_date, symbol, picked, expected, confidence, reason, ret_1d, ret_3d, ret_5d FROM calls ORDER BY id DESC LIMIT 40",
+          "SELECT for_date, symbol, picked, expected, confidence, reason, hold_days, thesis, ret_1d, ret_3d, ret_5d FROM calls ORDER BY id DESC LIMIT 40",
         ).all();
         // The honest score: do Claude's picks beat the stocks it passed on, and does it call direction right?
         const score = await env.DB.prepare(

@@ -327,10 +327,10 @@ export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<
       `SELECT
          (SELECT COUNT(*) FROM trades WHERE mode = ?1 AND shadow = 0 AND status IN ${ACTIVE}) AS open_count,
          (SELECT COALESCE(SUM(notional_cents), 0) FROM trades WHERE mode = ?1 AND shadow = 0 AND status IN ${ACTIVE}) AS open_notional,
-         (SELECT COUNT(*) FROM trades WHERE mode = ?1 AND shadow = 0 AND status != 'cancelled' AND created_at >= ?2) AS new_today,
+         (SELECT COUNT(*) FROM trades WHERE mode = ?1 AND shadow = 0 AND status != 'cancelled' AND created_at >= ?2 AND sleeve = ?4) AS new_today,
          (SELECT COALESCE(SUM(pnl_cents), 0) FROM trades WHERE mode = ?1 AND shadow = 0 AND status = 'closed' AND closed_at >= ?3) AS week_pnl`,
     )
-    .bind(c.mode, easternDayStart(now).toISOString(), easternWeekStart(now).toISOString())
+    .bind(c.mode, easternDayStart(now).toISOString(), easternWeekStart(now).toISOString(), e.sleeve)
     .first<{ open_count: number; open_notional: number; new_today: number; week_pnl: number }>();
 
   const state: GuardState = {
@@ -348,7 +348,8 @@ export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<
   };
   const limits: GuardLimits = {
     maxOpen: Number(c.settings.max_open ?? stage.maxOpen),
-    maxNewPerDay: Number(c.settings.max_new_trades_per_day ?? 3),
+    // Each kind of bet has its own daily allowance, so rule C can never use up Claude's, or the other way round.
+    maxNewPerDay: e.sleeve === "news_bet" ? Number(c.settings.news_bets_per_day ?? 1) : Number(c.settings.max_new_trades_per_day ?? 3),
     weeklyLossLimitCents: Number(c.settings.weekly_loss_limit_cents ?? 6000),
     shortFloorEquityCents: Number(c.settings.short_floor_equity_cents ?? 210_000),
     openDelayMinutes: Number(c.settings.open_delay_minutes ?? 15),

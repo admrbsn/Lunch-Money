@@ -23,14 +23,18 @@ export interface CandidateView {
   reason: string;
 }
 
-export interface DailyCall {
-  marketRead: string;
-  candidates: CandidateView[];
-  /** The one stock to buy today, or null for no bet. */
-  pick: string | null;
+export interface Pick {
+  symbol: string;
   holdDays: number;
   thesis: string;
   wrongIf: string;
+}
+
+export interface DailyCall {
+  marketRead: string;
+  candidates: CandidateView[];
+  /** The stocks to buy today, best first. Empty means no bet. */
+  picks: Pick[];
 }
 
 export interface ClaudeResult {
@@ -46,7 +50,7 @@ You are given a short list of US stocks that are in the news or moving today. Fo
 
 Your job:
 1. For every stock, say whether you expect it to be higher or lower over the next few trading days, and how confident you are. These direction calls are all scored later, including the ones not traded, so be honest rather than agreeable. "unclear" is a fine answer.
-2. Pick at most ONE stock to buy (long only, a $100 position, held 1 to 5 trading days, with a 5% stop-loss). Pick none if nothing is good enough. No bet is the right call on most days.
+2. Pick the stocks to buy, best first, up to the limit given with the candidates (long only, a $100 position each, held 1 to 5 trading days, with a 5% stop-loss). The limit is a ceiling, not a target: pick none if nothing is good enough, and never add a weaker pick to fill the list. No bet is the right call on many days.
 
 How to think:
 - The question is always: what does the market not already know? A headline everyone has read is usually in the price already.
@@ -78,21 +82,31 @@ const TOOL = {
           required: ["symbol", "verdict", "expected", "confidence", "reason"],
         },
       },
-      pick: { type: ["string", "null"], description: "The one symbol to buy, or null for no bet." },
-      hold_days: { type: "integer", minimum: 1, maximum: 5 },
-      thesis: { type: "string", description: "Why the pick should work. Empty when there is no pick." },
-      wrong_if: { type: "string", description: "What would show the thesis is wrong. Empty when there is no pick." },
+      picks: {
+        type: "array",
+        description: "Stocks to buy, best first. Empty for no bet.",
+        items: {
+          type: "object",
+          properties: {
+            symbol: { type: "string" },
+            hold_days: { type: "integer", minimum: 1, maximum: 5 },
+            thesis: { type: "string", description: "Why it should work." },
+            wrong_if: { type: "string", description: "What would show the thesis is wrong." },
+          },
+          required: ["symbol", "hold_days", "thesis", "wrong_if"],
+        },
+      },
     },
-    required: ["market_read", "candidates", "pick", "hold_days", "thesis", "wrong_if"],
+    required: ["market_read", "candidates", "picks"],
   },
 } as const;
 
-export function buildPrompt(date: string, packets: Packet[]): string {
-  return `Today is ${date}. Here are today's candidates.\n\n${JSON.stringify(packets, null, 1)}\n\nMake the call with the submit_call tool.`;
+export function buildPrompt(date: string, packets: Packet[], maxPicks: number): string {
+  return `Today is ${date}. You may pick at most ${maxPicks} today. Here are today's candidates.\n\n${JSON.stringify(packets, null, 1)}\n\nMake the call with the submit_call tool.`;
 }
 
 /** Checks Claude's answer against what was asked. Anything off becomes "no bet" rather than a guess. */
-export function parseCall(input: unknown, symbols: string[]): DailyCall {
+export function parseCall(input: unknown, symbols: string[], maxPicks = 1): DailyCall {
   const o = (input ?? {}) as Record<string, unknown>;
   const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 600) : "");
   const seen = new Set<string>();
@@ -113,20 +127,19 @@ export function parseCall(input: unknown, symbols: string[]): DailyCall {
   // Anything Claude skipped still gets a row, so every candidate is scored.
   for (const s of symbols) if (!seen.has(s)) candidates.push({ symbol: s, verdict: "pass", expected: "unclear", confidence: 1, reason: "No view given." });
 
-  let pick = typeof o.pick === "string" ? o.pick.toUpperCase() : null;
-  const picked = candidates.find((c) => c.symbol === pick);
-  // A pick must be one of today's candidates, marked buy, and expected up. Otherwise there is no bet.
-  if (!picked || picked.verdict !== "buy" || picked.expected !== "up") pick = null;
-  for (const c of candidates) if (c.symbol !== pick) c.verdict = "pass";
+  // A pick must be one of today's candidates, marked buy, and expected up. Anything else is dropped.
+  const picks: Pick[] = [];
+  for (const raw of Array.isArray(o.picks) ? o.picks : []) {
+    const p = (raw ?? {}) as Record<string, unknown>;
+    const symbol = String(p.symbol ?? "").toUpperCase();
+    const view = candidates.find((c) => c.symbol === symbol);
+    if (!view || view.verdict !== "buy" || view.expected !== "up") continue;
+    if (picks.some((x) => x.symbol === symbol) || picks.length >= maxPicks) continue;
+    picks.push({ symbol, holdDays: Math.min(5, Math.max(1, Math.round(Number(p.hold_days)) || 3)), thesis: text(p.thesis), wrongIf: text(p.wrong_if) });
+  }
+  for (const c of candidates) if (!picks.some((p) => p.symbol === c.symbol)) c.verdict = "pass";
 
-  return {
-    marketRead: text(o.market_read),
-    candidates,
-    pick,
-    holdDays: Math.min(5, Math.max(1, Math.round(Number(o.hold_days)) || 3)),
-    thesis: pick ? text(o.thesis) : "",
-    wrongIf: pick ? text(o.wrong_if) : "",
-  };
+  return { marketRead: text(o.market_read), candidates, picks };
 }
 
 export class ClaudeError extends Error {
@@ -135,17 +148,17 @@ export class ClaudeError extends Error {
   }
 }
 
-export async function askClaude(apiKey: string, model: string, date: string, packets: Packet[], fetchFn: typeof fetch = fetch): Promise<ClaudeResult> {
+export async function askClaude(apiKey: string, model: string, date: string, packets: Packet[], maxPicks: number, fetchFn: typeof fetch = fetch): Promise<ClaudeResult> {
   const res = await fetchFn("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
       model,
-      max_tokens: 1500,
+      max_tokens: 2500,
       system: SYSTEM,
       tools: [TOOL],
       tool_choice: { type: "tool", name: TOOL.name },
-      messages: [{ role: "user", content: buildPrompt(date, packets) }],
+      messages: [{ role: "user", content: buildPrompt(date, packets, maxPicks) }],
     }),
   });
   // Errors carry the status only, never the key or the response body.
@@ -153,7 +166,7 @@ export async function askClaude(apiKey: string, model: string, date: string, pac
   const body = (await res.json()) as { model?: string; content?: { type: string; input?: unknown }[]; usage?: { input_tokens?: number; output_tokens?: number } };
   const tool = (body.content ?? []).find((b) => b.type === "tool_use");
   return {
-    call: parseCall(tool?.input, packets.map((p) => p.symbol)),
+    call: parseCall(tool?.input, packets.map((p) => p.symbol), maxPicks),
     model: body.model ?? model,
     inputTokens: body.usage?.input_tokens ?? 0,
     outputTokens: body.usage?.output_tokens ?? 0,

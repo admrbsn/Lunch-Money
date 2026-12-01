@@ -15,13 +15,13 @@ import { askClaude, costCents, type ClaudeResult, type Packet } from "./claude";
 import { logEvent, setStatus } from "./db";
 import { enter, freshPrice, loadBars, type Broker, type EngineCtx } from "./engine";
 import { buildHistory, forwardReturn } from "./history";
-import { STOCKS } from "./rules";
+import { WATCHED } from "./rules";
 import { eastern } from "./time";
 
 export const NEWS_BET = {
   sleeve: "news_bet",
   stopPct: 0.05,
-  maxCandidates: 5,
+  maxCandidates: 8,
   /** A stock with no headline still makes the list if it has moved this much today. */
   minMovePct: 0.02,
   /** Headlines newer than this count as today's news. */
@@ -34,7 +34,7 @@ export interface CallCtx extends EngineCtx {
   broker: Broker & { news(symbols: string[], limit?: number, opts?: { start?: string; sort?: "asc" | "desc" }): Promise<AlpacaNewsItem[]> };
   anthropicKey?: string;
   /** Tests pass a fake. */
-  ask?: (apiKey: string, model: string, date: string, packets: Packet[]) => Promise<ClaudeResult>;
+  ask?: (apiKey: string, model: string, date: string, packets: Packet[], maxPicks: number) => Promise<ClaudeResult>;
 }
 
 interface Candidate {
@@ -95,7 +95,7 @@ async function pick(c: CallCtx, today: string): Promise<void> {
     .prepare("SELECT symbols, tier, group_id, phrase FROM headlines WHERE published_at >= ? ORDER BY id DESC LIMIT 60")
     .bind(since)
     .all<{ symbols: string | null; tier: string; group_id: string; phrase: string }>();
-  const watch = new Set<string>(STOCKS);
+  const watch = new Set<string>(WATCHED);
   const news = new Map<string, { score: number; why: string }>();
   for (const h of heads) {
     let symbols: string[] = [];
@@ -110,9 +110,9 @@ async function pick(c: CallCtx, today: string): Promise<void> {
     }
   }
 
-  const prices = await c.broker.latestPrices([...STOCKS]);
+  const prices = await pricesFor(c, WATCHED);
   const ranked: (Candidate & { score: number })[] = [];
-  for (const symbol of STOCKS) {
+  for (const symbol of WATCHED) {
     const p = freshPrice(c, prices[symbol]);
     if (!p || !p.prevClose) continue;
     const move = p.price / p.prevClose - 1;
@@ -127,6 +127,29 @@ async function pick(c: CallCtx, today: string): Promise<void> {
   if (candidates.length === 0) return finish(c, today, "Nothing on the watchlist is in the news or moving 2% or more.");
 
   await save(c, { date: today, step: "context", candidates, packets: [], next: 0, attempts: 0 });
+}
+
+/**
+ * One request for the whole list. If that is refused (one delisted ticker can sink the request),
+ * ask again in small groups and carry on with the groups that work.
+ */
+async function pricesFor(c: CallCtx, symbols: readonly string[]): Promise<Awaited<ReturnType<Broker["latestPrices"]>>> {
+  try {
+    return await c.broker.latestPrices([...symbols]);
+  } catch {
+    const out: Awaited<ReturnType<Broker["latestPrices"]>> = {};
+    const failed: string[] = [];
+    for (let i = 0; i < symbols.length; i += 25) {
+      const group = symbols.slice(i, i + 25);
+      try {
+        Object.assign(out, await c.broker.latestPrices([...group]));
+      } catch {
+        failed.push(...group);
+      }
+    }
+    if (failed.length) await logEvent(c.db, "warn", "prices_partial", { text: `No prices for a group of tickers, likely one bad symbol among: ${failed.join(", ")}` });
+    return out;
+  }
 }
 
 // ---- context -------------------------------------------------------------------------------
@@ -162,11 +185,12 @@ async function context(c: CallCtx, state: CallState, today: string): Promise<voi
 
 async function ask(c: CallCtx, state: CallState, today: string): Promise<void> {
   if (state.packets.length === 0) return finish(c, today, "Not enough price history on today's candidates.");
-  const model = String(c.settings.claude_model ?? "claude-sonnet-5-5");
+  const model = String(c.settings.claude_model ?? "claude-opus-5-5");
+  const maxPicks = Math.max(1, Number(c.settings.news_bets_per_day ?? 1));
 
   let result: ClaudeResult;
   try {
-    result = await (c.ask ?? askClaude)(c.anthropicKey as string, model, today, state.packets);
+    result = await (c.ask ?? askClaude)(c.anthropicKey as string, model, today, state.packets, maxPicks);
   } catch (err) {
     state.attempts++;
     if (state.attempts >= NEWS_BET.maxAttempts) {
@@ -177,50 +201,57 @@ async function ask(c: CallCtx, state: CallState, today: string): Promise<void> {
   }
 
   const { call } = result;
-  const cost = costCents(result.inputTokens, result.outputTokens, Number(c.settings.claude_input_cents_per_mtok ?? 200), Number(c.settings.claude_output_cents_per_mtok ?? 1000));
+  const cost = costCents(result.inputTokens, result.outputTokens, Number(c.settings.claude_input_cents_per_mtok ?? 500), Number(c.settings.claude_output_cents_per_mtok ?? 2500));
   const nowIso = c.now.toISOString();
   const packetOf = new Map(state.packets.map((p) => [p.symbol, p]));
+  const pickOf = new Map(call.picks.map((p) => [p.symbol, p]));
 
-  // Record everything first and mark the day done. Only then place the order, so a crash can never buy twice.
+  // Record everything first and mark the day done. Only then place orders, so a crash can never buy twice.
   await c.db.batch([
-    ...call.candidates.map((v) =>
-      c.db
-        .prepare("INSERT OR IGNORE INTO calls (for_date, symbol, picked, verdict, expected, confidence, reason, context, price_cents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(today, v.symbol, v.symbol === call.pick ? 1 : 0, v.verdict, v.expected, v.confidence, v.reason, JSON.stringify(packetOf.get(v.symbol) ?? null), Math.round((packetOf.get(v.symbol)?.price ?? 0) * 100), nowIso),
-    ),
+    ...call.candidates.map((v) => {
+      const p = pickOf.get(v.symbol);
+      return c.db
+        .prepare("INSERT OR IGNORE INTO calls (for_date, symbol, picked, verdict, expected, confidence, reason, hold_days, thesis, wrong_if, context, price_cents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(today, v.symbol, p ? 1 : 0, v.verdict, v.expected, v.confidence, v.reason, p?.holdDays ?? null, p?.thesis ?? null, p?.wrongIf ?? null, JSON.stringify(packetOf.get(v.symbol) ?? null), Math.round((packetOf.get(v.symbol)?.price ?? 0) * 100), nowIso);
+    }),
     c.db
-      .prepare("INSERT OR REPLACE INTO call_days (for_date, market_read, pick, hold_days, thesis, wrong_if, model, input_tokens, output_tokens, cost_cents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(today, call.marketRead, call.pick, call.holdDays, call.thesis, call.wrongIf, result.model, result.inputTokens, result.outputTokens, cost, nowIso),
+      .prepare("INSERT OR REPLACE INTO call_days (for_date, market_read, picks, model, input_tokens, output_tokens, cost_cents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(today, call.marketRead, call.picks.length ? call.picks.map((p) => p.symbol).join(",") : null, result.model, result.inputTokens, result.outputTokens, cost, nowIso),
   ]);
   await save(c, { ...state, step: "done", packets: [] });
 
   const views = call.candidates.map((v) => `${v.symbol} ${v.expected} (${v.confidence}/5)`).join(", ");
-  if (!call.pick) {
+  if (call.picks.length === 0) {
     await c.notify("daily_call", `TODAY'S CALL: no bet.\n${call.marketRead}\nViews: ${views}`);
     return;
   }
 
-  let outcome = "";
-  const held = await c.db.prepare("SELECT 1 FROM trades WHERE mode = ? AND shadow = 0 AND symbol = ? AND status IN ('pending_entry', 'open', 'pending_exit') LIMIT 1").bind(c.mode, call.pick).first();
-  const price = freshPrice(c, (await c.broker.latestPrices([call.pick]))[call.pick]);
-  if (held) outcome = "Not bought: already holding it.";
-  else if (!price) outcome = "Not bought: no fresh price.";
-  else {
-    const res = await enter(
-      c,
-      {
-        symbol: call.pick, sleeve: NEWS_BET.sleeve, dataAgeDays: 0, stopPct: NEWS_BET.stopPct, maxHoldDays: call.holdDays,
-        label: `News bet, ${call.holdDays}-day hold: ${call.thesis}`.slice(0, 300),
-        signal: { rule: "news_bet", thesis: call.thesis, wrongIf: call.wrongIf, holdDays: call.holdDays },
-      },
-      price.price,
-    );
-    if (res.placed) {
-      outcome = "Buy order sent (paper).";
-      await c.db.prepare("UPDATE call_days SET trade_id = ? WHERE for_date = ?").bind(res.tradeId ?? null, today).run();
-    } else outcome = `Not bought: ${(res.reasons ?? []).join(", ")}.`;
+  const prices = await c.broker.latestPrices(call.picks.map((p) => p.symbol));
+  const lines: string[] = [];
+  const bought: string[] = [];
+  for (const p of call.picks) {
+    let outcome: string;
+    const held = await c.db.prepare("SELECT 1 FROM trades WHERE mode = ? AND shadow = 0 AND symbol = ? AND status IN ('pending_entry', 'open', 'pending_exit') LIMIT 1").bind(c.mode, p.symbol).first();
+    const price = freshPrice(c, prices[p.symbol]);
+    if (held) outcome = "Not bought: already holding it.";
+    else if (!price) outcome = "Not bought: no fresh price.";
+    else {
+      const res = await enter(
+        c,
+        {
+          symbol: p.symbol, sleeve: NEWS_BET.sleeve, dataAgeDays: 0, stopPct: NEWS_BET.stopPct, maxHoldDays: p.holdDays,
+          label: `News bet, ${p.holdDays}-day hold: ${p.thesis}`.slice(0, 300),
+          signal: { rule: "news_bet", thesis: p.thesis, wrongIf: p.wrongIf, holdDays: p.holdDays },
+        },
+        price.price,
+      );
+      if (res.placed) bought.push(p.symbol);
+      outcome = res.placed ? "Buy order sent (paper)." : `Not bought: ${(res.reasons ?? []).join(", ")}.`;
+    }
+    lines.push(`BUY ${p.symbol}, hold ${p.holdDays} day${p.holdDays === 1 ? "" : "s"}. ${p.thesis}\nWrong if: ${p.wrongIf}\n${outcome}`);
   }
-  await c.notify("daily_call", `TODAY'S CALL: BUY ${call.pick}, hold ${call.holdDays} day${call.holdDays === 1 ? "" : "s"}.\n${call.thesis}\nWrong if: ${call.wrongIf}\nViews: ${views}\n${outcome}`);
+  if (bought.length) await c.db.prepare("UPDATE call_days SET bought = ? WHERE for_date = ?").bind(bought.join(","), today).run();
+  await c.notify("daily_call", `TODAY'S CALL\n${call.marketRead}\n\n${lines.join("\n\n")}\n\nViews: ${views}`);
 }
 
 // ---- grade ---------------------------------------------------------------------------------

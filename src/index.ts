@@ -1,9 +1,14 @@
-import { checkAlpaca } from "./lib/alpaca";
-import { getSettings, logEvent, setSetting } from "./lib/db";
+import { AlpacaError, alpacaClient, checkAlpaca, type Bar } from "./lib/alpaca";
+import { buildReport, DEFAULT_REPORT, UNIVERSE } from "./lib/backtest-report";
+import { getSettings, logEvent, setSetting, setStatus } from "./lib/db";
+import { killSwitchShouldTrip } from "./lib/guardrails";
+import { notify, notifyThrottled } from "./lib/notify";
 import { stageFor } from "./lib/ramp";
+import { RULE_PARAMS } from "./lib/rules";
+import { botEnabled, botStatus, liveTrading } from "./lib/switches";
 import { checkTelegram } from "./lib/telegram";
 
-// DB, ASSETS and MODE are typed from wrangler.jsonc (run `npm run types`).
+// DB, ASSETS, MODE, BOT_ENABLED and ALLOW_LIVE are typed from wrangler.jsonc (run `npm run types`).
 // Secrets come from .dev.vars locally and stay optional until each integration is built.
 export interface Env extends Cloudflare.Env {
   ALPACA_KEY_ID?: string;
@@ -15,13 +20,16 @@ export interface Env extends Cloudflare.Env {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
+const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
 export default {
   /** The dashboard's API. Static files in /dashboard are served before this runs. */
   async fetch(request: Request, env: Env): Promise<Response> {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname } = url;
 
     try {
-      if (pathname === "/api/health") return json({ ok: true, mode: env.MODE });
+      if (pathname === "/api/health") return json({ ok: true, mode: env.MODE, enabled: botEnabled(env) });
 
       // Open this in a browser after adding keys to .dev.vars. It never returns the keys.
       if (pathname === "/api/check/alpaca" && request.method === "GET") {
@@ -41,8 +49,11 @@ export default {
           "SELECT level, kind, detail, created_at FROM events ORDER BY id DESC LIMIT 20",
         ).all();
         return json({
-          mode: env.MODE,
+          mode: liveTrading(env) ? "live" : "paper",
+          enabled: botEnabled(env),
+          status: botStatus(env, settings),
           paused: settings.paused === true,
+          killSwitchTripped: settings.kill_switch_tripped === true,
           rampStage: settings.ramp_stage,
           stage: stageFor(Number(settings.ramp_stage)),
           lastTick: settings.last_tick ?? null,
@@ -55,8 +66,42 @@ export default {
         const body = (await request.json().catch(() => ({}))) as { paused?: unknown };
         if (typeof body.paused !== "boolean") return json({ error: "paused must be true or false" }, 400);
         await setSetting(env.DB, "paused", body.paused, "dashboard pause button");
-        await logEvent(env.DB, "info", body.paused ? "paused" : "resumed");
+        await notify(env, body.paused ? "paused" : "resumed", body.paused ? "Lunch Money paused from the dashboard." : "Lunch Money resumed from the dashboard.");
         return json({ paused: body.paused });
+      }
+
+      // A tripped kill switch stays tripped until a human resets it here.
+      if (pathname === "/api/kill-switch/reset" && request.method === "POST") {
+        const settings = await getSettings(env.DB);
+        const start = Number(settings.starting_capital_cents ?? 250_000);
+        const equity = start + (await realizedPnlCents(env));
+        await setSetting(env.DB, "kill_switch_tripped", false, "reset by a human");
+        await setStatus(env.DB, "peak_equity_cents", equity); // measure the next drawdown from here
+        await setSetting(env.DB, "paused", true, "left paused after a kill switch reset");
+        await notify(env, "kill_switch_reset", "Kill switch reset. The bot is still paused: press Resume when ready.", "warn");
+        return json({ killSwitchTripped: false, paused: true });
+      }
+
+      // The backtest. Local dev only: it is far too heavy for the free plan's CPU limit.
+      if (pathname === "/api/backtest" && request.method === "GET") {
+        if (!["localhost", "127.0.0.1"].includes(url.hostname)) {
+          return json({ error: "The backtest only runs on a local dev server." }, 404);
+        }
+        const client = alpacaClient(env);
+        const symbols = [...UNIVERSE, RULE_PARAMS.driverSymbol];
+        const start = url.searchParams.get("start") ?? "2016-01-01";
+        const end = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+        let feed: "sip" | "iex" = "sip";
+        let bars: Record<string, Bar[]>;
+        try {
+          bars = await client.dailyBars(symbols, start, end, "sip");
+        } catch (err) {
+          // Some plans can't read the all-exchange feed; fall back to the single-exchange one and say so.
+          if (!(err instanceof AlpacaError) || ![403, 422].includes(err.status)) throw err;
+          feed = "iex";
+          bars = await client.dailyBars(symbols, start, end, "iex");
+        }
+        return json(buildReport(bars, { ...DEFAULT_REPORT, feed }));
       }
 
       return json({ error: "not found" }, 404);
@@ -66,29 +111,52 @@ export default {
   },
 
   /**
-   * Runs every minute. For now it only records a heartbeat and respects the pause switch.
-   * Guardrails, the daily decision, and the news poll get added here in later phases.
-   * Rule for everything added here: if anything fails, do nothing and log it. Never trade on an error.
+   * Runs every minute.
+   * - Always: records a heartbeat, so the dashboard can show the job is alive.
+   * - Only when BOT_ENABLED is "true" and the bot is not paused: tracks the book and the kill switch.
+   * Entries and exits get added here after the backtest gate.
+   * Rule for everything in here: if anything fails, do nothing and say so. Never trade on an error.
    */
   async scheduled(controller: ScheduledController, env: Env): Promise<void> {
     try {
+      await setStatus(env.DB, "last_tick", new Date(controller.scheduledTime).toISOString());
+
+      if (!botEnabled(env)) return; // master switch off: heartbeat only
       const settings = await getSettings(env.DB);
-      const at = new Date(controller.scheduledTime).toISOString();
-      // The heartbeat is a status value, not a settings change, so it skips config_history.
-      await env.DB.prepare(
-        "INSERT INTO settings (key, value, updated_at) VALUES ('last_tick', ?1, datetime('now')) " +
-          "ON CONFLICT(key) DO UPDATE SET value = ?1, updated_at = datetime('now')",
-      )
-        .bind(JSON.stringify(at))
-        .run();
+      if (settings.kill_switch_tripped === true || settings.paused === true) return;
 
-      if (settings.paused === true) return;
+      // The bot keeps score against its own book, not the broker balance (paper accounts start at $100,000).
+      const start = Number(settings.starting_capital_cents ?? 250_000);
+      const equity = start + (await realizedPnlCents(env));
+      const peak = Math.max(Number(settings.peak_equity_cents ?? start), equity);
+      if (peak !== Number(settings.peak_equity_cents)) await setStatus(env.DB, "peak_equity_cents", peak);
 
-      // TODO phase 1: Alpaca client (account, positions), Telegram alerts.
-      // TODO phase 2: guardrails (stops, loss limits, kill switch) on every tick.
-      // TODO phase 4: once-a-day decision after the close; news poll every few minutes.
+      const limit = Number(settings.kill_switch_drawdown_cents ?? 30_000);
+      if (killSwitchShouldTrip(equity, peak, limit)) {
+        await setSetting(env.DB, "kill_switch_tripped", true, `book ${dollars(equity)} is ${dollars(peak - equity)} below its peak`);
+        await notify(
+          env,
+          "kill_switch_tripped",
+          `KILL SWITCH. Lunch Money's book is ${dollars(equity)}, which is ${dollars(peak - equity)} below its peak of ${dollars(peak)}. The bot has stopped and will not restart on its own.`,
+          "error",
+        );
+        return;
+      }
+
+      // TODO after the backtest gate: manage exits on open trades, then once-a-day entries.
     } catch (err) {
-      await logEvent(env.DB, "error", "tick_failed", err instanceof Error ? err.message : String(err)).catch(() => {});
+      const message = err instanceof Error ? err.message : String(err);
+      await notifyThrottled(env, "tick_failed", `Lunch Money's scheduled job failed: ${message}. Nothing was traded.`, 60, "error").catch(() => {});
     }
   },
 } satisfies ExportedHandler<Env>;
+
+/** Profit and loss of the bot's own closed trades, in the current mode. Shadow trades don't count. */
+async function realizedPnlCents(env: Env): Promise<number> {
+  const row = await env.DB.prepare(
+    "SELECT COALESCE(SUM(pnl_cents), 0) AS pnl FROM trades WHERE shadow = 0 AND mode = ? AND closed_at IS NOT NULL",
+  )
+    .bind(liveTrading(env) ? "live" : "paper")
+    .first<{ pnl: number }>();
+  return row?.pnl ?? 0;
+}

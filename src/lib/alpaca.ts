@@ -1,8 +1,11 @@
-// Alpaca client. Read-only for now: account, market clock, positions, news.
-// Order placement is deliberately not here yet; it arrives with the guardrails.
+// Alpaca client: account, market clock, positions, news, daily bars, and orders.
+// Callers must run the guardrails (src/lib/guardrails.ts) before placing any order.
+
+import { liveTrading } from "./switches";
 
 export interface AlpacaEnv {
   MODE: string;
+  ALLOW_LIVE?: string;
   ALPACA_KEY_ID?: string;
   ALPACA_SECRET_KEY?: string;
 }
@@ -45,9 +48,38 @@ const PAPER = "https://paper-api.alpaca.markets";
 const LIVE = "https://api.alpaca.markets";
 const DATA = "https://data.alpaca.markets";
 
-/** Only an explicit MODE of "live" reaches the real-money API. Anything else is paper. */
-export function tradingBase(mode: string): string {
-  return mode === "live" ? LIVE : PAPER;
+/** Real money needs BOTH MODE="live" and ALLOW_LIVE="true". Anything else is paper. */
+export function tradingBase(env: { MODE?: string; ALLOW_LIVE?: string }): string {
+  return liveTrading(env) ? LIVE : PAPER;
+}
+
+export interface Bar {
+  /** Trading day, YYYY-MM-DD. */
+  t: string;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+}
+
+export interface OrderRequest {
+  symbol: string;
+  qty: number;
+  side: "buy" | "sell";
+  /** Limit orders only. Price in dollars. */
+  limitPrice: number;
+  /** Our own ID, so a retried request can never create a second order. */
+  clientOrderId: string;
+}
+
+export interface AlpacaOrder {
+  id: string;
+  client_order_id: string;
+  status: string;
+  symbol: string;
+  qty: string;
+  filled_qty: string;
+  filled_avg_price: string | null;
 }
 
 export class AlpacaError extends Error {
@@ -68,11 +100,17 @@ export function alpacaClient(env: AlpacaEnv, fetchFn: typeof fetch = fetch) {
     "APCA-API-SECRET-KEY": env.ALPACA_SECRET_KEY,
     accept: "application/json",
   };
-  const base = tradingBase(env.MODE);
+  const base = tradingBase(env);
 
   async function get<T>(url: string, what: string): Promise<T> {
     const res = await fetchFn(url, { headers });
     // Errors carry the status only, never the response body or the keys.
+    if (!res.ok) throw new AlpacaError(res.status, what);
+    return (await res.json()) as T;
+  }
+
+  async function post<T>(url: string, body: unknown, what: string): Promise<T> {
+    const res = await fetchFn(url, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body) });
     if (!res.ok) throw new AlpacaError(res.status, what);
     return (await res.json()) as T;
   }
@@ -86,6 +124,49 @@ export function alpacaClient(env: AlpacaEnv, fetchFn: typeof fetch = fetch) {
       const body = await get<{ news: AlpacaNewsItem[] }>(`${DATA}/v1beta1/news?${q}`, "news");
       return body.news ?? [];
     },
+
+    /**
+     * Daily bars, adjusted for splits and dividends, oldest first.
+     * `feed` is "sip" (all exchanges, needs `end` at least 15 minutes old on the free plan) or "iex".
+     */
+    async dailyBars(symbols: string[], start: string, end: string, feed: "sip" | "iex" = "sip"): Promise<Record<string, Bar[]>> {
+      const out: Record<string, Bar[]> = Object.fromEntries(symbols.map((s) => [s, []]));
+      let pageToken: string | null = null;
+      for (let page = 0; page < 40; page++) {
+        const q = new URLSearchParams({ symbols: symbols.join(","), timeframe: "1Day", start, end, limit: "10000", adjustment: "all", feed, sort: "asc" });
+        if (pageToken) q.set("page_token", pageToken);
+        const body = await get<{ bars: Record<string, { t: string; o: number; h: number; l: number; c: number }[]> | null; next_page_token: string | null }>(
+          `${DATA}/v2/stocks/bars?${q}`,
+          "bars",
+        );
+        for (const [sym, rows] of Object.entries(body.bars ?? {})) {
+          (out[sym] ??= []).push(...rows.map((r) => ({ t: r.t.slice(0, 10), o: r.o, h: r.h, l: r.l, c: r.c })));
+        }
+        pageToken = body.next_page_token;
+        if (!pageToken) break;
+      }
+      return out;
+    },
+
+    /** Places a day limit order. Run the guardrails first; this function does not. */
+    placeOrder(req: OrderRequest): Promise<AlpacaOrder> {
+      if (!(req.qty > 0) || !(req.limitPrice > 0)) throw new Error("Order needs a positive quantity and limit price.");
+      return post<AlpacaOrder>(
+        `${base}/v2/orders`,
+        {
+          symbol: req.symbol,
+          qty: String(req.qty),
+          side: req.side,
+          type: "limit",
+          time_in_force: "day",
+          limit_price: req.limitPrice.toFixed(2),
+          client_order_id: req.clientOrderId,
+        },
+        "order",
+      );
+    },
+
+    order: (id: string) => get<AlpacaOrder>(`${base}/v2/orders/${encodeURIComponent(id)}`, "order lookup"),
   };
 }
 
@@ -117,7 +198,7 @@ export async function checkAlpaca(env: AlpacaEnv, fetchFn: typeof fetch = fetch)
   return {
     ok: account.ok && clock.ok && news.ok,
     mode: env.MODE,
-    endpoint: tradingBase(env.MODE),
+    endpoint: tradingBase(env),
     account: account.ok
       ? {
           ok: true,

@@ -17,5 +17,11 @@
   "triggers": { "crons": ["* * * * *"] },
 
   // Non-secret settings. Secrets live in .dev.vars locally and `wrangler secret put` in production.
-  "vars": { "MODE": "paper" }
+  //
+  // BOT_ENABLED is the master switch. While it is "false" the scheduled job only records a
+  // heartbeat: no checks, no alerts, no orders. A fresh deploy is therefore always OFF.
+  // Turn it on locally by setting BOT_ENABLED=true in .dev.vars.
+  //
+  // Real money needs BOTH MODE="live" AND ALLOW_LIVE="true". Anything else is paper.
+  "vars": { "MODE": "paper", "BOT_ENABLED": "false", "ALLOW_LIVE": "false" }
 }

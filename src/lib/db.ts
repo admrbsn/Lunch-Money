@@ -31,6 +31,17 @@ export async function setSetting(db: D1Database, key: string, value: unknown, re
   ]);
 }
 
+/** Writes a status value (heartbeat, peak equity). Not a settings change, so no history row. */
+export async function setStatus(db: D1Database, key: string, value: unknown): Promise<void> {
+  await db
+    .prepare(
+      "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, datetime('now')) " +
+        "ON CONFLICT(key) DO UPDATE SET value = ?2, updated_at = datetime('now')",
+    )
+    .bind(key, JSON.stringify(value))
+    .run();
+}
+
 export async function logEvent(
   db: D1Database,
   level: "info" | "warn" | "error",

@@ -303,6 +303,24 @@ td{padding:13px 12px 13px 0;border-top:1px solid #23261F;font-size:14px;white-sp
 var state = { tab: 'open', paused: false };
 function setState(patch) { Object.assign(state, patch); render(); }
 
+// When served by the Worker (npm run dev), the pause switch is real and saved in the database.
+// Opened as a plain file, the fetch fails and the button just toggles on screen.
+var live = false;
+function loadState() {
+  fetch('/api/state')
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+    .then(function (s) { live = true; setState({ paused: s.paused }); })
+    .catch(function () {});
+}
+function togglePause() {
+  var next = !state.paused;
+  setState({ paused: next });
+  if (!live) return;
+  fetch('/api/pause', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ paused: next }) })
+    .then(function (r) { if (!r.ok) throw new Error(); })
+    .catch(function () { setState({ paused: !next }); });
+}
+
 // Everything the template shows. Replace with fetch('/api/...') results later.
 function vals() {
 const up = '#B6FF3C';
@@ -347,7 +365,7 @@ dayHead: tab === 'open' ? 'Day' : 'Exit',
 pauseLabel: paused ? 'Resume bot' : 'Pause bot',
 statusLabel: paused ? 'PAUSED' : 'RUNNING',
 statusColor: paused ? down : up,
-togglePause: () => setState({ paused: !paused }),
+togglePause: togglePause,
 kpis: [
 { label: 'Average win', value: '+$4.65', color: up },
 { label: 'Average loss', value: '-$4.67', color: down },
@@ -410,6 +428,7 @@ document.getElementById('root').addEventListener('click', function (e) {
   if (el && handlers[el.dataset.h]) handlers[el.dataset.h]();
 });
 render();
+loadState();
 </script>
 </body>
 </html>

@@ -1,0 +1,21 @@
+{
+  // Lunch Money: one Worker runs the bot, serves the dashboard, and takes Telegram taps.
+  "name": "lunch-money",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+
+  // The dashboard is plain static files. Anything under /api/ goes to the Worker.
+  "assets": { "directory": "./dashboard", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+
+  // Local dev uses a local SQLite copy, so the placeholder ID is fine until you run
+  // `npx wrangler d1 create lunch-money` and paste the real ID here.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "lunch-money", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+
+  // Every minute. The Worker itself decides whether there is anything to do.
+  "triggers": { "crons": ["* * * * *"] },
+
+  // Non-secret settings. Secrets live in .dev.vars locally and `wrangler secret put` in production.
+  "vars": { "MODE": "paper" }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "lunch-money",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run db:migrate && wrangler dev --test-scheduled",
+    "db:migrate": "wrangler d1 migrations apply lunch-money --local",
+    "tick": "curl -s \"http://localhost:8787/__scheduled?cron=*+*+*+*+*\"",
+    "test": "vitest run",
+    "types": "wrangler types",
+    "typecheck": "wrangler types && tsc --noEmit",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.169.1"
+  }
+}

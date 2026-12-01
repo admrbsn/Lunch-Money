@@ -35,9 +35,9 @@
   --text-on-accent: var(--lm-charcoal);
   /* Type */
   --font-ui: 'Instrument Sans', sans-serif;
-  --font-mono: 'Martian Mono', monospace;
-  --font-stat: 'Geist Pixel', 'Martian Mono', monospace;
-  --fs-label: 10.5px;
+  --font-mono: 'Geist Mono', monospace;
+  --font-stat: 'Geist Pixel', 'Geist Mono', monospace;
+  --fs-label: 11px;
   --fs-small: 13px;
   --fs-body: 14px;
   --fs-title: 17px;

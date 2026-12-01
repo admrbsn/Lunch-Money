@@ -38,6 +38,8 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 .lm-stat { font-family: var(--font-stat); font-weight: 400; font-size: var(--fs-stat); line-height: 1; letter-spacing: 0; }
 /* A second, smaller stat on the same card. */
 .lm-stat--small { font-size: 30px; }
+/* A mid-size number: a rule set's total, a setting's value, a reading. Same pixel face, 24px. */
+.lm-figure { font-family: var(--font-stat); font-weight: 400; font-size: 24px; line-height: 1.1; }
 
 /* meter: docs/design/components/meter.md */
 .lm-meter { height: 14px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--line-card) 0 3px, transparent 3px 7px); }

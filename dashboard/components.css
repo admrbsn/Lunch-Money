@@ -10,16 +10,17 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 /* card: docs/design/components/card.md */
 .lm-card {
   min-width: 0; box-sizing: border-box;
-  background: linear-gradient(180deg, var(--surface-card-top) 0%, var(--surface-card-bottom) 100%);
+  /* Flat on purpose: one fill, one hairline border, small corners. No gradient, glow or drop shadow. */
+  background: var(--surface-card-bottom);
   border: 1px solid var(--line-card); border-radius: var(--radius-card); padding: var(--pad-card);
   box-shadow: var(--shadow-card);
   display: flex; flex-direction: column; gap: 16px;
 }
-.lm-card--glow { background: radial-gradient(120% 80% at 100% 0%, rgba(255,229,0,0.13) 0%, rgba(255,229,0,0) 60%), linear-gradient(180deg, var(--surface-card-top) 0%, var(--surface-card-bottom) 100%); }
+/* The one highlighted card: a yellow top edge, not a glow. */
+.lm-card--glow { border-top-color: var(--color-action); }
 .lm-well {
   min-width: 0; padding: 18px; border-radius: var(--radius-well);
   background: var(--surface-well); border: 1px solid var(--line-card);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
   display: flex; flex-direction: column; gap: 12px;
 }
 .lm-title { margin: 0; font-size: var(--fs-title); font-weight: 600; }
@@ -31,7 +32,7 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 /* chip: docs/design/components/chip.md */
 .lm-chip {
   font-family: var(--font-mono); font-size: var(--fs-label); letter-spacing: .06em;
-  padding: 6px 10px; border-radius: var(--radius-pill);
+  padding: 6px 10px; border-radius: var(--radius-control);
   border: 1px solid var(--line-control); color: var(--text-body); white-space: nowrap;
 }
 
@@ -60,12 +61,12 @@ a.lm-btn:hover { color: var(--text); border-color: var(--line-strong); }
 .lm-btn--primary { border: 0; background: var(--color-action); color: var(--text-on-accent); font-weight: 700; }
 .lm-btn--danger { border: 0; background: var(--color-loss); color: var(--text-on-accent); font-weight: 700; }
 .lm-btn--danger-quiet { border-color: var(--color-loss); color: var(--color-loss); }
-.lm-btn--small { min-height: 32px; padding: 0 12px; border-radius: 9px; font-size: 12px; white-space: nowrap; }
+.lm-btn--small { min-height: 32px; padding: 0 12px; border-radius: var(--radius-control); font-size: 12px; white-space: nowrap; }
 
 /* segmented choice: docs/design/components/segmented.md */
-.lm-seg-group { display: flex; gap: 4px; padding: 4px; background: var(--surface-inset); border: 1px solid var(--line-card); border-radius: var(--radius-pill); }
-.lm-seg { min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-body); font-size: var(--fs-small); font-weight: 600; }
-.lm-seg[aria-pressed="true"] { background: var(--surface-raised); color: var(--text); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1); }
+.lm-seg-group { display: flex; gap: 4px; padding: 4px; background: var(--surface-inset); border: 1px solid var(--line-card); border-radius: var(--radius-well); }
+.lm-seg { min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-body); font-size: var(--fs-small); font-weight: 600; }
+.lm-seg[aria-pressed="true"] { background: var(--surface-raised); color: var(--text); }
 .lm-seg--mono { min-width: 44px; min-height: 32px; padding: 0; font-family: var(--font-mono); font-size: 11px; font-weight: 400; }
 .lm-seg--chip { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-control); font-size: 12px; }
 .lm-seg--chip[aria-pressed="true"] { border-color: var(--line-strong); }
@@ -80,12 +81,12 @@ a.lm-btn:hover { color: var(--text); border-color: var(--line-strong); }
   .lm-nav { position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow-y: auto; }
   .lm-nav .lm-nav-link { min-height: 36px; }
 }
-.lm-nav-link[aria-current="page"] { background: var(--surface-raised); color: var(--text); box-shadow: inset 0 1px 0 rgba(255,255,255,0.07); font-weight: 500; }
+.lm-nav-link[aria-current="page"] { background: var(--surface-raised); color: var(--text); font-weight: 500; }
 
 /* field: docs/design/components/field.md */
 .lm-input {
   width: 100%; min-height: var(--control-height); box-sizing: border-box; padding: 0 12px;
-  border-radius: 10px; border: 1px solid var(--line-control); background: var(--surface-inset); color: var(--text);
+  border-radius: var(--radius-control); border: 1px solid var(--line-control); background: var(--surface-inset); color: var(--text);
   font-family: var(--font-mono); font-size: 16px;
 }
 .lm-check { width: 24px; height: 24px; accent-color: var(--color-action); }
@@ -113,13 +114,23 @@ td { padding: 13px 12px 13px 0; border-top: 1px solid var(--line-row); font-size
 /* modal: docs/design/components/modal.md */
 .lm-modal {
   width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; box-sizing: border-box;
-  margin: auto; padding: var(--pad-card); color: var(--text);
-  background: linear-gradient(180deg, var(--surface-card-top) 0%, var(--surface-card-bottom) 100%);
+  margin: auto; padding: var(--pad-card); color: var(--text); position: relative;
+  background: var(--surface-card-bottom);
   border: 1px solid var(--line-strong); border-radius: var(--radius-card);
-  box-shadow: 0 40px 80px -20px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.06);
+  box-shadow: 0 30px 60px -20px rgba(0,0,0,0.7);
 }
 .lm-modal::backdrop { background: rgba(12,9,13,0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 html:has(.lm-modal[open]) { overflow: hidden; }
+/* Opening: the dialog scales up a touch and fades in while the page behind blurs. Added once, when it opens. */
+.lm-modal--in { animation: lm-modal-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lm-modal--in::backdrop { animation: lm-fade-in 180ms ease-out; }
+@keyframes lm-modal-in { from { opacity: 0; transform: scale(0.94) translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes lm-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lm-modal--in, .lm-modal--in::backdrop { animation: none; } }
+.lm-modal-close { position: absolute; top: 14px; right: 14px; }
+/* A square button that holds one icon. It must carry an aria-label. */
+.lm-icon-btn { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--text-muted); }
+.lm-icon-btn:hover { color: var(--text); border-color: var(--line-control); }
 
 /* grid: docs/design/components/grid.md */
 /* Every row of cards sits on the same six columns, so card edges line up down the page. */

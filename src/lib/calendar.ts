@@ -12,7 +12,11 @@ export interface CalendarRow {
   detail: string | null;
 }
 
-/** Economic releases worth knowing about, matched against FRED's release names. */
+/**
+ * Economic releases worth knowing about, matched against FRED's release names.
+ * Fed meeting days are NOT here: FRED lists its Fed press-release feed on every single day,
+ * which put a false "Fed decision" on each date. Fed days need their own source.
+ */
 const RELEASES: [RegExp, string][] = [
   [/^Consumer Price Index$/i, "Inflation report (CPI)"],
   [/^Employment Situation$/i, "Jobs report"],
@@ -20,7 +24,6 @@ const RELEASES: [RegExp, string][] = [
   [/^Personal Income and Outlays$/i, "PCE inflation and spending"],
   [/^Advance Monthly Sales for Retail and Food Services$/i, "Retail sales"],
   [/^Producer Price Index$/i, "Producer prices (PPI)"],
-  [/FOMC|Federal Open Market Committee/i, "Fed decision"],
   [/^Weekly Petroleum Status Report$/i, "Oil inventories"],
   [/^New Residential Construction$/i, "Housing starts"],
 ];

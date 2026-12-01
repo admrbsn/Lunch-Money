@@ -96,7 +96,7 @@ describe("calendar", () => {
   });
 
   it("keeps the economic releases that matter, and stores and reads them back", async () => {
-    const fake = (async () => new Response(JSON.stringify({ release_dates: [{ release_name: "Consumer Price Index", date: "2026-12-10" }, { release_name: "H.8 Assets and Liabilities", date: "2026-12-04" }, { release_name: "Employment Situation", date: "2026-12-04" }] }))) as unknown as typeof fetch;
+    const fake = (async () => new Response(JSON.stringify({ release_dates: [{ release_name: "Consumer Price Index", date: "2026-12-10" }, { release_name: "H.8 Assets and Liabilities", date: "2026-12-04" }, { release_name: "Employment Situation", date: "2026-12-04" }, { release_name: "FOMC Press Release", date: "2026-12-02" }] }))) as unknown as typeof fetch;
     const rows = await fetchEconomic("k", "2026-12-01", "2026-12-10", fake);
     expect(rows.map((r) => r.label)).toEqual(["Inflation report (CPI)", "Jobs report"]);
     await saveCalendar(env.DB, [...rows, { date: "2026-12-03", kind: "earnings", symbol: "DAL", label: "DAL earnings", detail: "before the open" }]);
@@ -240,5 +240,28 @@ describe("the daily call", () => {
     expect(g.ret_1d).toBe(0.06);
     expect(g.ret_5d).toBe(0.1);
     expect(g.graded_at).not.toBeNull();
+  });
+});
+
+describe("the request to Claude", () => {
+  const packet = { symbol: "XOM", price: 100, why: "w", headlines: [], history: buildHistory(bars("2026-11-30", [100, 105]), 100)!, calendar: [] };
+  const reply = (content: unknown[], status = 200, body?: unknown) => (async (_u: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)));
+    return new Response(JSON.stringify(body ?? { model: "m", content, usage: { input_tokens: 10, output_tokens: 5 } }), { status });
+  }) as unknown as typeof fetch;
+  const sent: any[] = [];
+
+  it("offers the form without forcing it, and reads the form out from among thinking blocks", async () => {
+    const { askClaude } = await import("../src/lib/claude");
+    const input = { market_read: "m", candidates: [{ symbol: "XOM", verdict: "buy", expected: "up", confidence: 3, reason: "r" }], picks: [{ symbol: "XOM", hold_days: 2, thesis: "t", wrong_if: "w" }] };
+    const r = await askClaude("k", "claude-opus-5-5", "2026-12-01", [packet], 3, reply([{ type: "thinking" }, { type: "tool_use", input }]));
+    expect(sent.at(-1).tool_choice).toEqual({ type: "auto" });
+    expect(r.call.picks.map((p) => p.symbol)).toEqual(["XOM"]);
+  });
+
+  it("treats a plain-text answer as a failed try, and reports Anthropic's reason on an error", async () => {
+    const { askClaude } = await import("../src/lib/claude");
+    await expect(askClaude("k", "m", "d", [packet], 3, reply([{ type: "text", text: "I think..." }]))).rejects.toThrow("without using the call form");
+    await expect(askClaude("k", "m", "d", [packet], 3, reply([], 400, { error: { message: "tool_choice: not supported" } }))).rejects.toThrow("HTTP 400: tool_choice: not supported");
   });
 });

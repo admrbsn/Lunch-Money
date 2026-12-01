@@ -1,72 +1,71 @@
-# Lunch Money: Plan
+# Lunch Money: Plan (summary)
 
-> Source of truth is the doc: https://claude.ai/artifact/G9Q1EHPUFJw6qqwrnsq9vu
-> Revised Nov 30. Key changes from the notes below: fund ~$2,500 so shorting works,
-> six ETFs (JETS, XLE, XOP, ITB, KRE, XRT), five small-bet sleeves at ~$10 risk each,
-> decisions once a day on daily bars, drawdown limits instead of a daily profit target,
-> a backtest gate before the dashboard, and a $5/month cap on the Claude brief.
+The full plan lives in the doc: https://claude.ai/artifact/G9Q1EHPUFJw6qqwrnsq9vu
+This file is the short version, current as of Nov 30, 2026.
 
-Small-stakes experiment. Budget $500 to $1,000, target ~$10/day.
+## What it is
 
-## Stack (~$0/month)
+A small-bets trading bot experiment. Many small directional bets across six sector ETFs,
+long and short, each risking about $10 at full size. Scorecard: beat buy-and-hold of the
+same ETFs, and beat cash, after all costs including Claude tokens.
 
-| Piece | Choice | Why |
-|---|---|---|
-| Broker | Alpaca | Official API built for bots, free paper trading, commission-free stocks/ETFs, crypto too |
-| Runtime | Cloudflare Worker (personal account) | Cron trigger every minute, TypeScript, free tier |
-| Storage | Cloudflare D1 | Settings, trades, daily P&L, event log |
-| Alerts + approvals | Telegram bot | Free push alerts with Approve / Reject buttons |
-| Backup alerts | Email via Cloudflare Email Routing | Daily summary to my own address |
-| Dashboard | Static page served by the same Worker | Protected by Cloudflare Access (free) |
+## Stack (about $0/month)
 
-Plan B runtime: Oracle Cloud Always Free VM if we ever need a long-running process.
+| Piece | Choice |
+|---|---|
+| Broker | Alpaca (official API, free paper trading, news feed) |
+| Runtime | Cloudflare Worker on a personal account, D1 database |
+| Alerts and approvals | Telegram bot, optional email summary |
+| Dashboard | Static page served by the Worker, behind Cloudflare Access |
+| AI | Claude API: one daily brief, weekly review, $5/month cap |
 
-## Rules context
+## Money and limits
 
-- FINRA's pattern day trader rule ($25k minimum) was replaced in June 2026.
-- Margin still needs $2,000 equity, so at this size it's a cash account:
-  stock sale proceeds settle next business day (T+1).
-- Crypto: no settlement wait, 24/7, but has trading fees.
+- Fund $2,500, held as cash at Alpaca (shorting needs $2,000 equity). No borrowed money.
+- Ramp: stage 1 = $100 per bet, 2 open, $4 risk. Stage 2 = $175, 3 open, $7.
+  Stage 3 = $250, 4 open, $10. Move up after 20 closed trades, net positive. Changed by hand.
+- Weekly loss limit $60. Kill switch at $300 below peak. No new shorts under $2,100 equity.
+- Limit orders only. Any data, database, or API error means "don't trade."
 
-## Accounts to set up
+## Universe
 
-- [ ] Alpaca: sign up, generate PAPER API keys (don't fund live yet)
-- [ ] Cloudflare: personal account, free Workers plan, install `wrangler`
-- [ ] Telegram: create bot via @BotFather (bot token), message it to get chat ID
-- [ ] GitHub: private repo
-- [ ] Optional: Anthropic API key with a monthly spend cap
+Oil: JETS, XLE, XOP. Rates: ITB, KRE. Consumer: XRT.
 
-Secrets never go in the repo. Local dev uses `.dev.vars` (gitignored);
-production uses `wrangler secret put <NAME>`.
+## Rule sets ("sleeves")
 
-## Dashboard controls
+1. Pullback (long): ETF in an uptrend dips about 3 days, buy the bounce.
+2. Fade (short): ETF in a downtrend rallies about 3 days, short it.
+3. Driver lag: crude moves hard, airlines haven't reacted, trade JETS the other way.
+4. Earnings drift (half size): follow a sector leader's earnings gap the next day.
+5. Claude side bets: news-driven ideas, $150 cap, 2 a week, approved in Telegram.
 
-- Paper / live toggle
-- Total budget, max position size
-- Daily profit target (stop for the day when hit)
-- Daily loss limit (auto kill switch)
-- Max trades per day
-- Approval threshold ($ amount that requires Telegram approval)
-- Allowed symbols, strategy parameters
-- Pause button
+Decide once a day on daily bars. Every position has a stop, a target, and a 5-day time
+limit. Thresholds are placeholders until the backtest. A sleeve that is net negative
+after 20 trades is switched off.
 
-## Phases
+## Claude's role
 
-1. Skeleton: cron Worker, D1 schema, Alpaca client, Telegram alerts. Paper only.
-2. Guardrails: loss kill switch, approval threshold, size/count caps,
-   stale-data check, error alerts. Treat any DB/API failure as "don't trade."
-3. Dashboard: controls above, P&L chart, trade log.
-4. Strategy: 1 or 2 simple rules, backtest on historical bars, paper trade 2 to 4 weeks.
-5. Live: small allocation, guardrails on, compare live vs paper.
+- Daily brief: per ETF, one of OK / reduce size / stand aside. Can only reduce exposure.
+- Fixed output form, so news text can't steer the bot.
+- Graded against a shadow book of what the rules alone would have done.
+- Weekly review proposes changes; a human approves each one.
 
-## Cost estimate (Cloudflare free tier)
+## News and data
 
-| Resource | Expected use | Free limit |
-|---|---|---|
-| Worker requests | ~1,500/day (1-min cron 24/7 + dashboard + Telegram) | 100,000/day |
-| D1 rows written | ~5,000 to 10,000/day | 100,000/day |
-| D1 rows read | ~50,000 to 100,000/day | 5,000,000/day |
-| D1 storage | a few MB | 5 GB |
-| Cron triggers | 1 | 5 per account |
+Code polls free feeds and filters by `config/watchlist.json` (zero tokens). Matches alert
+Telegram; only matched headlines go to a small Claude model for scoring.
+Feeds: Alpaca news, Google Alerts RSS, SEC filings, EIA, FRED, TSA counts.
 
-If we outgrow it: Workers Paid is $5/month.
+## Build phases
+
+1. Skeleton: cron Worker, D1 tables, Alpaca client, Telegram alerts. Paper only.
+2. Guardrails.
+3. Backtest gate: no edge on held-back data means stop or rethink.
+4. Dashboard (`dashboard/index.html` is the design, on sample data).
+5. Paper trade 2 to 4 weeks (proves plumbing, not edge).
+6. Live at ramp stage 1.
+7. Review after 40+ closed trades or 3 months.
+
+## Parked
+
+Kalshi event bets. Clear Street as a second broker.

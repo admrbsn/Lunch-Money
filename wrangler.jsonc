@@ -3,6 +3,10 @@
   "name": "lunch-money",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
+  // The dashboard lives at lunch-money.admrbsn.workers.dev, behind Cloudflare Access.
+  // Preview URLs are off: they are extra public addresses that Access would not cover.
+  "workers_dev": true,
+  "preview_urls": false,
 
   // The dashboard is plain static files. Anything under /api/ goes to the Worker.
   "assets": { "directory": "./dashboard", "binding": "ASSETS", "run_worker_first": ["/api/*"] },

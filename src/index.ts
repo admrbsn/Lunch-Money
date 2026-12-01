@@ -8,6 +8,7 @@ import { getSettings, logEvent, setSetting, setStatus } from "./lib/db";
 import { runTrading } from "./lib/engine";
 import { killSwitchShouldTrip } from "./lib/guardrails";
 import { INTRADAY, intradayReport, runSymbol, type SymbolResult } from "./lib/intraday";
+import { groupOf, LOG_FILTERS, whereFor } from "./lib/log-groups";
 import { runMidday } from "./lib/midday";
 import { NEWS, pollNews } from "./lib/news";
 import { notify, notifyThrottled } from "./lib/notify";
@@ -59,10 +60,22 @@ export default {
         return json(result, result.ok ? 200 : 503);
       }
 
+      // The full bot log, a page at a time, newest first. `before` is the id to continue from.
+      if (pathname === "/api/events" && request.method === "GET") {
+        const q = new URL(request.url).searchParams;
+        const limit = Math.min(200, Math.max(1, Number(q.get("limit")) || 100));
+        const before = Number(q.get("before")) || 0;
+        const where = whereFor(q.get("filter") ?? "all");
+        const { results } = await env.DB.prepare(`SELECT id, level, kind, detail, created_at FROM events WHERE ${where.sql}${before > 0 ? " AND id < ?" : ""} ORDER BY id DESC LIMIT ?`)
+          .bind(...where.binds, ...(before > 0 ? [before] : []), limit + 1)
+          .all<{ id: number; level: string; kind: string; detail: string; created_at: string }>();
+        return json({ events: results.slice(0, limit).map((e) => ({ ...e, group: groupOf(e.kind) })), more: results.length > limit, filters: LOG_FILTERS });
+      }
+
       if (pathname === "/api/state" && request.method === "GET") {
         const settings = await getSettings(env.DB);
         const events = await env.DB.prepare(
-          "SELECT level, kind, detail, created_at FROM events ORDER BY id DESC LIMIT 20",
+          "SELECT id, level, kind, detail, created_at FROM events ORDER BY id DESC LIMIT 80",
         ).all();
         const trades = await env.DB.prepare(
           "SELECT id, sleeve, symbol, side, qty, status, entry_cents, stop_cents, exit_cents, exit_reason, pnl_cents, notional_cents, opened_at, closed_at, created_at, close_requested, label " +
@@ -129,7 +142,8 @@ export default {
           stage: stageFor(Number(settings.ramp_stage)),
           lastTick: settings.last_tick ?? null,
           settings,
-          events: events.results,
+          events: events.results.map((e) => ({ ...e, group: groupOf(String(e.kind)) })),
+          logFilters: LOG_FILTERS,
           trades: trades.results,
           headlines: headlines.results,
         });

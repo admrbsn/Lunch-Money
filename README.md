@@ -235,6 +235,8 @@ The full plan is in [`docs/plan.md`](docs/plan.md).
 | `migrations/` | Database tables and default settings |
 | `dashboard/index.html` | The dashboard: one file, one template, a tiny renderer |
 | `dashboard/backtest.html` | The backtest report page |
+| `dashboard/log.html`, `dashboard/log.js` | The full bot log with filters, and how one log entry reads (shared with the dashboard card) |
+| `dashboard/icons.svg` | Icons, from Untitled UI's free set |
 | `config/watchlist.json` | 271 keyword phrases in five groups, plus a mute list |
 | `config/sources.json` | Feeds, expert sources, and number alerts (links filled in as each is verified) |
 | `test/` | Tests for sizing, the headline filter, and the Worker |

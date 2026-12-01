@@ -1,0 +1,8 @@
+<!-- Icons from Untitled UI (untitledui.com/free-icons, MIT). One symbol each, drawn with the text color.
+     Use: <svg class="lm-icon" aria-hidden="true"><use href="icons.svg#filter-lines"></use></svg> -->
+<svg xmlns="http://www.w3.org/2000/svg">
+<symbol id="filter-lines" viewBox="0 0 24 24"><path d="M6 12h12M3 6h18M9 18h6"/></symbol>
+<symbol id="arrow-right" viewBox="0 0 24 24"><path d="M5 12h14m0 0-7-7m7 7-7 7"/></symbol>
+<symbol id="arrow-left" viewBox="0 0 24 24"><path d="M19 12H5m0 0 7 7m-7-7 7-7"/></symbol>
+<symbol id="settings-04" viewBox="0 0 24 24"><path d="M3 8h12m0 0a3 3 0 1 0 6 0 3 3 0 0 0-6 0Zm-6 8h12M9 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></symbol>
+</svg>

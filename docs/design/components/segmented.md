@@ -3,7 +3,7 @@ name: Segmented choice
 status: beta
 summary: A row of options where exactly one is on, for switching a view or a range.
 implementation: dashboard/components.css
-classes: [lm-seg-group, lm-seg, lm-seg--mono]
+classes: [lm-seg-group, lm-seg, lm-seg--mono, lm-seg--chip]
 tokens: [--surface-inset, --surface-raised, --line-card, --color-action, --text-on-accent, --radius-pill]
 usage: '<div class="lm-seg-group"><button class="lm-seg" aria-pressed="true">Open (2)</button><button class="lm-seg" aria-pressed="false">Closed (19)</button></div>'
 use_when: Two to five views of the same data (open or closed, 1W to ALL).

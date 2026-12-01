@@ -8,7 +8,7 @@ export const PATHS = {
   componentsCss: "dashboard/components.css",
   contracts: "docs/design/components",
   index: "docs/design/components/index.json",
-  pages: ["dashboard/index.html", "dashboard/backtest.html"],
+  pages: ["dashboard/index.html", "dashboard/backtest.html", "dashboard/log.html"],
 };
 
 export function readTokens() {

@@ -63,6 +63,17 @@
       ]
     },
     {
+      "id": "icon",
+      "name": "Icon",
+      "status": "proposed",
+      "summary": "A 16px line icon from the Untitled UI set, drawn in the text color.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/icon.md",
+      "related": [
+        "button"
+      ]
+    },
+    {
       "id": "label",
       "name": "Label",
       "status": "beta",
@@ -75,6 +86,19 @@
       ]
     },
     {
+      "id": "list",
+      "name": "List",
+      "status": "proposed",
+      "summary": "Rows of entries inside a card: the bot log, the calendar, the news. Scrolls inside the card when long.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/list.md",
+      "related": [
+        "card",
+        "table",
+        "chip"
+      ]
+    },
+    {
       "id": "meter",
       "name": "Meter",
       "status": "beta",
@@ -83,6 +107,19 @@
       "doc": "docs/design/components/meter.md",
       "related": [
         "stat"
+      ]
+    },
+    {
+      "id": "modal",
+      "name": "Modal",
+      "status": "proposed",
+      "summary": "A dialog over a blurred page, for a task that should be finished or cancelled before going on.",
+      "implementation": "dashboard/components.css",
+      "doc": "docs/design/components/modal.md",
+      "related": [
+        "card",
+        "field",
+        "button"
       ]
     },
     {

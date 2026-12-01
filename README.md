@@ -184,6 +184,7 @@ The full plan is in [`docs/plan.md`](docs/plan.md).
 | `src/lib/calendar.ts` | Earnings dates (Finnhub) and economic releases (FRED) |
 | `src/lib/news.ts` | News poll: Alpaca headlines through the watchlist filter, stored and alerted |
 | `src/lib/time.ts` | Eastern time helpers |
+| `dashboard/lunch-money.svg` | The logo. The dashboard's colors are taken from it |
 | `src/lib/controls.ts` | What a human can change: editable settings and their bounds, pause, reset, sell by hand |
 | `src/lib/telegram-control.ts` | Telegram commands and button taps |
 | `src/lib/guardrails.ts` | Every reason the bot must not act: entry checks, exit checks, kill switch |

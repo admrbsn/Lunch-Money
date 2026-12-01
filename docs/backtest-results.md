@@ -93,3 +93,42 @@ Held back, dollars per year against buy and hold on the same average exposure:
 No more rule changes against this data. Two rounds have now looked at the 2022-onward period, and a third would be fitting rules to it. Anything further gets judged forward, on paper. No money goes live on any of these.
 
 If one rule is carried into paper trading as the mechanical baseline, C is the least bad: positive, lowest drawdown ($65), and in the market only 12% of the time.
+
+---
+
+# Version 3 results
+
+Run on Nov 30, 2026 at commit `9c570aa`. Rules and the stock list are in `src/lib/rules.ts` under "Version 3", written before the test ran. Both tests use symbols no earlier test touched: 58 individual stocks and 14 other ETFs.
+
+**Verdict: one pass. Following gaps on individual stocks fails. Rule C, unchanged, passes on the 14 new ETFs.**
+
+| Rule | Period | Trades | Win rate | Avg per trade | t-stat | Total $ | Verdict |
+|---|---|---|---|---|---|---|---|
+| E1. Event gap up, long ($100 bets, 58 stocks) | In sample | 468 | 45% | -0.354% | -0.93 | -165.54 | |
+| | Held back | 279 | 47% | -0.177% | -0.57 | -49.35 | **Fail** |
+| E2. Event gap down, short ($100 bets, 58 stocks) | In sample | 409 | 46% | +1.595% | 2.69 | +652.16 | |
+| | Held back | 234 | 48% | -0.140% | -0.32 | -32.86 | **Fail** |
+| F. Rule C on 14 other ETFs ($125 bets) | In sample | 589 | 70% | +0.175% | 1.89 | +129.02 | |
+| | Held back | 512 | 63% | +0.254% | 2.81 | +162.34 | **Pass** |
+
+Rule F, held back: about 104 trades a year, 1.9 positions open on average, +$33 a year at $125 a bet, worst drop $64. Buy and hold on the same average exposure made about $22 a year.
+
+The 14 ETFs: XLU, XLP, XLV, XLK, XLF, XLI, XLY, XLB, XLRE, XLC, SPY, QQQ, IWM, SMH.
+
+## What this says
+
+- **Movement is not edge.** Individual stocks move far more than ETFs (winners and losers of 4 to 6% instead of 1 to 2%), but following a gap was a coin flip in both directions, minus costs.
+- **Shorting gap-downs looked great before 2022 and did nothing after.** The same fade as every earlier rule.
+- **Dip-buying works better on broad, steady ETFs than on the original six.** The same rule that was flat on oil, rates, and retail ETFs passed on index and sector funds. It was positive in both periods, which no other rule managed.
+
+## Reasons not to get excited
+
+- **About half the result is one ETF.** SMH (semiconductors) averaged +1.56% a trade across 44 trades during an exceptional run for chip stocks. Without it, the other 13 average roughly +0.13% a trade, which would not clear the bar on its own.
+- **The edge is thin.** +0.25% a trade is about 32 cents on a $125 bet. If real costs are 10 basis points a side instead of 5, a third or more of it is gone.
+- **Ten ideas have now been tested and one passed.** One pass in ten at this level is better than luck alone would usually give, but not by a wide margin.
+- **It is one period.** 2022 onward was mostly a rising market, which is when buying dips works.
+- **The gap rule's live version would also need a news headline.** That part could not be tested, so "gaps with news" is unproven, not disproven.
+
+## Decision
+
+Rule C on the wider ETF list earns a place in paper trading as the mechanical baseline. It has not earned real money: that needs 40+ paper trades that look like the backtest. Event gaps on stocks are dropped as a mechanical rule; news-driven trades continue only as Claude's paper side bets, where they can be judged forward.

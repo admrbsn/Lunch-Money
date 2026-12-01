@@ -6,7 +6,7 @@ It's a fun experiment with money I can afford to lose, not an income plan. Nothi
 
 ## Status
 
-**Two rounds of backtests, nothing passes the gate.** Version 1's three rule sets lost money on held-back data (2022 onward). Version 2's four long-only rules came out between a small loss and roughly break-even, all below buy and hold on the same dollars. See [`docs/backtest-results.md`](docs/backtest-results.md). No money goes live on any of these rules, and no more rule changes get tested against this data.
+**Three rounds of backtests, one pass.** Ten ideas were tested on about ten years of daily prices. Nine failed or came out flat on held-back data (2022 onward), including following price gaps on 58 individual stocks. One passed: buying 3-day dips in an uptrend, with a market filter and no tight stop ("rule C"), on 14 broad sector and index ETFs. Its edge is thin (about +0.25% a trade) and about half of it comes from one ETF, so it has earned paper trading, not real money. See [`docs/backtest-results.md`](docs/backtest-results.md).
 
 The bot is **switched off by default** and cannot place a trade yet: the order code exists but nothing calls it.
 
@@ -14,10 +14,10 @@ The bot is **switched off by default** and cannot place a trade yet: the order c
 |---|---|---|
 | 1 | Skeleton: Worker, database, Alpaca client, Telegram alerts | Done |
 | 2 | Guardrails: master switch, entry and exit checks, kill switch, sizing | Built and tested; not yet wired to orders |
-| 3 | Backtest gate | Two rounds on Nov 30, 2026: **nothing passes** |
+| 3 | Backtest gate | Three rounds on Nov 30, 2026: **rule C passes on broad ETFs**, everything else fails |
 | 4 | Dashboard on real data | Design done, sample data |
 | 5 | Paper trade 2 to 4 weeks | Not started |
-| 6 | Live at ramp stage 1 | Blocked by the gate |
+| 6 | Live at ramp stage 1 | Needs 40+ paper trades that match the backtest |
 | 7 | Review after 40+ closed trades or 3 months | Not started |
 
 ## Run it locally

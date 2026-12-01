@@ -132,3 +132,39 @@ The 14 ETFs: XLU, XLP, XLV, XLK, XLF, XLI, XLY, XLB, XLRE, XLC, SPY, QQQ, IWM, S
 ## Decision
 
 Rule C on the wider ETF list earns a place in paper trading as the mechanical baseline. It has not earned real money: that needs 40+ paper trades that look like the backtest. Event gaps on stocks are dropped as a mechanical rule; news-driven trades continue only as Claude's paper side bets, where they can be judged forward.
+
+---
+
+# Intraday results
+
+Run on Nov 30, 2026 at commit `5eb0546`, from `http://localhost:8787/backtest.html?rules=intraday`. Rules in `src/lib/intraday.ts`, written before any intraday data was looked at.
+
+**Verdict: neither day-trading rule works. Fading stretches from the day's average price loses reliably. Opening range breakouts are a coin flip.**
+
+5-minute bars, Jan 2 2024 to Nov 30 2026, 12 stocks (AAL, DAL, UAL, XOM, CVX, OXY, JPM, BAC, AMZN, NKE, TGT, HD). In sample before 2025-04-01, held back after. $100 bets. Costs: half a one-cent spread plus 1 basis point per side. Every position closed by 3:55 PM.
+
+| Rule | Period | Trades | Win rate | Avg win | Avg loss | Avg per trade | t-stat | Total $ | Verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| G. Fade a stretch from VWAP | In sample | 1,158 | 47% | +0.57% | -0.57% | -0.041% | -2.11 | -47.24 | |
+| | Held back | 1,489 | 44% | +0.67% | -0.67% | -0.085% | -4.19 | -127.25 | **Fail** |
+| G, buying dips only | Held back | 765 | 44% | +0.67% | -0.68% | -0.089% | -3.18 | -67.87 | (info) |
+| G, selling pops only | Held back | 724 | 43% | +0.67% | -0.66% | -0.082% | -2.76 | -59.38 | (info) |
+| H. Opening range breakout, busy opens | In sample | 406 | 40% | +0.93% | -0.88% | -0.156% | -2.69 | -63.51 | |
+| | Held back | 574 | 44% | +1.29% | -0.99% | +0.011% | 0.16 | +6.42 | Weak |
+
+Pace: G made about 3.6 trades a day across the 12 stocks, H about 1.4.
+
+## What this says
+
+- **Buying the dip and selling the pop within a day, by rule, is a losing coin flip.** Wins and losses are the same size (0.67%) and it wins 44% of the time. With nearly 1,500 trades, this is the most statistically certain result in the whole project, and it is negative.
+- **Costs are most of it.** A round trip costs roughly 0.04 to 0.10% here, about the size of the average loss. Before costs the rule is close to zero. Day trading pays the spread many times a day for no edge.
+- **Breakouts are no better.** Negative before April 2025, flat after.
+- **The chart arrows are hindsight.** The rule did buy many dips near the low. It also bought the dips that kept falling, and there are slightly more of those.
+
+## Decision
+
+No mechanical intraday rule goes into the bot. The "stretch from VWAP" measure is kept only as a timing aid for Claude's news bets: when a stock already has a reason to move, prefer entering on a stretch rather than chasing. That is judged forward on paper, as its own scored line, capped at one a day.
+
+## Running tally
+
+Twelve ideas tested across four rounds. One pass (rule C on broad ETFs), three roughly flat, eight fails.

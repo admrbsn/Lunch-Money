@@ -50,7 +50,7 @@ var head = '<tr><th>Period</th><th>Trades</th><th>Win rate</th><th>Avg win</th><
 
 function render(r) {
   var out = document.getElementById('out'), html = '';
-  html += '<div class="muted">Daily prices from ' + esc(r.data.from) + ' to ' + esc(r.data.to) + ' (' + esc(r.data.feed) + ' feed)' + (r.data.symbols ? ', ' + esc(r.data.symbols) + ' symbols' : '') + '. Rules were fixed before the test. Trades entered from ' + esc(r.options.splitDate) + ' on are the <strong>held-back</strong> period, which is the one that counts. $' + esc(r.options.notionalDollars) + ' per bet, ' + esc(r.options.costBps) + ' basis points cost per side. Averages are per trade.</div>';
+  html += '<div class="muted">' + (r.version === 'intraday' ? '5-minute' : 'Daily') + ' prices from ' + esc(r.data.from) + ' to ' + esc(r.data.to) + ' (' + esc(r.data.feed) + ' feed)' + (r.data.symbols ? ', ' + esc(r.data.symbols) + ' symbols' : '') + '. Rules were fixed before the test. Trades entered from ' + esc(r.options.splitDate) + ' on are the <strong>held-back</strong> period, which is the one that counts. $' + esc(r.options.notionalDollars) + ' per bet, ' + esc(r.options.costBps) + ' basis points cost per side. Averages are per trade.</div>';
   Object.keys(r.sleeves).forEach(function (k) {
     var s = r.sleeves[k], v = verdictLook[s.verdict] || [quiet, s.verdict];
     html += '<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>' + esc(s.label || names[k] || k) + '</h2><span class="chip" style="background:' + v[0] + '">' + v[1] + '</span></div>';
@@ -64,7 +64,7 @@ function render(r) {
       syms = syms.slice(0, 6).concat(['...']).concat(syms.slice(-6));
     }
     var by = syms.map(function (sym) { if (sym === '...') return '&hellip;'; var x = s.heldBackBySymbol[sym]; return esc(sym) + ' ' + (x.expectancyPct > 0 ? '+' : '') + x.expectancyPct + '% (' + x.trades + ')'; });
-    if (by.length) html += '<div class="muted mono" style="font-size:12px">Held back, average per trade by ETF: ' + by.join(' &middot; ') + '</div>';
+    if (by.length) html += '<div class="muted mono" style="font-size:12px">Held back, average per trade by symbol: ' + by.join(' &middot; ') + '</div>';
     html += '</section>';
   });
   var p = r.portfolio, b = r.benchmark;
@@ -83,19 +83,19 @@ function fail(msg) { document.getElementById('out').textContent = 'Could not run
 
 if (new URLSearchParams(location.search).get('rules') === 'intraday') {
   // One stock per request, so progress is visible and nothing times out.
-  var status = document.getElementById('out');
+  var progress = document.getElementById('out'); // not named `status`: that is a built-in window property
   fetch('/api/backtest/intraday').then(function (r) { return r.json(); }).then(async function (info) {
     if (info.error) return fail(info.error);
     var parts = [], feed = 'sip';
     for (var k = 0; k < info.symbols.length; k++) {
-      status.textContent = 'Loading 5-minute prices and testing ' + info.symbols[k] + ' (' + (k + 1) + ' of ' + info.symbols.length + '). The whole run takes a few minutes.';
+      progress.textContent = 'Loading 5-minute prices and testing ' + info.symbols[k] + ' (' + (k + 1) + ' of ' + info.symbols.length + '). The whole run takes a few minutes.';
       var res = await fetch('/api/backtest/intraday?symbol=' + info.symbols[k]);
       var part = await res.json();
       if (!res.ok) return fail(info.symbols[k] + ': ' + (part.error || 'unknown error'));
       feed = part.feed || feed;
       parts.push(part);
     }
-    status.textContent = 'Summarizing.';
+    progress.textContent = 'Summarizing.';
     var sum = await fetch('/api/backtest/intraday/summary', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ parts: parts, feed: feed }) });
     var report = await sum.json();
     if (!sum.ok) return fail(report.error || 'unknown error');

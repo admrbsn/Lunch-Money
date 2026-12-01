@@ -11,11 +11,12 @@ export async function notify(
   text: string,
   level: "info" | "warn" | "error" = "info",
   fetchFn: typeof fetch = fetch,
+  buttons?: { text: string; data: string }[][],
 ): Promise<boolean> {
   let sent = false;
   try {
     if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
-      await telegramClient(env, fetchFn).send(text);
+      await telegramClient(env, fetchFn).send(text, env.TELEGRAM_CHAT_ID, buttons);
       sent = true;
     }
   } catch {

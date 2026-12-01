@@ -2,6 +2,7 @@ import { AlpacaError, alpacaClient, checkAlpaca, type Bar } from "./lib/alpaca";
 import { buildReport, buildReportV2, buildReportV3, DEFAULT_REPORT, UNIVERSE } from "./lib/backtest-report";
 import { runDailyCall } from "./lib/call";
 import { fetchEarnings, fetchEconomic, saveCalendar, type CalendarRow } from "./lib/calendar";
+import { applyChanges, EDITABLE, requestClose } from "./lib/controls";
 import { getSettings, logEvent, setSetting, setStatus } from "./lib/db";
 import { runTrading } from "./lib/engine";
 import { killSwitchShouldTrip } from "./lib/guardrails";
@@ -12,7 +13,8 @@ import { stageFor } from "./lib/ramp";
 import { MORE_ETFS, RULE_PARAMS, RULES_V2, STOCKS } from "./lib/rules";
 import { botEnabled, botStatus, liveTrading } from "./lib/switches";
 import { eastern } from "./lib/time";
-import { checkTelegram } from "./lib/telegram";
+import { checkTelegram, telegramClient } from "./lib/telegram";
+import { pollTelegram } from "./lib/telegram-control";
 
 // DB, ASSETS, MODE, BOT_ENABLED and ALLOW_LIVE are typed from wrangler.jsonc (run `npm run types`).
 // Secrets come from .dev.vars locally and stay optional until each integration is built.
@@ -38,6 +40,9 @@ export default {
     const { pathname } = url;
 
     try {
+      // Changes must come from the dashboard itself. A form on some other website cannot press these buttons.
+      if (request.method !== "GET" && !sameOrigin(request, url)) return json({ error: "cross-site request refused" }, 403);
+
       if (pathname === "/api/health") return json({ ok: true, mode: env.MODE, enabled: botEnabled(env) });
 
       // Open this in a browser after adding keys to .dev.vars. It never returns the keys.
@@ -58,7 +63,7 @@ export default {
           "SELECT level, kind, detail, created_at FROM events ORDER BY id DESC LIMIT 20",
         ).all();
         const trades = await env.DB.prepare(
-          "SELECT id, sleeve, symbol, side, qty, status, entry_cents, stop_cents, exit_cents, exit_reason, pnl_cents, notional_cents, opened_at, closed_at, created_at " +
+          "SELECT id, sleeve, symbol, side, qty, status, entry_cents, stop_cents, exit_cents, exit_reason, pnl_cents, notional_cents, opened_at, closed_at, created_at, close_requested, label " +
             "FROM trades WHERE shadow = 0 AND mode = ? AND status != 'cancelled' ORDER BY id DESC LIMIT 500",
         )
           .bind(liveTrading(env) ? "live" : "paper")
@@ -87,7 +92,24 @@ export default {
         )
           .bind(`${today.slice(0, 7)}-01`)
           .first();
+        // Current prices for open positions, so the page can show how each bet is doing. Best effort.
+        const openSymbols = [...new Set((trades.results as { symbol: string; status: string }[]).filter((t) => t.status !== "closed").map((t) => t.symbol))];
+        const quotes: Record<string, number> = {};
+        let marketOpen: boolean | null = null;
+        if (env.ALPACA_KEY_ID && env.ALPACA_SECRET_KEY) {
+          try {
+            const client = alpacaClient(env);
+            marketOpen = (await client.clock()).is_open;
+            for (const [sym, p] of Object.entries(await client.latestPrices(openSymbols))) quotes[sym] = p.price;
+          } catch {
+            // The page still works without prices.
+          }
+        }
         return json({
+          quotes,
+          marketOpen,
+          pendingBets: Array.isArray(settings.pending_bets) ? settings.pending_bets : [],
+          editable: EDITABLE,
           claudeReady: Boolean(env.ANTHROPIC_API_KEY),
           calendar: calendar.results,
           callDays: callDays.results,
@@ -114,6 +136,24 @@ export default {
         await setSetting(env.DB, "paused", body.paused, "dashboard pause button");
         await notify(env, body.paused ? "paused" : "resumed", body.paused ? "Lunch Money paused from the dashboard." : "Lunch Money resumed from the dashboard.");
         return json({ paused: body.paused });
+      }
+
+      // Limits and switches, edited from the dashboard. Every change is validated and written to the history.
+      if (pathname === "/api/settings" && request.method === "POST") {
+        const body = (await request.json().catch(() => ({}))) as { changes?: Record<string, unknown> };
+        const result = await applyChanges(env.DB, body.changes ?? {}, "the dashboard");
+        if (result.errors.length) return json({ error: result.errors.join(". ") }, 400);
+        await notify(env, "settings_changed", `Settings changed from the dashboard: ${result.applied.map((k) => `${EDITABLE[k].label} = ${fmtSetting(k, body.changes?.[k])}`).join(", ")}.`);
+        return json({ applied: result.applied });
+      }
+
+      // Sell one open position by hand. The engine sends the order on its next pass.
+      const close = pathname.match(/^\/api\/trades\/(\d+)\/close$/);
+      if (close && request.method === "POST") {
+        const result = await requestClose(env.DB, liveTrading(env) ? "live" : "paper", Number(close[1]));
+        if (!result.ok) return json({ error: result.reason }, 400);
+        await logEvent(env.DB, "info", "close_requested", { text: `Sell ${result.symbol} requested from the dashboard.` });
+        return json({ ok: true, symbol: result.symbol });
       }
 
       // A tripped kill switch stays tripped until a human resets it here.
@@ -216,7 +256,8 @@ export default {
     }
     if (!botEnabled(env)) return; // master switch off: heartbeat only
 
-    const say = (kind: string, text: string, level: "info" | "warn" | "error" = "info") => notify(env, kind, text, level);
+    const say = (kind: string, text: string, level: "info" | "warn" | "error" = "info", buttons?: { text: string; data: string }[][]) =>
+      notify(env, kind, text, level, fetch, buttons);
 
     try {
       const settings = await getSettings(env.DB);
@@ -237,6 +278,7 @@ export default {
             "kill_switch_tripped",
             `KILL SWITCH. Lunch Money's book is ${dollars(equity)}, which is ${dollars(peak - equity)} below its peak of ${dollars(peak)}. No new trades until you reset it. Open positions still exit by their rules.`,
             "error",
+            [[{ text: "Reset kill switch", data: "reset_kill" }]],
           );
         }
       }
@@ -256,6 +298,15 @@ export default {
           await runDailyCall({ ...ctx, anthropicKey: env.ANTHROPIC_API_KEY });
         } catch (err) {
           await notifyThrottled(env, "call_failed", `The daily call hit an error: ${err instanceof Error ? err.message : String(err)}. Rule C is not affected.`, 6 * 60, "warn").catch(() => {});
+        }
+      }
+
+      // Telegram as a remote control: commands and button taps since the last pass.
+      if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
+        try {
+          await pollTelegram({ ...ctx, chatId: env.TELEGRAM_CHAT_ID, entriesOpen, tg: telegramClient(env) });
+        } catch (err) {
+          await notifyThrottled(env, "telegram_control_failed", `Telegram buttons hit an error: ${err instanceof Error ? err.message : String(err)}. Alerts still work.`, 6 * 60, "warn").catch(() => {});
         }
       }
 
@@ -284,6 +335,17 @@ export default {
     }
   },
 } satisfies ExportedHandler<Env>;
+
+/** True when a request comes from this site's own pages (or from a tool with no browser origin, like curl). */
+function sameOrigin(request: Request, url: URL): boolean {
+  const origin = request.headers.get("origin");
+  return origin === null || origin === url.origin;
+}
+
+function fmtSetting(key: string, value: unknown): string {
+  if (typeof value === "boolean") return value ? "on" : "off";
+  return key.endsWith("_cents") ? `$${(Number(value) / 100).toFixed(0)}` : String(value);
+}
 
 /** Pulls the next ten days of earnings dates and economic releases. A source with no key is skipped. */
 async function refreshCalendar(env: Env, today: string): Promise<void> {

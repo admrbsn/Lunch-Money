@@ -51,6 +51,8 @@ Local runs are paper mode only.
 
 - The dashboard loads, on sample data, and shows whether the bot is switched off, paused, or running.
 - The **Pause** button is real: it saves to the database, sends a Telegram alert, and the scheduled job respects it.
+- **Edit settings** on the dashboard changes bet size, limits, and which kinds of bet are on. Each change is checked against hard bounds, saved to the history, and sent to Telegram.
+- Each open position has a **Sell** button (two clicks, so a stray click sells nothing).
 - `GET /api/health`, `GET /api/state`, `POST /api/pause`, `POST /api/kill-switch/reset`.
 - `GET /api/check/alpaca`: confirms your Alpaca paper keys work (account, market clock, news) without showing them.
 - `GET /api/check/telegram`: walks Telegram setup (token, chat ID, test message) without showing the token.
@@ -91,6 +93,19 @@ Every view is recorded, picked or not, so the score answers two questions: do th
 Guardrails on Claude itself: it only sees the packet (no account details, no keys), its answer must fit a fixed form, anything malformed becomes "no bet", and a monthly spending guard (`claude_budget_cents`, default $20) stops the calls when reached. One call costs a few cents. Rule C and news bets each have their own daily allowance (3 a day each), with at most 10 positions open in total.
 
 The one known gap between paper and the backtest: the backtest buys at the open, the bot buys about 15 minutes later.
+
+## Controlling it from Telegram
+
+The bot asks Telegram for new messages once a minute. It never accepts incoming calls, so nothing about it is reachable from the internet and the login wall has no hole. The trade-off: a tap takes effect within about a minute. Only the configured chat is obeyed.
+
+| Say or tap | What happens |
+|---|---|
+| `/status` | State, book value, open positions, with Pause or Resume and Positions buttons |
+| `/positions` | What it holds, with a Sell button for each |
+| `/pause`, `/resume` | Stop or allow new bets |
+| **Sell** (under a buy alert) | Sells that position on the next pass |
+| **Reset kill switch** (under the kill switch alert) | Resets it. The bot stays paused until you resume |
+| **Approve** / **Skip** | Only when "Approve news bets" is on: each of Claude's picks waits up to 90 minutes for your tap |
 
 ## The switches
 
@@ -169,6 +184,8 @@ The full plan is in [`docs/plan.md`](docs/plan.md).
 | `src/lib/calendar.ts` | Earnings dates (Finnhub) and economic releases (FRED) |
 | `src/lib/news.ts` | News poll: Alpaca headlines through the watchlist filter, stored and alerted |
 | `src/lib/time.ts` | Eastern time helpers |
+| `src/lib/controls.ts` | What a human can change: editable settings and their bounds, pause, reset, sell by hand |
+| `src/lib/telegram-control.ts` | Telegram commands and button taps |
 | `src/lib/guardrails.ts` | Every reason the bot must not act: entry checks, exit checks, kill switch |
 | `src/lib/rules.ts` | The trading rules, shared by the backtest and the live bot |
 | `src/lib/backtest.ts`, `backtest-report.ts` | Daily backtest engine and reports |

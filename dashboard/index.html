@@ -713,7 +713,24 @@ function liveVals(s, v) {
     withClaude: ret(sc.pick_avg_3d), rulesAlone: ret(sc.pass_avg_3d), tokenCost: usd(Math.round(Number(sc.month_cost_cents || 0))), claudeLineA: '', claudeLineB: '',
     claudeNote: callNote,
     exits: reasons, exitNote: avgLoss === null ? 'No losing bets yet.' : 'Average loss ' + signed(avgLoss) + ' on a ' + usd(betCents).replace('.00', '') + ' bet.',
-    drivers: [], driversNote: 'The number feeds (crude oil, 10-year yield, VIX) are not built yet.',
+    drivers: (s.drivers || []).map(function (d) {
+      var show = function (x) { return d.unit === 'pct' ? x.toFixed(2) + '%' : d.unit === 'usd' ? '$' + x.toFixed(2) : x.toFixed(1); };
+      var delta = function (c) {
+        if (c === null || c === undefined) return null;
+        var sign = c >= 0 ? '+' : '-';
+        if (d.unit === 'usd') { var before = d.value - c; return sign + Math.abs(before ? c / before * 100 : 0).toFixed(1) + '%'; }
+        return sign + Math.abs(c).toFixed(d.unit === 'pct' ? 2 : 1);
+      };
+      var r = d.recent || [], lo = Math.min.apply(null, r), hi = Math.max.apply(null, r), span = hi - lo || 1;
+      var spark = r.length > 1 ? r.map(function (x, i) { return Math.round(i / (r.length - 1) * 200) + ',' + (36 - Math.round((x - lo) / span * 32)); }).join(' ') : '';
+      var day = delta(d.dayChange), month = delta(d.monthChange);
+      // A yield or an index going up is not a gain or a loss, so the change is never green or pink.
+      return { label: d.label, etfs: d.touches, value: show(d.value), color: 'var(--text-muted)',
+        change: [day ? day + ' on the day' : null, month ? month + ' in a month' : null].filter(Boolean).join(', ') || 'first reading',
+        spark: spark, note: d.note + ' Close of ' + d.date + '.' };
+    }),
+    driversNote: (s.drivers || []).length ? 'End-of-day readings from FRED, a day or so behind. Claude sees these with each daily call.'
+      : s.driversReady ? 'No readings yet. They load from 6 AM Eastern, one a minute.' : 'No FRED key, so there are no number feeds.',
     limits: [
       { label: 'Bet size', value: usd(betCents).replace('.00', '') },
       { label: 'Max open', value: String(maxOpen) },

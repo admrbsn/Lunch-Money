@@ -1,7 +1,8 @@
 import { AlpacaError, alpacaClient, checkAlpaca, type Bar } from "./lib/alpaca";
 import { buildReport, buildReportV2, buildReportV3, DEFAULT_REPORT, UNIVERSE } from "./lib/backtest-report";
 import { runDailyCall } from "./lib/call";
-import { fetchEarnings, fetchEconomic, saveCalendar, type CalendarRow } from "./lib/calendar";
+import { FED_DAYS_END, fedDays, fetchEarnings, fetchEconomic, saveCalendar, type CalendarRow } from "./lib/calendar";
+import { fetchSeries, loadDrivers, saveReadings, SERIES } from "./lib/drivers";
 import { applyChanges, EDITABLE, requestClose } from "./lib/controls";
 import { getSettings, logEvent, setSetting, setStatus } from "./lib/db";
 import { runTrading } from "./lib/engine";
@@ -112,6 +113,8 @@ export default {
           editable: EDITABLE,
           claudeReady: Boolean(env.ANTHROPIC_API_KEY),
           calendar: calendar.results,
+          drivers: await loadDrivers(env.DB).catch(() => []),
+          driversReady: Boolean(env.FRED_API_KEY),
           callDays: callDays.results,
           calls: calls.results,
           score,
@@ -295,7 +298,7 @@ export default {
       // Claude's daily call. Its own try: a failure here must never touch rule C.
       if (entriesOpen) {
         try {
-          await runDailyCall({ ...ctx, anthropicKey: env.ANTHROPIC_API_KEY });
+          await runDailyCall({ ...ctx, anthropicKey: env.ANTHROPIC_API_KEY, finnhubKey: env.FINNHUB_API_KEY });
         } catch (err) {
           await notifyThrottled(env, "call_failed", `The daily call hit an error: ${err instanceof Error ? err.message : String(err)}. Rule C is not affected.`, 6 * 60, "warn").catch(() => {});
         }
@@ -319,6 +322,22 @@ export default {
           await notifyThrottled(env, "calendar_failed", `Calendar refresh failed: ${err instanceof Error ? err.message : String(err)}. Trading is not affected.`, 12 * 60, "warn").catch(() => {});
         }
         await setStatus(env.DB, "calendar_refreshed", et.date).catch(() => {});
+      }
+
+      // Number feeds (yields, VIX, crude, the dollar, credit): one series a minute, twice a day.
+      // 6 AM catches yesterday's closes; 9 AM catches anything FRED posted late.
+      if (env.FRED_API_KEY && et.minutes >= 360) {
+        const round = `${et.date}:${et.minutes >= 540 ? "b" : "a"}`;
+        const prog = (settings.drivers_refresh ?? {}) as { round?: string; next?: number };
+        const next = prog.round === round ? (prog.next ?? 0) : 0;
+        if (next < SERIES.length) {
+          try {
+            await saveReadings(env.DB, await fetchSeries(env.FRED_API_KEY, SERIES[next].id));
+          } catch (err) {
+            await logEvent(env.DB, "warn", "driver_failed", { text: `${SERIES[next].label}: ${err instanceof Error ? err.message : String(err)}` }).catch(() => {});
+          }
+          await setStatus(env.DB, "drivers_refresh", { round, next: next + 1 }).catch(() => {});
+        }
       }
 
       // News runs in its own try: a news failure must never look like a trading failure, or stop one.
@@ -354,6 +373,9 @@ async function refreshCalendar(env: Env, today: string): Promise<void> {
   const problems: string[] = [];
   if (env.FINNHUB_API_KEY) rows.push(...(await fetchEarnings(env.FINNHUB_API_KEY, today, to).catch((e: Error) => (problems.push(e.message), []))));
   if (env.FRED_API_KEY) rows.push(...(await fetchEconomic(env.FRED_API_KEY, today, to).catch((e: Error) => (problems.push(e.message), []))));
+  // Fed days come from the published schedule kept in the repo. Say so when that list has run out.
+  rows.push(...fedDays(today, to));
+  if (to > FED_DAYS_END) problems.push("the list of Fed meeting days (config/fomc.json) has run out and needs next year's dates");
   await saveCalendar(env.DB, rows);
   // The daily call reads this, so it never mistakes "no source" for "nothing scheduled".
   await setStatus(env.DB, "calendar_sources", { date: today, earnings: Boolean(env.FINNHUB_API_KEY) && problems.length === 0, economic: Boolean(env.FRED_API_KEY) && problems.length === 0 });

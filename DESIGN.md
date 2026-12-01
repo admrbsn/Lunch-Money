@@ -30,9 +30,12 @@ and a dry line of copy here and there. Retro in color, modern in layout. Never a
    no sideways scroll of the page. Cards wrap; tables scroll inside their card.
 5. **Money moves on purpose.** Anything that sells a position or changes a limit takes a
    deliberate step: two clicks, or a form with Save. Real-money mode is never a click.
-6. **Quiet.** Nothing bounces, flashes or counts up. A loss is stated plainly, not
+6. **Flat and square-ish.** Panels are one fill with a hairline border and small corners
+   (10px cards, 6px controls). No gradients, glows, inner highlights or soft drop shadows:
+   those read as generated. The logo and the pixel numbers carry the personality.
+7. **Quiet.** Nothing bounces, flashes or counts up. A loss is stated plainly, not
    dramatized.
-7. **Accessible by default.** Every control is a real button with a name. Charts have a
+8. **Accessible by default.** Every control is a real button with a name. Charts have a
    text name and the headline value is also written as text. Color is never the only cue.
 
 ## Brand essentials
@@ -45,7 +48,7 @@ not recolor or restyle either beyond that.
 **Color.** Seven colors, all from the logo, plus shades of its charcoal for surfaces. See
 [docs/design/tokens.md](docs/design/tokens.md).
 
-**Type.** Doto, a dot-matrix face, for the one big number on a card and nothing else.
+**Type.** Geist Pixel, a pixel face, for the one big number on a card and nothing else.
 Martian Mono for other numbers, tickers and small uppercase labels. Instrument Sans for
 sentences and titles. No fourth family.
 

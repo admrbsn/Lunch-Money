@@ -36,7 +36,7 @@
   /* Type */
   --font-ui: 'Instrument Sans', sans-serif;
   --font-mono: 'Martian Mono', monospace;
-  --font-stat: 'Doto', 'Martian Mono', monospace;
+  --font-stat: 'Geist Pixel', 'Martian Mono', monospace;
   --fs-label: 10.5px;
   --fs-small: 13px;
   --fs-body: 14px;
@@ -44,12 +44,12 @@
   --fs-page: 24px;
   --fs-stat: 48px;
   /* Shape */
-  --radius-card: 22px;
-  --radius-well: 16px;
-  --radius-control: 12px;
+  --radius-card: 10px;
+  --radius-well: 8px;
+  --radius-control: 6px;
   --radius-pill: 999px;
   --control-height: 44px;
-  --shadow-card: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 40px -24px rgba(0,0,0,0.9);
+  --shadow-card: none;
   --gap: 20px;
   --pad-card: 24px;
 }

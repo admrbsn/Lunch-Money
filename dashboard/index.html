@@ -9,7 +9,7 @@
      The page is one template plus a tiny renderer: edit the markup in #tpl and the data in vals().
      Design system: read docs/design/README.md before changing how anything looks.
      Colors, type and shape come from tokens.css; component classes (lm-*) from components.css. -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500;700&family=Doto:wght@900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500;700&family=Geist+Pixel&display=swap">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="components.css">
 </head>
@@ -19,7 +19,7 @@
 <div style="min-height: 100vh; background: var(--surface-page); color: var(--text); font-family: var(--font-ui); padding: 20px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
 
 <nav class="lm-card lm-nav" aria-label="Sections" style="flex: 1 1 200px">
-<a href="#overview" aria-label="Lunch Money" style="display: block; padding: 0 0 14px"><img src="lunch-money-transparent.svg" alt="Lunch Money" width="1048" height="1142" style="display: block; width: 100%; max-width: 190px; height: auto; margin: 0 auto"></a>
+<a href="#overview" aria-label="Lunch Money" style="display: block; padding: 0 0 14px"><img src="lunch-money-transparent.svg" alt="Lunch Money" width="1048" height="1142" style="display: block; width: 84%; max-width: 160px; height: auto; margin: -5px auto 0"></a>
 <a class="lm-nav-link" href="#overview" aria-current="page">Overview</a>
 <a class="lm-nav-link" href="#rules">Rule sets</a>
 <a class="lm-nav-link" href="#bets">Bets</a>
@@ -30,9 +30,9 @@
 <a class="lm-nav-link" href="/backtest.html">Backtest</a>
 <div style="margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line-card); display: flex; flex-direction: column; gap: 8px">
 <div class="lm-label" style="padding: 0 10px">Mode</div>
-<div style="display: flex; gap: 6px; padding: 4px; background: var(--surface-inset); border: 1px solid var(--line-card); border-radius: 12px">
-<span title="Set in the config file, not here" style="flex: 1 1 0; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: {{paperBg}}; color: {{paperFg}}; font-family: var(--font-mono); font-size: 11px; font-weight: 700">PAPER</span>
-<span title="Set in the config file, not here" style="flex: 1 1 0; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: {{liveBg}}; color: {{liveFg}}; font-family: var(--font-mono); font-size: 11px; font-weight: 700">LIVE</span>
+<div style="display: flex; gap: 6px; padding: 4px; background: var(--surface-inset); border: 1px solid var(--line-card); border-radius: var(--radius-well)">
+<span title="Set in the config file, not here" style="flex: 1 1 0; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-control); background: {{paperBg}}; color: {{paperFg}}; font-family: var(--font-mono); font-size: 11px; font-weight: 700">PAPER</span>
+<span title="Set in the config file, not here" style="flex: 1 1 0; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-control); background: {{liveBg}}; color: {{liveFg}}; font-family: var(--font-mono); font-size: 11px; font-weight: 700">LIVE</span>
 </div>
 <button onClick="{{togglePause}}" class="lm-btn lm-btn--danger-quiet">{{pauseLabel}}</button>
 <button onClick="{{resetKill}}" class="lm-btn lm-btn--danger" style="display: {{resetShow}}">Reset kill switch</button>
@@ -56,12 +56,12 @@
 <section class="lm-grid">
 <div class="lm-card lm-span-2">
 <div class="lm-label">Today</div>
-<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span class="lm-stat" style="color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45"><span class="lm-stat-point">.</span>{{todayCents}}</span></span><span class="lm-chip" style="border-color: {{up}}; color: {{up}}">&#9650; {{openChip}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span class="lm-stat" style="color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45">.{{todayCents}}</span></span><span class="lm-chip" style="border-color: {{up}}; color: {{up}}">&#9650; {{openChip}}</span></div>
 <div style="font-size: 14px; color: var(--text-body)">{{todayLine}}</div>
 </div>
 <div class="lm-card lm-span-2">
 <div class="lm-label">Account</div>
-<div class="lm-stat">{{bookWhole}}<span style="color: var(--text-dim)"><span class="lm-stat-point">.</span>{{bookCents}}</span></div>
+<div class="lm-stat">{{bookWhole}}<span style="color: var(--text-dim)">.{{bookCents}}</span></div>
 <div style="font-size: 14px; color: var(--text-body)"><span style="font-family: var(--font-mono); color: {{sinceColor}}">{{sinceStart}}</span> since start. {{bookNote}}</div>
 </div>
 <div class="lm-card lm-span-2">
@@ -93,7 +93,7 @@
 <polyline fill="none" stroke="var(--color-info)" stroke-width="2" stroke-dasharray="6 6" points="{{holdLine}}"></polyline>
 <polyline fill="none" stroke="{{up}}" stroke-width="3" stroke-linejoin="round" points="{{eqLine}}"></polyline>
 </svg>
-<div style="position: absolute; right: {{eqTipRight}}; top: 2px; padding: 8px 12px; border-radius: 10px; background: var(--surface-raised); border: 1px solid var(--line-strong); box-shadow: 0 10px 20px -8px rgba(0,0,0,0.8); font-family: var(--font-mono); font-size: 12px"><span style="color: {{eqTipColor}}">{{eqTip}}</span> <span style="color: var(--text-muted)">{{eqTipDate}}</span></div>
+<div style="position: absolute; right: {{eqTipRight}}; top: 2px; padding: 8px 12px; border-radius: var(--radius-control); background: var(--surface-raised); border: 1px solid var(--line-strong); box-shadow: 0 10px 20px -8px rgba(0,0,0,0.8); font-family: var(--font-mono); font-size: 12px"><span style="color: {{eqTipColor}}">{{eqTip}}</span> <span style="color: var(--text-muted)">{{eqTipDate}}</span></div>
 </div>
 <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)"><span>{{ax0}}</span><span>{{ax1}}</span><span>{{ax2}}</span><span>{{ax3}}</span><span>{{ax4}}</span></div>
 <div style="display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line-row)">
@@ -104,11 +104,11 @@
 
 <div class="lm-card lm-card--glow lm-span-2">
 <div class="lm-label">Win rate</div>
-<div style="display: flex; align-items: baseline; gap: 10px"><span class="lm-stat">{{winRate}}<span class="lm-stat-unit">{{winUnit}}</span></span><span style="font-size: 14px; color: var(--text-body)">{{winOf}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="lm-stat">{{winRate}}{{winUnit}}</span><span style="font-size: 14px; color: var(--text-body)">{{winOf}}</span></div>
 <div role="img" aria-label="Sample chart: bets won each week, best in the latest week" style="display: flex; align-items: flex-end; gap: 10px; height: 76px">
 <sc-for list="{{weeks}}" as="w" hint-placeholder-count="4">
 <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: flex-end; height: 100%">
-<div style="width: 100%; height: {{w.h}}; border-radius: 12px 12px 6px 6px; background: {{w.bg}}; border: 1px solid var(--line-control); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08)"></div>
+<div style="width: 100%; height: {{w.h}}; border-radius: 3px 3px 0 0; background: {{w.bg}}; border: 1px solid var(--line-control)"></div>
 <span style="font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)">{{w.label}}</span>
 </div>
 </sc-for>
@@ -322,6 +322,7 @@
 </section>
 
 <dialog id="edit" class="lm-modal" data-open="{{modalOpen}}" aria-labelledby="edit-title">
+<button onClick="{{editCancel}}" class="lm-icon-btn lm-modal-close" aria-label="Close without saving"><svg class="lm-icon" aria-hidden="true"><use href="icons.svg#x-close"></use></svg></button>
 <div style="display: flex; flex-direction: column; gap: 20px">
 <div style="display: flex; flex-direction: column; gap: 6px"><h2 class="lm-title" id="edit-title">Edit settings</h2><div style="font-size: var(--fs-small); line-height: 1.5; color: var(--text-muted)">Changes apply to the next bet. Every change is saved to the history and sent to Telegram.</div></div>
 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px">
@@ -772,6 +773,7 @@ function fill(str, scope) {
     .replace(/onClick="\{\{\s*([\w.]+)\s*\}\}"/g, function (_, p) { handlers.push(look(scope, p)); return 'data-h="' + (handlers.length - 1) + '"'; })
     .replace(/\{\{\s*([\w.$]+)\s*\}\}/g, function (_, p) { var v = look(scope, p); return v == null ? '' : esc(v); });
 }
+var modalWasOpen = false;
 function render() {
   var v = vals();
   handlers = [];
@@ -787,7 +789,14 @@ function render() {
   root.querySelectorAll('[data-scroll]').forEach(function (el) { if (kept[el.dataset.scroll]) el.scrollTop = kept[el.dataset.scroll]; });
   // A redraw rebuilds the dialog, so open it again. showModal() gives the blurred backdrop, Escape, and keeps focus inside.
   var modal = root.querySelector('dialog[data-open="true"]');
-  if (modal && !modal.open) modal.showModal();
+  if (modal && !modal.open) {
+    if (!modalWasOpen) modal.classList.add('lm-modal--in'); // animate only when it first opens, not on every redraw
+    modal.showModal();
+    // Start in the first field, not on the close button.
+    var first = !modalWasOpen && modal.querySelector('input');
+    if (first) first.focus();
+  }
+  modalWasOpen = !!modal;
 }
 // Remember what is typed into the settings form, without redrawing the page under the cursor.
 ['input', 'change'].forEach(function (evt) {

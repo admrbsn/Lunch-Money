@@ -262,7 +262,7 @@ describe("the daily call", () => {
 });
 
 describe("the request to Claude", () => {
-  const packet = { symbol: "XOM", price: 100, why: "w", headlines: [], filings: [], history: buildHistory(bars("2026-11-30", [100, 105]), 100)!, calendar: [] };
+  const packet = { symbol: "XOM", price: 100, why: "w", headlines: [], filings: [], technicals: [], history: buildHistory(bars("2026-11-30", [100, 105]), 100)!, calendar: [] };
   const reply = (content: unknown[], status = 200, body?: unknown) => (async (_u: string, init: RequestInit) => {
     sent.push(JSON.parse(String(init.body)));
     return new Response(JSON.stringify(body ?? { model: "m", content, usage: { input_tokens: 10, output_tokens: 5 } }), { status });

@@ -46,6 +46,10 @@ Each market day, starting 15 minutes after the open:
 
 **The score that matters:** do Claude's picks beat the stocks it passed on, and does it call direction right more often than not. Every view is recorded, picked or not, so both can be measured.
 
+**Midday looks.** After the morning call the bot checks the watched stocks every five minutes. A new alert-level headline, a sudden move (2% or more inside about 15 minutes), or a big move on the day (4% or more) in a stock not yet looked at starts another look: up to three stocks, one request to Claude. Capped at 3 looks a day. A trigger only decides when Claude is asked; it never buys by itself. Triggers that arrive after the cap are logged, so the thresholds can be tuned from what they would have caught.
+
+**Chart readings.** Each packet names a few textbook readings (moving averages and crosses, RSI, Bollinger Bands, MACD, 20-day breakout levels, the 52-week range). Claude may cite them, and is told they are descriptions, not forecasts.
+
 ## Money and limits
 
 | Limit | Value |
@@ -73,7 +77,7 @@ Real money needs two config changes that have not been made: `MODE="live"` and `
 | Runtime | One Cloudflare Worker, cron every minute, D1 database | Free plan |
 | Dashboard | Static page from the same Worker, behind Cloudflare Access | Free |
 | Alerts | Telegram bot | Free |
-| AI | Claude API (Opus 5.5), one request a day | A few cents a day, covered by the Max plan's monthly API credit |
+| AI | Claude API (Opus 5.5): the morning call plus up to 3 midday looks | Up to about 20 cents a day, covered by the Max plan's monthly API credit |
 | Calendar | Finnhub (earnings), FRED (economic releases), the Fed's published meeting dates (`config/fomc.json`, updated by hand each year) | Free |
 | Market backdrop | FRED end-of-day readings (10-year and 2-year yields, VIX, crude, the dollar, junk bond spread), plus SPY, QQQ and IWM today from Alpaca | Free |
 | Second news source and SEC filings | Finnhub, asked only for the day's candidates. Filings show the form and date, not the contents | Free |

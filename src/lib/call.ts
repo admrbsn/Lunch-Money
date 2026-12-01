@@ -11,13 +11,14 @@
 
 import type { AlpacaNewsItem } from "./alpaca";
 import { calendarFor } from "./calendar";
-import { askClaude, costCents, type ClaudeResult, type Packet } from "./claude";
+import { askClaude, costCents, type ClaudeResult, type DailyCall, type Packet } from "./claude";
 import { logEvent, setStatus } from "./db";
 import { backdropLines, loadDrivers } from "./drivers";
 import { fetchCompanyNews, fetchFilings } from "./finnhub";
 import { enter, freshPrice, loadBars, type Broker, type EngineCtx } from "./engine";
 import { buildHistory, forwardReturn } from "./history";
 import { WATCHED } from "./rules";
+import { buildTechnicals } from "./technicals";
 import { eastern } from "./time";
 
 export const NEWS_BET = {
@@ -51,13 +52,13 @@ export interface CallCtx extends EngineCtx {
   ask?: (apiKey: string, model: string, date: string, packets: Packet[], maxPicks: number, backdrop?: string[]) => Promise<ClaudeResult>;
 }
 
-interface Candidate {
+export interface Candidate {
   symbol: string;
   price: number;
   why: string;
 }
 
-interface CallState {
+export interface CallState {
   date: string;
   step: "context" | "ask" | "done";
   candidates: Candidate[];
@@ -70,7 +71,7 @@ interface CallState {
 
 /** Two headlines are the same story if they match once case and punctuation are ignored. */
 const norm = (h: string) => h.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 80);
-const pct = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
+export const pct = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 export async function runDailyCall(c: CallCtx): Promise<void> {
@@ -103,9 +104,8 @@ async function pick(c: CallCtx, today: string): Promise<void> {
   if ((c.settings.sleeves as Record<string, boolean> | undefined)?.news_bet !== true) return finish(c, today, "News bets are switched off.");
   if (!c.anthropicKey) return finish(c, today, "No Claude API key yet, so there is no daily call.");
 
-  const spent = await c.db.prepare("SELECT COALESCE(SUM(cost_cents), 0) AS cents FROM call_days WHERE for_date >= ?").bind(`${today.slice(0, 7)}-01`).first<{ cents: number }>();
   const budget = Number(c.settings.claude_budget_cents ?? 500);
-  if ((spent?.cents ?? 0) >= budget) return finish(c, today, `This month's Claude budget ($${(budget / 100).toFixed(2)}) is used up.`);
+  if ((await monthSpendCents(c.db, today)) >= budget) return finish(c, today, `This month's Claude budget ($${(budget / 100).toFixed(2)}) is used up.`);
 
   // Stocks with a watchlist headline since yesterday afternoon.
   const since = new Date(c.now.getTime() - NEWS_BET.headlineHours * 3_600_000).toISOString();
@@ -144,26 +144,40 @@ async function pick(c: CallCtx, today: string): Promise<void> {
   const candidates = ranked.slice(0, NEWS_BET.maxCandidates).map(({ symbol, price, why }) => ({ symbol, price, why }));
   if (candidates.length === 0) return finish(c, today, "Nothing on the watchlist is in the news or moving 2% or more.");
 
-  // How the broad market is doing, so a stock's move can be read against it. Best effort.
-  const market: string[] = [];
+  const market = await marketLines(c);
+  await save(c, { date: today, step: "context", candidates, packets: [], next: 0, attempts: 0, market });
+}
+
+/** What Claude has cost this month, in cents: morning calls and midday looks together. */
+export async function monthSpendCents(db: D1Database, today: string): Promise<number> {
+  const from = `${today.slice(0, 7)}-01`;
+  const row = await db
+    .prepare("SELECT (SELECT COALESCE(SUM(cost_cents), 0) FROM call_days WHERE for_date >= ?1) + (SELECT COALESCE(SUM(cost_cents), 0) FROM looks WHERE for_date >= ?1) AS cents")
+    .bind(from)
+    .first<{ cents: number }>();
+  return row?.cents ?? 0;
+}
+
+/** How the broad market is doing today, so a stock's move can be read against it. Best effort: empty on any failure. */
+export async function marketLines(c: CallCtx): Promise<string[]> {
+  const out: string[] = [];
   try {
     const idx = await c.broker.latestPrices(NEWS_BET.market.map(([s]) => s));
     for (const [symbol, name] of NEWS_BET.market) {
       const p = freshPrice(c, idx[symbol]);
-      if (p?.prevClose) market.push(`${name} (${symbol}): ${pct(p.price / p.prevClose - 1)} today`);
+      if (p?.prevClose) out.push(`${name} (${symbol}): ${pct(p.price / p.prevClose - 1)} today`);
     }
   } catch {
     // The call goes ahead without it.
   }
-
-  await save(c, { date: today, step: "context", candidates, packets: [], next: 0, attempts: 0, market });
+  return out;
 }
 
 /**
  * One request for the whole list. If that is refused (one delisted ticker can sink the request),
  * ask again in small groups and carry on with the groups that work.
  */
-async function pricesFor(c: CallCtx, symbols: readonly string[]): Promise<Awaited<ReturnType<Broker["latestPrices"]>>> {
+export async function pricesFor(c: CallCtx, symbols: readonly string[]): Promise<Awaited<ReturnType<Broker["latestPrices"]>>> {
   try {
     return await c.broker.latestPrices([...symbols]);
   } catch {
@@ -185,10 +199,19 @@ async function pricesFor(c: CallCtx, symbols: readonly string[]): Promise<Awaite
 // ---- context -------------------------------------------------------------------------------
 
 async function context(c: CallCtx, state: CallState, today: string): Promise<void> {
-  const cand = state.candidates[state.next];
+  const packet = await buildPacket(c, state.candidates[state.next], today);
+  if (packet) state.packets.push(packet);
+  state.next++;
+  if (state.next >= state.candidates.length) state.step = "ask";
+  await save(c, state);
+}
+
+/** Everything Claude is shown about one stock. Null when there is not enough price history to say how it behaved before. */
+export async function buildPacket(c: CallCtx, cand: Candidate, today: string): Promise<Packet | null> {
   const bars = (await loadBars(c, [cand.symbol], NEWS_BET.historyDays))[cand.symbol] ?? [];
   const history = buildHistory(bars, cand.price);
-  if (history) {
+  if (!history) return null;
+  {
     const items = await c.broker.news([cand.symbol], 6, { start: new Date(c.now.getTime() - 36 * 3_600_000).toISOString(), sort: "desc" });
     const calendar = await calendarFor(c.db, cand.symbol, today, addDays(today, 7));
     const src = (c.settings.calendar_sources ?? {}) as { date?: string; earnings?: boolean; economic?: boolean };
@@ -220,33 +243,19 @@ async function context(c: CallCtx, state: CallState, today: string): Promise<voi
       }
     }
 
-    state.packets.push({
-      symbol: cand.symbol,
-      price: cand.price,
-      why: cand.why,
-      headlines,
-      filings,
-      history,
-      calendar,
-    });
+    return { symbol: cand.symbol, price: cand.price, why: cand.why, headlines, filings, history, technicals: buildTechnicals(bars, cand.price), calendar };
   }
-  state.next++;
-  if (state.next >= state.candidates.length) state.step = "ask";
-  await save(c, state);
 }
 
 // ---- ask -----------------------------------------------------------------------------------
 
 async function ask(c: CallCtx, state: CallState, today: string): Promise<void> {
   if (state.packets.length === 0) return finish(c, today, "Not enough price history on today's candidates.");
-  const model = String(c.settings.claude_model ?? "claude-opus-5-5");
   const maxPicks = Math.max(1, Number(c.settings.news_bets_per_day ?? 1));
 
-  let result: ClaudeResult;
+  let d: Decision;
   try {
-    // Broad market today, then the dated end-of-day readings. A reading that failed to load is simply absent.
-    const backdrop = [...(state.market ?? []), ...backdropLines(await loadDrivers(c.db).catch(() => []))];
-    result = await (c.ask ?? askClaude)(c.anthropicKey as string, model, today, state.packets, maxPicks, backdrop);
+    d = await decide(c, today, state.packets, maxPicks, state.market ?? []);
   } catch (err) {
     state.attempts++;
     if (state.attempts >= NEWS_BET.maxAttempts) {
@@ -256,37 +265,69 @@ async function ask(c: CallCtx, state: CallState, today: string): Promise<void> {
     return;
   }
 
-  const { call } = result;
-  const cost = costCents(result.inputTokens, result.outputTokens, Number(c.settings.claude_input_cents_per_mtok ?? 500), Number(c.settings.claude_output_cents_per_mtok ?? 2500));
+  const { call } = d.result;
   const nowIso = c.now.toISOString();
-  const packetOf = new Map(state.packets.map((p) => [p.symbol, p]));
-  const pickOf = new Map(call.picks.map((p) => [p.symbol, p]));
-
   // Record everything first and mark the day done. Only then place orders, so a crash can never buy twice.
   await c.db.batch([
-    ...call.candidates.map((v) => {
-      const p = pickOf.get(v.symbol);
-      return c.db
-        .prepare("INSERT OR IGNORE INTO calls (for_date, symbol, picked, verdict, expected, confidence, reason, hold_days, thesis, wrong_if, context, price_cents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(today, v.symbol, p ? 1 : 0, v.verdict, v.expected, v.confidence, v.reason, p?.holdDays ?? null, p?.thesis ?? null, p?.wrongIf ?? null, JSON.stringify(packetOf.get(v.symbol) ?? null), Math.round((packetOf.get(v.symbol)?.price ?? 0) * 100), nowIso);
-    }),
+    ...viewRows(c.db, today, 0, call, state.packets, nowIso),
     c.db
       .prepare("INSERT OR REPLACE INTO call_days (for_date, market_read, picks, model, input_tokens, output_tokens, cost_cents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(today, call.marketRead, call.picks.length ? call.picks.map((p) => p.symbol).join(",") : null, result.model, result.inputTokens, result.outputTokens, cost, nowIso),
+      .bind(today, call.marketRead, call.picks.length ? call.picks.map((p) => p.symbol).join(",") : null, d.result.model, d.result.inputTokens, d.result.outputTokens, d.cost, nowIso),
   ]);
   await save(c, { ...state, step: "done", packets: [] });
 
+  const bought = await actOnPicks(c, today, call, "TODAY'S CALL");
+  if (bought.length) await c.db.prepare("UPDATE call_days SET bought = ? WHERE for_date = ?").bind(bought.join(","), today).run();
+}
+
+// ---- shared by the morning call and midday looks -----------------------------------------------
+
+export interface Decision {
+  result: ClaudeResult;
+  cost: number;
+}
+
+/** One request to Claude. `lead` lines go ahead of the dated end-of-day readings. Throws when Claude does not answer properly. */
+export async function decide(c: CallCtx, today: string, packets: Packet[], maxPicks: number, lead: string[]): Promise<Decision> {
+  const model = String(c.settings.claude_model ?? "claude-opus-5-5");
+  // A reading that failed to load is simply absent.
+  const backdrop = [...lead, ...backdropLines(await loadDrivers(c.db).catch(() => []))];
+  const result = await (c.ask ?? askClaude)(c.anthropicKey as string, model, today, packets, maxPicks, backdrop);
+  const cost = costCents(result.inputTokens, result.outputTokens, Number(c.settings.claude_input_cents_per_mtok ?? 500), Number(c.settings.claude_output_cents_per_mtok ?? 2500));
+  return { result, cost };
+}
+
+/** One row per view, picked or not, so every view is scored. `look` is 0 for the morning call, 1 and up for midday looks. */
+export function viewRows(db: D1Database, today: string, look: number, call: DailyCall, packets: Packet[], nowIso: string): D1PreparedStatement[] {
+  const packetOf = new Map(packets.map((p) => [p.symbol, p]));
+  const pickOf = new Map(call.picks.map((p) => [p.symbol, p]));
+  return call.candidates.map((v) => {
+    const p = pickOf.get(v.symbol);
+    return db
+      .prepare("INSERT OR IGNORE INTO calls (for_date, symbol, look, picked, verdict, expected, confidence, reason, hold_days, thesis, wrong_if, context, price_cents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(today, v.symbol, look, p ? 1 : 0, v.verdict, v.expected, v.confidence, v.reason, p?.holdDays ?? null, p?.thesis ?? null, p?.wrongIf ?? null, JSON.stringify(packetOf.get(v.symbol) ?? null), Math.round((packetOf.get(v.symbol)?.price ?? 0) * 100), nowIso);
+  });
+}
+
+/**
+ * After the views are recorded: tell Telegram, then buy the picks or queue them for approval.
+ * Returns the symbols actually bought.
+ */
+export async function actOnPicks(c: CallCtx, today: string, call: DailyCall, title: string): Promise<string[]> {
+  const nowIso = c.now.toISOString();
   const views = call.candidates.map((v) => `${v.symbol} ${v.expected} (${v.confidence}/5)`).join(", ");
   if (call.picks.length === 0) {
-    await c.notify("daily_call", `TODAY'S CALL: no bet.\n${call.marketRead}\nViews: ${views}`);
-    return;
+    await c.notify("daily_call", `${title}: no bet.\n${call.marketRead}\nViews: ${views}`);
+    return [];
   }
 
   // With approvals on, each pick waits for a tap in Telegram instead of being bought now.
   if (c.settings.approve_news_bets === true) {
     const pending: PendingBet[] = call.picks.map((p) => ({ id: `${today}:${p.symbol}`, date: today, symbol: p.symbol, holdDays: p.holdDays, thesis: p.thesis, wrongIf: p.wrongIf, status: "waiting", askedAt: nowIso }));
-    await setStatus(c.db, "pending_bets", pending);
-    await c.notify("daily_call", `TODAY'S CALL\n${call.marketRead}\n\nViews: ${views}\n\n${pending.length} pick${pending.length === 1 ? "" : "s"} waiting for your tap below.`);
+    // Keep today's earlier bets on the list: a midday look must not wipe a morning pick still waiting.
+    const earlier = ((Array.isArray(c.settings.pending_bets) ? c.settings.pending_bets : []) as PendingBet[]).filter((b) => b.date === today && !pending.some((p) => p.id === b.id));
+    await setStatus(c.db, "pending_bets", [...earlier, ...pending]);
+    await c.notify("daily_call", `${title}\n${call.marketRead}\n\nViews: ${views}\n\n${pending.length} pick${pending.length === 1 ? "" : "s"} waiting for your tap below.`);
     for (const p of pending) {
       await c.notify(
         "bet_waiting",
@@ -295,7 +336,7 @@ async function ask(c: CallCtx, state: CallState, today: string): Promise<void> {
         [[{ text: `Approve ${p.symbol}`, data: `approve:${p.id}` }, { text: "Skip", data: `skip:${p.id}` }]],
       );
     }
-    return;
+    return [];
   }
 
   const lines: string[] = [];
@@ -305,8 +346,8 @@ async function ask(c: CallCtx, state: CallState, today: string): Promise<void> {
     if (res.placed) bought.push(p.symbol);
     lines.push(`BUY ${p.symbol}, hold ${p.holdDays} day${p.holdDays === 1 ? "" : "s"}. ${p.thesis}\nWrong if: ${p.wrongIf}\n${res.outcome}`);
   }
-  if (bought.length) await c.db.prepare("UPDATE call_days SET bought = ? WHERE for_date = ?").bind(bought.join(","), today).run();
-  await c.notify("daily_call", `TODAY'S CALL\n${call.marketRead}\n\n${lines.join("\n\n")}\n\nViews: ${views}`);
+  await c.notify("daily_call", `${title}\n${call.marketRead}\n\n${lines.join("\n\n")}\n\nViews: ${views}`);
+  return bought;
 }
 
 export interface PendingBet {

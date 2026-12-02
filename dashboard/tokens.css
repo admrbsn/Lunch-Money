@@ -18,7 +18,7 @@
   --surface-inset: #120D13;
   --surface-page: #140F15;
   --surface-well: #1A141B;
-  --surface-card-bottom: #221A24;
+  --surface-card-bottom: #1C151E;
   --surface-track: #251C27;
   --surface-card-top: #2A2030;
   --surface-raised: #33273A;
@@ -44,9 +44,9 @@
   --fs-page: 24px;
   --fs-stat: 48px;
   /* Shape */
-  --radius-card: 4px;
-  --radius-well: 3px;
-  --radius-control: 3px;
+  --radius-card: 8px;
+  --radius-well: 6px;
+  --radius-control: 4px;
   --radius-pill: 999px;
   --control-height: 44px;
   --shadow-card: none;

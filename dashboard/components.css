@@ -76,7 +76,15 @@ a.lm-btn:hover { color: var(--text); border-color: var(--line-strong); }
   .lm-nav { position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow-y: auto; }
   .lm-nav .lm-nav-link { min-height: 36px; }
 }
-.lm-nav-link[aria-current="page"] { background: var(--surface-raised); color: var(--text); font-weight: 500; }
+/* Links are dimmed until their section is the one being read. The current one is full strength, bolder,
+   and steps in behind a left rule. The change eases in; only the weight snaps. */
+.lm-nav .lm-nav-link {
+  color: var(--text); opacity: 0.5; border-left: 2px solid transparent; border-radius: 0; padding-left: 12px;
+  transition: opacity 200ms ease, padding-left 200ms ease, border-color 200ms ease;
+}
+.lm-nav .lm-nav-link:hover { opacity: 0.85; }
+.lm-nav .lm-nav-link[aria-current] { opacity: 1; font-weight: 600; border-left-color: var(--color-action); padding-left: 20px; }
+@media (prefers-reduced-motion: reduce) { .lm-nav .lm-nav-link { transition: none; } }
 
 /* field: docs/design/components/field.md */
 .lm-input {

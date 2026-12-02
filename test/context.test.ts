@@ -77,10 +77,17 @@ describe("reading Claude's answer", () => {
   });
 
   it("never takes more picks than the daily limit, and ignores repeats", () => {
-    const both = { ...ok, candidates: ok.candidates.map((c) => ({ ...c, verdict: "buy", expected: "up" })), picks: [...ok.picks, ...ok.picks, { symbol: "DAL", hold_days: 1, thesis: "t", wrong_if: "w" }] };
+    const both = { ...ok, candidates: ok.candidates.map((c) => ({ ...c, verdict: "buy", expected: "up", confidence: 4 })), picks: [...ok.picks, ...ok.picks, { symbol: "DAL", hold_days: 1, thesis: "t", wrong_if: "w" }] };
     expect(parseCall(both, ["XOM", "DAL"], 1).picks.map((p) => p.symbol)).toEqual(["XOM"]);
     expect(parseCall(both, ["XOM", "DAL"], 3).picks.map((p) => p.symbol)).toEqual(["XOM", "DAL"]);
     expect(parseCall(both, ["XOM", "DAL"], 1).candidates.find((c) => c.symbol === "DAL")!.verdict).toBe("pass");
+  });
+
+  it("does not bet on a weak view: a pick needs confidence 3 or more", () => {
+    const at = (confidence: number) => parseCall({ ...ok, candidates: ok.candidates.map((c) => (c.symbol === "XOM" ? { ...c, confidence } : c)) }, ["XOM", "DAL"], 3);
+    expect(at(2).picks).toEqual([]);
+    expect(at(2).candidates.find((c) => c.symbol === "XOM")).toMatchObject({ verdict: "pass", confidence: 2 }); // still recorded and scored
+    expect(at(3).picks.map((p) => p.symbol)).toEqual(["XOM"]);
   });
 
   it("keeps the hold between 1 and 5 days and prices the request", () => {

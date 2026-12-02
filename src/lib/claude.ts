@@ -68,6 +68,7 @@ How to think:
 - A filing line tells you that something was filed and what kind, not what it says. Do not guess its contents.
 - On a midday look, the trigger is why you were asked, not a reason to buy. A sudden move with no explanation in the packet is unexplained, and chasing it is usually wrong.
 - When shorting is on, a short is a bet that the stock falls. It is the riskier side: a stock can gap up overnight past the stop, a falling stock in an uptrend usually bounces (this project's one passing rule buys exactly those dips), and good news can arrive at any time. Short only for a specific reason the packet supports, such as bad news the price has not finished absorbing, and never just because a stock went up a lot. Shorts are whole shares, so expensive stocks may be refused.
+- Confidence decides whether a view becomes a bet. Give 3 or more only when the packet shows a specific reason this stock should move your way. A pick with confidence 1 or 2 is thrown out, so if 2 is your honest number, mark it pass and say why.
 - Do not invent facts. Use only what is in the packet. If the headlines do not explain the move, say the move is unexplained.
 
 Keep every text field to one or two plain sentences.`;
@@ -87,7 +88,7 @@ const TOOL = {
             symbol: { type: "string" },
             verdict: { type: "string", enum: ["buy", "short", "pass"], description: "buy = bet it rises. short = bet it falls (only when the prompt says shorting is on). pass = no bet." },
             expected: { type: "string", enum: ["up", "down", "unclear"], description: "Direction over the next 3 trading days." },
-            confidence: { type: "integer", minimum: 1, maximum: 5 },
+            confidence: { type: "integer", minimum: 1, maximum: 5, description: "1 = a guess, 3 = a real edge you can explain, 5 = rare. Only 3 or higher can be a pick." },
             reason: { type: "string" },
           },
           required: ["symbol", "verdict", "expected", "confidence", "reason"],
@@ -121,6 +122,9 @@ export function buildPrompt(date: string, packets: Packet[], maxPicks: number, b
 }
 
 /** Checks Claude's answer against what was asked. Anything off becomes "no bet" rather than a guess. */
+/** A pick needs at least this confidence (out of 5). Below it, the view is kept and scored but nothing is bought. */
+export const MIN_PICK_CONFIDENCE = 3;
+
 export function parseCall(input: unknown, symbols: string[], maxPicks = 1, allowShorts = false): DailyCall {
   const o = (input ?? {}) as Record<string, unknown>;
   const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 600) : "");
@@ -151,6 +155,8 @@ export function parseCall(input: unknown, symbols: string[], maxPicks = 1, allow
     const view = candidates.find((c) => c.symbol === symbol);
     const side = view?.verdict === "buy" && view.expected === "up" ? "long" : view?.verdict === "short" && view.expected === "down" ? "short" : null;
     if (!view || !side) continue;
+    // A weak view is recorded and scored, but it is not a bet.
+    if (view.confidence < MIN_PICK_CONFIDENCE) continue;
     if (picks.some((x) => x.symbol === symbol) || picks.length >= maxPicks) continue;
     picks.push({ symbol, side, holdDays: Math.min(5, Math.max(1, Math.round(Number(p.hold_days)) || 3)), thesis: text(p.thesis), wrongIf: text(p.wrong_if) });
   }

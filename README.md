@@ -92,6 +92,8 @@ Every view is recorded, picked or not, so the score answers two questions: do th
 
 Guardrails on Claude itself: it only sees the packet (no account details, no keys), its answer must fit a fixed form, anything malformed becomes "no bet", and a monthly spending guard (`claude_budget_cents`, default $20) stops the calls when reached. One call costs a few cents. Rule C and news bets each have their own daily allowance (3 a day each), with at most 10 positions open in total.
 
+A pick needs a confidence of 3 or more out of 5. A weaker view is recorded and scored like any other, but nothing is bought on it.
+
 #### Midday looks
 
 After the morning call, the bot keeps watching. Every five minutes it checks the 151 watched stocks for three things (`src/lib/midday.ts`):

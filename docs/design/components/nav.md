@@ -4,13 +4,13 @@ status: beta
 summary: "The side column: logo, section links, the mode indicator, and Pause. No panel behind it."
 implementation: dashboard/components.css
 classes: [lm-nav, lm-nav-link]
-tokens: [--surface-raised, --text, --control-height, --radius-control]
+tokens: [--text, --color-action, --control-height]
 usage: '<a class="lm-nav-link" href="#bets">Bets</a>'
 use_when: Jumping to a section of the dashboard, or to the backtest page.
 avoid_when: An action (use button).
 a11y:
   landmark: The links sit in a <nav aria-label="Sections">.
-  current: The link for the section being read has aria-current="location", and it moves as the page scrolls. The look comes from that attribute.
+  current: "The link for the section being read has aria-current='location', and it moves as the page scrolls. The look comes from that attribute: other links are dimmed to half strength; the current one is full strength, semibold, and indented behind a 2px yellow rule on its left. The change eases over 200ms (not with reduced motion set)."
   logo: The logo is a link to the top with aria-label "Lunch Money" and the image has alt text.
   known_gaps: []
 prohibited:

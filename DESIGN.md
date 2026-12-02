@@ -30,7 +30,7 @@ and a dry line of copy here and there. Retro in color, modern in layout. Never a
    no sideways scroll of the page. Cards wrap; tables scroll inside their card.
 5. **Money moves on purpose.** Anything that sells a position or changes a limit takes a
    deliberate step: two clicks, or a form with Save. Real-money mode is never a click.
-6. **Plain panels.** A card is one flat fill, a step lighter than the page, with 4px
+6. **Plain panels.** A card is one flat fill, a step lighter than the page, with 8px
    corners and no outline. Never a gradient, glow, inner highlight, soft drop shadow, or a
    colored edge (a top border or left stripe): those read as generated. The logo and the
    pixel numbers carry the personality.

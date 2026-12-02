@@ -19,8 +19,8 @@
 <div style="min-height: 100vh; background: var(--surface-page); color: var(--text); font-family: var(--font-ui); padding: 20px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
 
 <nav class="lm-card lm-nav" aria-label="Sections" style="flex: 1 1 200px">
-<a href="#overview" aria-label="Lunch Money" style="display: block; padding: 0 0 14px"><img src="lunch-money-transparent.svg" alt="Lunch Money" width="1048" height="1142" style="display: block; width: 84%; max-width: 160px; height: auto; margin: -5px auto 0"></a>
-<a class="lm-nav-link" href="#overview" aria-current="page">Overview</a>
+<a href="#overview" aria-label="Lunch Money" style="display: block; padding: 0 0 26px"><img src="lunch-money-transparent.svg" alt="Lunch Money" width="1048" height="1142" style="display: block; width: 70%; max-width: 132px; height: auto; margin: -5px auto 0"></a>
+<a class="lm-nav-link" href="#overview" aria-current="location">Overview</a>
 <a class="lm-nav-link" href="#rules">Rule sets</a>
 <a class="lm-nav-link" href="#bets">Bets</a>
 <a class="lm-nav-link" href="#brief">Log and news</a>
@@ -797,6 +797,25 @@ function fill(str, scope) {
     .replace(/onClick="\{\{\s*([\w.]+)\s*\}\}"/g, function (_, p) { handlers.push(look(scope, p)); return 'data-h="' + (handlers.length - 1) + '"'; })
     .replace(/\{\{\s*([\w.$]+)\s*\}\}/g, function (_, p) { var v = look(scope, p); return v == null ? '' : esc(v); });
 }
+// The nav marks the section being read. It changes the links directly, so scrolling never redraws the page.
+// A section counts once its top has passed a little below the top of the window; at the very bottom of
+// the page the last section counts, since a short one can never reach the top.
+function markSection() {
+  var links = Array.prototype.slice.call(document.querySelectorAll('.lm-nav-link[href^="#"]')), current = links[0];
+  links.forEach(function (l) {
+    var el = document.getElementById(l.getAttribute('href').slice(1));
+    if (el && el.getBoundingClientRect().top <= 140) current = l;
+  });
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) current = links[links.length - 1];
+  links.forEach(function (l) { if (l === current) l.setAttribute('aria-current', 'location'); else l.removeAttribute('aria-current'); });
+}
+var markQueued = false;
+window.addEventListener('scroll', function () {
+  if (markQueued) return;
+  markQueued = true;
+  requestAnimationFrame(function () { markQueued = false; markSection(); });
+}, { passive: true });
+
 var modalWasOpen = false, drawn = false, startedAt = Date.now(), LOADER_MS = 1100;
 function render() {
   drawn = true;
@@ -813,6 +832,7 @@ function render() {
   root.innerHTML = fill(html, v);
   root.querySelectorAll('[data-scroll]').forEach(function (el) { if (kept[el.dataset.scroll]) el.scrollTop = kept[el.dataset.scroll]; });
   // A redraw rebuilds the dialog, so open it again. showModal() gives the blurred backdrop, Escape, and keeps focus inside.
+  markSection();
   var modal = root.querySelector('dialog[data-open="true"]');
   if (modal && !modal.open) {
     if (!modalWasOpen) modal.classList.add('lm-modal--in'); // animate only when it first opens, not on every redraw

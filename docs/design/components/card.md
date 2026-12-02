@@ -10,7 +10,7 @@ use_when: Any group of related numbers or controls that deserves a title.
 avoid_when: A single value inside an existing card (use stat or a plain row). A card inside a card (use lm-well, one level deep only).
 variants:
   size: "Set by its span on the grid (see grid). Nothing else about a card varies."
-  look: "A plain panel: one fill a step lighter than the page, no outline, 4px corners. No gradient, highlight, shadow or accent edge."
+  look: "A plain panel: one fill a step lighter than the page, no outline, 8px corners. No gradient, highlight, shadow or accent edge."
   well: "lm-well: a quieter panel for repeated items inside a card."
 a11y:
   heading: Each card starts with an h2.lm-title, so the page has a usable outline.

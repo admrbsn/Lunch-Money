@@ -76,7 +76,7 @@ a.lm-btn:hover { color: var(--text); border-color: var(--line-strong); }
   .lm-nav { position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow-y: auto; }
   .lm-nav .lm-nav-link { min-height: 36px; }
 }
-.lm-nav-link[aria-current="page"] { background: var(--surface-raised); color: var(--text); font-weight: 500; }
+.lm-nav-link[aria-current] { background: var(--surface-raised); color: var(--text); font-weight: 500; }
 
 /* field: docs/design/components/field.md */
 .lm-input {

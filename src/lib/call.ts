@@ -323,7 +323,7 @@ export async function actOnPicks(c: CallCtx, today: string, call: DailyCall, tit
 
   // With approvals on, each pick waits for a tap in Telegram instead of being bought now.
   if (c.settings.approve_news_bets === true) {
-    const pending: PendingBet[] = call.picks.map((p) => ({ id: `${today}:${p.symbol}`, date: today, symbol: p.symbol, side: p.side, holdDays: p.holdDays, thesis: p.thesis, wrongIf: p.wrongIf, status: "waiting", askedAt: nowIso }));
+    const pending: PendingBet[] = call.picks.map((p) => ({ id: `${today}:${p.symbol}`, date: today, symbol: p.symbol, side: p.side, holdDays: p.holdDays, targetPct: p.targetPct, stopPct: p.stopPct, thesis: p.thesis, wrongIf: p.wrongIf, status: "waiting", askedAt: nowIso }));
     // Keep today's earlier bets on the list: a midday look must not wipe a morning pick still waiting.
     const earlier = ((Array.isArray(c.settings.pending_bets) ? c.settings.pending_bets : []) as PendingBet[]).filter((b) => b.date === today && !pending.some((p) => p.id === b.id));
     await setStatus(c.db, "pending_bets", [...earlier, ...pending]);
@@ -331,7 +331,7 @@ export async function actOnPicks(c: CallCtx, today: string, call: DailyCall, tit
     for (const p of pending) {
       await c.notify(
         "bet_waiting",
-        `APPROVE? ${verb(p)} ${p.symbol}, hold ${p.holdDays} day${p.holdDays === 1 ? "" : "s"}.\n${p.thesis}\nWrong if: ${p.wrongIf}\nExpires in ${NEWS_BET.approvalMinutes} minutes.`,
+        `APPROVE? ${verb(p)} ${p.symbol}, ${plan(p)}.\n${p.thesis}\nWrong if: ${p.wrongIf}\nExpires in ${NEWS_BET.approvalMinutes} minutes.`,
         "info",
         [[{ text: `Approve ${p.symbol}`, data: `approve:${p.id}` }, { text: "Skip", data: `skip:${p.id}` }]],
       );
@@ -344,12 +344,18 @@ export async function actOnPicks(c: CallCtx, today: string, call: DailyCall, tit
   for (const p of call.picks) {
     const res = await buyPick(c, p);
     if (res.placed) bought.push(p.symbol);
-    lines.push(`${verb(p)} ${p.symbol}, hold ${p.holdDays} day${p.holdDays === 1 ? "" : "s"}. ${p.thesis}\nWrong if: ${p.wrongIf}\n${res.outcome}`);
+    lines.push(`${verb(p)} ${p.symbol}, ${plan(p)}. ${p.thesis}\nWrong if: ${p.wrongIf}\n${res.outcome}`);
   }
   await c.notify("daily_call", `${title}\n${call.marketRead}\n\n${lines.join("\n\n")}\n\nViews: ${views}`);
   return bought;
 }
 
+/** The exit plan in a few words: "target +4.0%, stop -3.0%, 2 days at most". */
+const plan = (p: { side?: "long" | "short"; targetPct?: number; stopPct?: number; holdDays: number }) => {
+  const dir = p.side === "short" ? -1 : 1;
+  const signed = (x: number) => `${x >= 0 ? "+" : "-"}${Math.abs(x * 100).toFixed(1)}%`;
+  return [p.targetPct ? `target ${signed(dir * p.targetPct)}` : null, p.stopPct ? `stop ${signed(-dir * p.stopPct)}` : null, `${p.holdDays} day${p.holdDays === 1 ? "" : "s"} at most`].filter(Boolean).join(", ");
+};
 const verb = (p: { side?: "long" | "short" }) => (p.side === "short" ? "SHORT" : "BUY");
 
 export interface PendingBet {
@@ -359,6 +365,9 @@ export interface PendingBet {
   /** Missing on bets queued before shorting existed: those are buys. */
   side?: "long" | "short";
   holdDays: number;
+  /** Missing on bets queued before exit plans existed. */
+  targetPct?: number;
+  stopPct?: number;
   thesis: string;
   wrongIf: string;
   status: "waiting" | "approved" | "skipped" | "expired";
@@ -366,7 +375,7 @@ export interface PendingBet {
 }
 
 /** Places one pick (a buy, or a short) through the guardrails, at the price right now. */
-async function buyPick(c: EngineCtx, p: { symbol: string; side?: "long" | "short"; holdDays: number; thesis: string; wrongIf: string }): Promise<{ placed: boolean; outcome: string }> {
+async function buyPick(c: EngineCtx, p: { symbol: string; side?: "long" | "short"; holdDays: number; targetPct?: number; stopPct?: number; thesis: string; wrongIf: string }): Promise<{ placed: boolean; outcome: string }> {
   const held = await c.db.prepare("SELECT 1 FROM trades WHERE mode = ? AND shadow = 0 AND symbol = ? AND status IN ('pending_entry', 'open', 'pending_exit') LIMIT 1").bind(c.mode, p.symbol).first();
   if (held) return { placed: false, outcome: "Not bought: already holding it." };
   const price = freshPrice(c, (await c.broker.latestPrices([p.symbol]))[p.symbol]);
@@ -374,9 +383,11 @@ async function buyPick(c: EngineCtx, p: { symbol: string; side?: "long" | "short
   const res = await enter(
     c,
     {
-      symbol: p.symbol, side: p.side ?? "long", sleeve: NEWS_BET.sleeve, dataAgeDays: 0, stopPct: NEWS_BET.stopPct, maxHoldDays: p.holdDays,
+      symbol: p.symbol, side: p.side ?? "long", sleeve: NEWS_BET.sleeve, dataAgeDays: 0,
+      // Claude's own stop, never looser than the 5% ceiling. Its target is optional: older queued bets have none.
+      stopPct: Math.min(NEWS_BET.stopPct, p.stopPct ?? NEWS_BET.stopPct), targetPct: p.targetPct, maxHoldDays: p.holdDays,
       label: `News bet${p.side === "short" ? " (short)" : ""}, ${p.holdDays}-day hold: ${p.thesis}`.slice(0, 300),
-      signal: { rule: "news_bet", side: p.side ?? "long", thesis: p.thesis, wrongIf: p.wrongIf, holdDays: p.holdDays },
+      signal: { rule: "news_bet", side: p.side ?? "long", thesis: p.thesis, wrongIf: p.wrongIf, holdDays: p.holdDays, targetPct: p.targetPct ?? null, stopPct: p.stopPct ?? null },
     },
     price.price,
   );

@@ -31,6 +31,9 @@ export interface CandidateView {
 export interface Pick {
   symbol: string;
   side: "long" | "short";
+  /** The exit plan, as fractions of the entry price: take the win at the target, give up at the stop. */
+  targetPct: number;
+  stopPct: number;
   holdDays: number;
   thesis: string;
   wrongIf: string;
@@ -68,6 +71,8 @@ How to think:
 - A filing line tells you that something was filed and what kind, not what it says. Do not guess its contents.
 - On a midday look, the trigger is why you were asked, not a reason to buy. A sudden move with no explanation in the packet is unexplained, and chasing it is usually wrong.
 - When shorting is on, a short is a bet that the stock falls. It is the riskier side: a stock can gap up overnight past the stop, a falling stock in an uptrend usually bounces (this project's one passing rule buys exactly those dips), and good news can arrive at any time. Short only for a specific reason the packet supports, such as bad news the price has not finished absorbing, and never just because a stock went up a lot. Shorts are whole shares, so expensive stocks may be refused.
+- Every pick is a complete plan made before the bet: a target that takes the win, a stop that admits the thesis was wrong, and a last day. The bot checks the two prices every minute while the market is open and sells the moment either is reached, so a trade can be over in an hour. Prefer a modest target that is likely to be hit within a day or two over a big one that needs everything to go right. A target more than about twice the stock's typical day is ambitious for a 1 or 2 day hold.
+- Confidence decides whether a view becomes a bet. Give 3 or more only when the packet shows a specific reason this stock should move your way. A pick with confidence 1 or 2 is thrown out, so if 2 is your honest number, mark it pass and say why.
 - Do not invent facts. Use only what is in the packet. If the headlines do not explain the move, say the move is unexplained.
 
 Keep every text field to one or two plain sentences.`;
@@ -87,7 +92,7 @@ const TOOL = {
             symbol: { type: "string" },
             verdict: { type: "string", enum: ["buy", "short", "pass"], description: "buy = bet it rises. short = bet it falls (only when the prompt says shorting is on). pass = no bet." },
             expected: { type: "string", enum: ["up", "down", "unclear"], description: "Direction over the next 3 trading days." },
-            confidence: { type: "integer", minimum: 1, maximum: 5 },
+            confidence: { type: "integer", minimum: 1, maximum: 5, description: "1 = a guess, 3 = a real edge you can explain, 5 = rare. Only 3 or higher can be a pick." },
             reason: { type: "string" },
           },
           required: ["symbol", "verdict", "expected", "confidence", "reason"],
@@ -100,11 +105,13 @@ const TOOL = {
           type: "object",
           properties: {
             symbol: { type: "string" },
-            hold_days: { type: "integer", minimum: 1, maximum: 5 },
+            target_pct: { type: "number", minimum: 1, maximum: 15, description: "The exit plan, part one. How far the price should move your way, in percent of the entry price, before the bot takes the win. Realistic for this stock within the hold: its typical day and its 20-day range are in the packet." },
+            stop_pct: { type: "number", minimum: 1.5, maximum: 5, description: "The exit plan, part two. How far against you, in percent, shows the thesis is wrong. Put it where wrong_if would be true (just past the 20-day low, say). Never more than 5." },
+            hold_days: { type: "integer", minimum: 1, maximum: 5, description: "Out at the close of this day if neither price is reached. Shorter is better: 1 or 2 when the move should come quickly." },
             thesis: { type: "string", description: "Why it should work." },
             wrong_if: { type: "string", description: "What would show the thesis is wrong." },
           },
-          required: ["symbol", "hold_days", "thesis", "wrong_if"],
+          required: ["symbol", "target_pct", "stop_pct", "hold_days", "thesis", "wrong_if"],
         },
       },
     },
@@ -121,6 +128,18 @@ export function buildPrompt(date: string, packets: Packet[], maxPicks: number, b
 }
 
 /** Checks Claude's answer against what was asked. Anything off becomes "no bet" rather than a guess. */
+/** The bounds on a pick's exit plan, in percent. Claude chooses inside them; anything outside is pulled back in. */
+export const PICK_LIMITS = { targetMin: 1, targetMax: 15, targetDefault: 4, stopMin: 1.5, stopMax: 5 } as const;
+
+/** A percent from Claude, as a fraction, kept inside its bounds. A missing or unreadable number gets the fallback. */
+function clampPct(v: unknown, min: number, max: number, fallback: number): number {
+  const n = Number(v);
+  return Math.round(Math.min(max, Math.max(min, Number.isFinite(n) && n > 0 ? n : fallback)) * 10) / 1000;
+}
+
+/** A pick needs at least this confidence (out of 5). Below it, the view is kept and scored but nothing is bought. */
+export const MIN_PICK_CONFIDENCE = 3;
+
 export function parseCall(input: unknown, symbols: string[], maxPicks = 1, allowShorts = false): DailyCall {
   const o = (input ?? {}) as Record<string, unknown>;
   const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 600) : "");
@@ -151,8 +170,10 @@ export function parseCall(input: unknown, symbols: string[], maxPicks = 1, allow
     const view = candidates.find((c) => c.symbol === symbol);
     const side = view?.verdict === "buy" && view.expected === "up" ? "long" : view?.verdict === "short" && view.expected === "down" ? "short" : null;
     if (!view || !side) continue;
+    // A weak view is recorded and scored, but it is not a bet.
+    if (view.confidence < MIN_PICK_CONFIDENCE) continue;
     if (picks.some((x) => x.symbol === symbol) || picks.length >= maxPicks) continue;
-    picks.push({ symbol, side, holdDays: Math.min(5, Math.max(1, Math.round(Number(p.hold_days)) || 3)), thesis: text(p.thesis), wrongIf: text(p.wrong_if) });
+    picks.push({ symbol, side, targetPct: clampPct(p.target_pct, PICK_LIMITS.targetMin, PICK_LIMITS.targetMax, PICK_LIMITS.targetDefault), stopPct: clampPct(p.stop_pct, PICK_LIMITS.stopMin, PICK_LIMITS.stopMax, PICK_LIMITS.stopMax), holdDays: Math.min(5, Math.max(1, Math.round(Number(p.hold_days)) || 3)), thesis: text(p.thesis), wrongIf: text(p.wrong_if) });
   }
   for (const c of candidates) if (!picks.some((p) => p.symbol === c.symbol)) c.verdict = "pass";
 

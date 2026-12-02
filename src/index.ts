@@ -78,7 +78,7 @@ export default {
           "SELECT id, level, kind, detail, created_at FROM events ORDER BY id DESC LIMIT 80",
         ).all();
         const trades = await env.DB.prepare(
-          "SELECT id, sleeve, symbol, side, qty, status, entry_cents, stop_cents, exit_cents, exit_reason, pnl_cents, notional_cents, opened_at, closed_at, created_at, close_requested, label " +
+          "SELECT id, sleeve, symbol, side, qty, status, entry_cents, stop_cents, target_cents, exit_cents, exit_reason, pnl_cents, notional_cents, opened_at, closed_at, created_at, close_requested, label " +
             "FROM trades WHERE shadow = 0 AND mode = ? AND status != 'cancelled' ORDER BY id DESC LIMIT 500",
         )
           .bind(liveTrading(env) ? "live" : "paper")

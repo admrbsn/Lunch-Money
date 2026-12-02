@@ -53,6 +53,8 @@ interface TradeRow {
   opened_at: string | null;
   pnl_cents: number | null;
   stop_pct: number | null;
+  target_pct: number | null;
+  target_cents: number | null;
   max_hold_days: number | null;
   label: string | null;
   close_requested: number;
@@ -70,6 +72,8 @@ export interface EntryPlan {
   dataAgeDays: number;
   /** Stop-loss distance from the fill price, as a fraction: under it for a long, over it for a short. */
   stopPct: number;
+  /** Profit target as a fraction of the fill price: above it for a long, below it for a short. None means no target. */
+  targetPct?: number;
   maxHoldDays: number;
   /** One line for the Telegram alert: why this was bought. */
   label: string;
@@ -161,12 +165,13 @@ async function syncOrders(c: EngineCtx): Promise<void> {
         const entryCents = Math.round(price * 100);
         const short = t.side === "short";
         const stopCents = Math.round(entryCents * (short ? 1 + (t.stop_pct ?? C.stopPct) : 1 - (t.stop_pct ?? C.stopPct)));
+        const targetCents = t.target_pct ? Math.round(entryCents * (short ? 1 - t.target_pct : 1 + t.target_pct)) : null;
         const notional = Math.round(price * filled * 100);
         await c.db
-          .prepare("UPDATE trades SET status = 'open', qty = ?, entry_cents = ?, stop_cents = ?, notional_cents = ?, broker_order_id = ?, opened_at = ? WHERE id = ?")
-          .bind(filled, entryCents, stopCents, notional, order.id, nowIso, t.id)
+          .prepare("UPDATE trades SET status = 'open', qty = ?, entry_cents = ?, stop_cents = ?, target_cents = ?, notional_cents = ?, broker_order_id = ?, opened_at = ? WHERE id = ?")
+          .bind(filled, entryCents, stopCents, targetCents, notional, order.id, nowIso, t.id)
           .run();
-        await c.notify("trade_opened", `${short ? "SHORTED" : "BOUGHT"} ${filled} ${t.symbol} at ${money(entryCents)} (${money(notional)}). ${t.label ?? "Rule C: uptrend, 3 down closes"}. Stop ${money(stopCents)}${short ? " (above the entry: a short loses when the price rises)" : ""}. ${c.mode.toUpperCase()}.`, "info", [[{ text: `${short ? "Cover" : "Sell"} ${t.symbol} now`, data: `sell:${t.id}` }]]);
+        await c.notify("trade_opened", `${short ? "SHORTED" : "BOUGHT"} ${filled} ${t.symbol} at ${money(entryCents)} (${money(notional)}). ${t.label ?? "Rule C: uptrend, 3 down closes"}.${targetCents ? ` Target ${money(targetCents)}.` : ""} Stop ${money(stopCents)}${short ? " (above the entry: a short loses when the price rises)" : ""}. ${c.mode.toUpperCase()}.`, "info", [[{ text: `${short ? "Cover" : "Sell"} ${t.symbol} now`, data: `sell:${t.id}` }]]);
       } else {
         await c.db.prepare("UPDATE trades SET status = 'cancelled', exit_reason = 'unfilled', broker_order_id = ?, closed_at = ? WHERE id = ?").bind(order.id, nowIso, t.id).run();
         await logEvent(c.db, "info", "entry_unfilled", { symbol: t.symbol, orderStatus: order.status });
@@ -215,7 +220,12 @@ async function manageExits(c: EngineCtx, minutesToClose: number): Promise<void> 
     const held = t.opened_at ? tradingDaysHeld(new Date(t.opened_at), c.now) : 0;
     const maxHold = t.max_hold_days ?? C.maxHoldDays;
     const lastDay = held >= maxHold - 1 && minutesToClose <= C.timeExitMinutesBeforeClose;
-    const reason = t.close_requested ? "manual" : t.stop_cents !== null && (t.side === "short" ? p.price * 100 >= t.stop_cents : p.price * 100 <= t.stop_cents) ? "stop" : lastDay || held >= maxHold ? "time" : null;
+    const cents = p.price * 100;
+    const short = t.side === "short";
+    const stopped = t.stop_cents !== null && (short ? cents >= t.stop_cents : cents <= t.stop_cents);
+    // The quick win: the price reached the target set when the bet was made.
+    const hitTarget = t.target_cents !== null && t.target_cents !== undefined && (short ? cents <= t.target_cents : cents >= t.target_cents);
+    const reason = t.close_requested ? "manual" : stopped ? "stop" : hitTarget ? "target" : lastDay || held >= maxHold ? "time" : null;
     if (reason) await sendExit(c, t, reason, p.price);
   }
 }
@@ -443,10 +453,10 @@ export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<
   const signal = JSON.stringify({ ...e.signal, price });
   const row = await c.db
     .prepare(
-      "INSERT INTO trades (mode, shadow, sleeve, symbol, side, qty, stop_cents, signal, status, order_sent_at, created_at, notional_cents, stop_pct, max_hold_days, label) " +
-        "VALUES (?, 0, ?, ?, ?, ?, ?, ?, 'pending_entry', ?, ?, ?, ?, ?, ?) RETURNING id",
+      "INSERT INTO trades (mode, shadow, sleeve, symbol, side, qty, stop_cents, signal, status, order_sent_at, created_at, notional_cents, stop_pct, max_hold_days, label, target_pct) " +
+        "VALUES (?, 0, ?, ?, ?, ?, ?, ?, 'pending_entry', ?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
-    .bind(c.mode, e.sleeve, e.symbol, short ? "short" : "long", qty, Math.round(priceCents * (short ? 1 + e.stopPct : 1 - e.stopPct)), signal, sentAt, sentAt, notional, e.stopPct, e.maxHoldDays, e.label)
+    .bind(c.mode, e.sleeve, e.symbol, short ? "short" : "long", qty, Math.round(priceCents * (short ? 1 + e.stopPct : 1 - e.stopPct)), signal, sentAt, sentAt, notional, e.stopPct, e.maxHoldDays, e.label, e.targetPct ?? null)
     .first<{ id: number }>();
   if (!row) throw new Error("could not record the trade");
 

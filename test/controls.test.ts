@@ -207,7 +207,7 @@ describe("approving news bets", () => {
     await callWithApprovals();
     expect(placed).toEqual([]);
     const ask = said.find((s) => s.kind === "bet_waiting")!;
-    expect(ask.text).toContain("APPROVE? BUY XOM, hold 2 days.");
+    expect(ask.text).toContain("APPROVE? BUY XOM, target +4.0%, stop -5.0%, 2 days at most.");
     expect(ask.buttons).toEqual([[{ text: "Approve XOM", data: "approve:2026-12-01:XOM" }, { text: "Skip", data: "skip:2026-12-01:XOM" }]]);
   });
 

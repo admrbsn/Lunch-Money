@@ -92,6 +92,18 @@ Every view is recorded, picked or not, so the score answers two questions: do th
 
 Guardrails on Claude itself: it only sees the packet (no account details, no keys), its answer must fit a fixed form, anything malformed becomes "no bet", and a monthly spending guard (`claude_budget_cents`, default $20) stops the calls when reached. One call costs a few cents. Rule C and news bets each have their own daily allowance (3 a day each), with at most 10 positions open in total.
 
+#### The exit plan on Claude's bets
+
+Every pick Claude makes carries its whole plan, set before the bet:
+
+- **Target:** how far the price should move its way (1% to 15%) before the bot takes the win.
+- **Stop:** how far against it shows the thesis was wrong (1.5% to 5%, never looser than 5%).
+- **Last day:** out at the close of day 1 to 5 if neither price is reached.
+
+The bot checks the target and the stop every minute while the market is open and closes the moment either is reached, so a bet can be over within the hour. Claude is told to prefer a modest target that is likely to be hit in a day or two. Numbers outside the bounds are pulled back in by code.
+
+Rule C trades have no target. Their planned exit is the bounce (the close back over the 5-day average), which is what the backtest tested.
+
 A pick needs a confidence of 3 or more out of 5. A weaker view is recorded and scored like any other, but nothing is bought on it.
 
 #### Midday looks

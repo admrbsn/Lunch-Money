@@ -148,7 +148,7 @@
 </div>
 <div style="overflow-x: auto">
 <table>
-<thead><tr><th>Symbol</th><th>Side</th><th>Rule</th><th>Size</th><th>Stop</th><th>{{dayHead}}</th><th style="text-align: right">P/L</th><th style="padding-right: 0"></th></tr></thead>
+<thead><tr><th>Symbol</th><th>Side</th><th>Rule</th><th>Size</th><th>Stop</th><th>Target</th><th>{{dayHead}}</th><th style="text-align: right">P/L</th><th style="padding-right: 0"></th></tr></thead>
 <tbody>
 <sc-for list="{{bets}}" as="b" hint-placeholder-count="3">
 <tr>
@@ -157,6 +157,7 @@
 <td style="color: var(--text-body)">{{b.rule}}</td>
 <td style="font-family: var(--font-mono)">{{b.size}}</td>
 <td style="font-family: var(--font-mono)">{{b.stop}}</td>
+<td style="font-family: var(--font-mono)">{{b.target}}</td>
 
 <td style="font-family: var(--font-mono); color: var(--text-body)">{{b.day}}</td>
 <td style="font-family: var(--font-mono); text-align: right; color: {{b.plColor}}">{{b.pl}}</td>
@@ -633,7 +634,7 @@ function liveVals(s, v) {
   var symMax = Math.max.apply(null, symList.map(function (x) { return Math.abs(x[1]); })) || 1;
 
   var why = { stop: 'Hit stop', bounce: 'Bounced back', time: 'Ran out of time', target: 'Hit target', manual: 'Closed by hand' };
-  var reasons = ['bounce', 'time', 'stop', 'manual'].map(function (r) {
+  var reasons = ['target', 'bounce', 'time', 'stop', 'manual'].map(function (r) {
     var n = closed.filter(function (t) { return t.exit_reason === r; }).length;
     return { label: why[r], count: String(n), w: (closed.length ? Math.round(n / closed.length * 100) : 0) + '%', color: r === 'stop' ? down : r === 'time' ? 'var(--color-info)' : up };
   });
@@ -653,7 +654,7 @@ function liveVals(s, v) {
     var isClosed = t.status === 'closed';
     return { etf: t.symbol, name: '', side: t.side === 'short' ? 'SHORT' : 'LONG', sideColor: t.side === 'short' ? down : up,
       rule: ({ rule_c: 'Rule C', rule_c_stocks: 'Rule C stocks', rule_c_short: 'Rule C mirror', news_bet: 'News bet' })[t.sleeve] || t.sleeve,
-      size: usd(t.notional_cents || 0), stop: t.stop_cents ? usd(t.stop_cents) : NA, target: 'None',
+      size: usd(t.notional_cents || 0), stop: t.stop_cents ? usd(t.stop_cents) : NA, target: t.target_cents ? usd(t.target_cents) : NA,
       day: isClosed ? (why[t.exit_reason] || t.exit_reason || 'Closed') : statusWord[t.status] || t.status,
       pl: isClosed ? signed(t.pnl_cents || 0) : openPnl(t) === null ? NA : signed(openPnl(t)),
       plColor: isClosed ? ((t.pnl_cents || 0) < 0 ? down : up) : openPnl(t) === null ? quiet : openPnl(t) < 0 ? down : up,

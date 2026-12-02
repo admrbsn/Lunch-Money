@@ -63,7 +63,7 @@ describe("reading Claude's answer", () => {
 
   it("accepts a clean answer", () => {
     const c = parseCall(ok, ["XOM", "DAL"]);
-    expect(c.picks).toEqual([{ symbol: "XOM", side: "long", holdDays: 3, thesis: "t", wrongIf: "w" }]);
+    expect(c.picks).toEqual([{ symbol: "XOM", side: "long", targetPct: 0.04, stopPct: 0.05, holdDays: 3, thesis: "t", wrongIf: "w" }]); // no plan given: the defaults
     expect(c.candidates.map((v) => v.verdict)).toEqual(["buy", "pass"]);
   });
 
@@ -81,6 +81,14 @@ describe("reading Claude's answer", () => {
     expect(parseCall(both, ["XOM", "DAL"], 1).picks.map((p) => p.symbol)).toEqual(["XOM"]);
     expect(parseCall(both, ["XOM", "DAL"], 3).picks.map((p) => p.symbol)).toEqual(["XOM", "DAL"]);
     expect(parseCall(both, ["XOM", "DAL"], 1).candidates.find((c) => c.symbol === "DAL")!.verdict).toBe("pass");
+  });
+
+  it("reads the exit plan and keeps it inside its bounds", () => {
+    const plan = (target_pct: unknown, stop_pct: unknown) => parseCall({ ...ok, picks: [{ ...ok.picks[0], target_pct, stop_pct }] }, ["XOM", "DAL"]).picks[0];
+    expect(plan(3.5, 2.5)).toMatchObject({ targetPct: 0.035, stopPct: 0.025 });
+    expect(plan(40, 12)).toMatchObject({ targetPct: 0.15, stopPct: 0.05 }); // never a stop looser than 5%
+    expect(plan(0.2, 0.5)).toMatchObject({ targetPct: 0.01, stopPct: 0.015 });
+    expect(plan("soon", null)).toMatchObject({ targetPct: 0.04, stopPct: 0.05 });
   });
 
   it("does not bet on a weak view: a pick needs confidence 3 or more", () => {
@@ -199,7 +207,7 @@ describe("the daily call", () => {
     const t = await env.DB.prepare("SELECT sleeve, stop_pct, max_hold_days, label FROM trades").first<any>();
     expect(t).toMatchObject({ sleeve: "news_bet", stop_pct: 0.05, max_hold_days: 2 });
     expect(t.label).toContain("Cut is bigger than expected.");
-    expect(said.at(-1)!.text).toContain("BUY XOM, hold 2 days. Cut is bigger than expected.");
+    expect(said.at(-1)!.text).toContain("BUY XOM, target +4.0%, stop -5.0%, 2 days at most. Cut is bigger than expected.");
     expect(said.at(-1)!.text).toContain("Buy order sent (paper).");
   });
 

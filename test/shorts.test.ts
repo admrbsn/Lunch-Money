@@ -134,6 +134,48 @@ describe("shorting", () => {
     expect(said.at(-1)).toContain("COVERED F at $11.00: +$8.00 (8.3%)");
   });
 
+  it("takes the win at the target: a long sells on the way up, a short covers on the way down", async () => {
+    const f = fake();
+    await enter(await ctx(f), { ...plan("F"), side: "long", stopPct: 0.03, targetPct: 0.04 }, 12);
+    f.fill("o1", 12);
+    await runTrading(await ctx(f, at(1)));
+    expect(await trade()).toMatchObject({ stop_cents: 1164, target_cents: 1248 });
+    expect(said.at(-1)).toContain("Target $12.48. Stop $11.64.");
+    f.state.prices = { F: 12.4 };
+    await runTrading(await ctx(f, at(2)));
+    expect((await trade()).status).toBe("open"); // close, but not there
+    f.state.prices = { F: 12.5 };
+    await runTrading(await ctx(f, at(3)));
+    expect(f.placed[1]).toMatchObject({ symbol: "F", side: "sell" });
+    f.fill("o2", 12.5);
+    await runTrading(await ctx(f, at(4)));
+    expect(await trade()).toMatchObject({ status: "closed", exit_reason: "target" });
+
+    await env.DB.prepare("DELETE FROM trades").run();
+    const g = fake();
+    await enter(await ctx(g), { ...plan("F"), targetPct: 0.04 }, 12);
+    g.fill("o1", 12);
+    await runTrading(await ctx(g, at(5)));
+    expect((await trade()).target_cents).toBe(1152); // below the entry for a short
+    g.state.prices = { F: 11.5 };
+    await runTrading(await ctx(g, at(6)));
+    expect(g.placed[1]).toMatchObject({ symbol: "F", side: "buy" });
+    g.fill("o2", 11.5);
+    await runTrading(await ctx(g, at(7)));
+    expect(await trade()).toMatchObject({ status: "closed", exit_reason: "target", pnl_cents: 400 });
+  });
+
+  it("a trade with no target is never closed by one", async () => {
+    const f = fake();
+    await enter(await ctx(f), { ...plan("F"), side: "long" }, 12);
+    f.fill("o1", 12);
+    await runTrading(await ctx(f, at(1)));
+    expect((await trade()).target_cents).toBeNull();
+    f.state.prices = { F: 20 };
+    await runTrading(await ctx(f, at(2)));
+    expect((await trade()).status).toBe("open");
+  });
+
   it("a long still works exactly as before", async () => {
     const f = fake();
     await enter(await ctx(f), { ...plan("F"), side: undefined }, 12);
@@ -156,7 +198,7 @@ describe("shorting: guardrail and Claude's answer", () => {
   it("drops a short pick when shorting is off, and keeps a consistent one when it is on", () => {
     expect(parseCall(raw("short", "down"), ["F"], 3, false).picks).toEqual([]);
     expect(parseCall(raw("short", "down"), ["F"], 3, false).candidates[0].verdict).toBe("pass");
-    expect(parseCall(raw("short", "down"), ["F"], 3, true).picks).toEqual([{ symbol: "F", side: "short", holdDays: 2, thesis: "t", wrongIf: "w" }]);
+    expect(parseCall(raw("short", "down"), ["F"], 3, true).picks).toEqual([{ symbol: "F", side: "short", targetPct: 0.04, stopPct: 0.05, holdDays: 2, thesis: "t", wrongIf: "w" }]);
     expect(parseCall(raw("short", "up"), ["F"], 3, true).picks).toEqual([]); // short but expecting a rise makes no sense
     expect(parseCall(raw("buy", "up"), ["F"], 3, true).picks[0].side).toBe("long");
   });

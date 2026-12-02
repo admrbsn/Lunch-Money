@@ -158,3 +158,14 @@ html:has(.lm-modal[open]) { overflow: hidden; }
 .lm-loader__text { font-family: var(--font-stat); font-size: 20px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-action); }
 @keyframes lm-loader-fill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { .lm-loader__fill { animation: none; clip-path: none; } }
+
+/* page head: docs/design/components/nav.md */
+/* The heading row stays at the top while the page scrolls, and names the section being read. */
+.lm-pagehead {
+  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  margin: -20px 0 -6px; padding: 18px 4px 14px; background: var(--surface-page);
+}
+/* Sections land below the pinned heading when a nav link jumps to them. */
+main > section { scroll-margin-top: 96px; }
+.lm-swap { animation: lm-fade-in 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .lm-swap { animation: none; } }

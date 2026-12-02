@@ -19,7 +19,7 @@
 <div style="min-height: 100vh; background: var(--surface-page); color: var(--text); font-family: var(--font-ui); padding: 20px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
 
 <nav class="lm-card lm-nav" aria-label="Sections" style="flex: 1 1 200px">
-<a href="#overview" aria-label="Lunch Money" style="display: block; padding: 0 0 26px"><img src="lunch-money-transparent.svg" alt="Lunch Money" width="1048" height="1142" style="display: block; width: 70%; max-width: 132px; height: auto; margin: -5px auto 0"></a>
+<a href="#overview" aria-label="Lunch Money" style="display: block; padding: 0 0 26px"><img src="lunch-money-transparent.svg" alt="Lunch Money" width="1048" height="1142" style="display: block; width: 70%; max-width: 132px; height: auto; margin: -6px auto 0"></a>
 <a class="lm-nav-link" href="#overview" aria-current="location">Overview</a>
 <a class="lm-nav-link" href="#rules">Rule sets</a>
 <a class="lm-nav-link" href="#bets">Bets</a>
@@ -42,10 +42,10 @@
 
 <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
 
-<header id="overview" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 6px 4px 0">
-<div style="display: flex; flex-direction: column; gap: 4px">
-<h1 style="margin: 0; font-size: 24px; font-weight: 600">Overview</h1>
-<div style="font-size: 14px; color: var(--text-muted)">{{subtitle}}</div>
+<header class="lm-pagehead">
+<div id="page-head-text" style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<h1 id="page-title" style="margin: 0; font-size: 24px; font-weight: 600">Overview</h1>
+<div id="page-sub" data-overview="{{subtitle}}" style="font-size: 14px; color: var(--text-muted)">{{subtitle}}</div>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <span class="lm-chip">{{chip3}}</span>
@@ -53,7 +53,7 @@
 </div>
 </header>
 
-<section class="lm-grid">
+<section id="overview" class="lm-grid">
 <div class="lm-card lm-span-2">
 <div style="display: flex; justify-content: space-between; align-items: center"><span class="lm-label">Today</span><span style="font-family: var(--font-mono); font-size: 12px; color: {{up}}">{{openChip}}</span></div>
 <div class="lm-stat" style="color: {{todayColor}}">{{todayWhole}}<span style="opacity: 0.45">.{{todayCents}}</span></div>
@@ -808,7 +808,29 @@ function markSection() {
   });
   if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) current = links[links.length - 1];
   links.forEach(function (l) { if (l === current) l.setAttribute('aria-current', 'location'); else l.removeAttribute('aria-current'); });
+
+  // The page heading stays in view and names the same section, with a line about it.
+  var title = document.getElementById('page-title'), sub = document.getElementById('page-sub');
+  if (!title || !sub || !current) return;
+  var id = current.getAttribute('href').slice(1);
+  var name = current.textContent, line = SECTION_LINES[id] || sub.getAttribute('data-overview');
+  if (title.textContent === name && sub.textContent === line) return;
+  title.textContent = name;
+  sub.textContent = line;
+  // Replay the short fade so the change reads as a change. Skipped on the first draw.
+  var box = document.getElementById('page-head-text');
+  if (headShown) { box.classList.remove('lm-swap'); void box.offsetWidth; box.classList.add('lm-swap'); }
+  headShown = true;
 }
+// One line under the heading for each section. Overview shows the live status line.
+var headShown = false, SECTION_LINES = {
+  rules: 'Each rule keeps its own score and gets reviewed at 20 trades.',
+  bets: 'Every open and closed bet, and the rule behind it.',
+  brief: 'What the bot did, what is coming up, and the news that matched.',
+  stats: 'Day by day, by symbol, and whether Claude is earning its keep.',
+  drivers: 'Rates, fear, oil, the dollar and credit, as of the last close.',
+  settings: 'Limits and switches. A change applies from the next bet.'
+};
 var markQueued = false;
 window.addEventListener('scroll', function () {
   if (markQueued) return;

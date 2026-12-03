@@ -107,7 +107,7 @@ describe("midday looks", () => {
     expect(look?.picks).toBeNull();
     expect(look?.cost_cents).toBeGreaterThan(0);
     expect(said.at(-1)!.text).toContain("MIDDAY LOOK 1 OF 5");
-    expect(said.at(-1)!.text).toContain("no bet");
+    expect(said.at(-1)!.text).toContain("No news bet from Claude.");
     expect((await state()).look).toBeUndefined();
 
     // The same stock does not set off a second look today.

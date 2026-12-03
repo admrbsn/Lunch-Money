@@ -17,7 +17,7 @@ import { backdropLines, loadDrivers } from "./drivers";
 import { fetchCompanyNews, fetchFilings } from "./finnhub";
 import { enter, freshPrice, loadBars, type Broker, type EngineCtx } from "./engine";
 import { buildHistory, forwardReturn } from "./history";
-import { WATCHED } from "./rules";
+import { MECHANICAL_SLEEVES, WATCHED } from "./rules";
 import { buildTechnicals } from "./technicals";
 import { eastern } from "./time";
 
@@ -260,7 +260,7 @@ async function ask(c: CallCtx, state: CallState, today: string): Promise<void> {
     state.attempts++;
     if (state.attempts >= NEWS_BET.maxAttempts) {
       await finish(c, today, `Claude did not answer after ${NEWS_BET.maxAttempts} tries: ${(err as Error).message}.`);
-      await c.notify("call_failed", `No daily call today: Claude did not answer after ${NEWS_BET.maxAttempts} tries (${(err as Error).message}). Rule C is not affected.`, "warn");
+      await c.notify("call_failed", `No daily call today: Claude did not answer after ${NEWS_BET.maxAttempts} tries (${(err as Error).message}). The price rules are not affected.`, "warn");
     } else await save(c, state);
     return;
   }
@@ -276,7 +276,7 @@ async function ask(c: CallCtx, state: CallState, today: string): Promise<void> {
   ]);
   await save(c, { ...state, step: "done", packets: [] });
 
-  const bought = await actOnPicks(c, today, call, "TODAY'S CALL");
+  const bought = await actOnPicks(c, today, call, "CLAUDE'S MORNING CALL", await rulesLine(c, today));
   if (bought.length) await c.db.prepare("UPDATE call_days SET bought = ? WHERE for_date = ?").bind(bought.join(","), today).run();
 }
 
@@ -313,11 +313,12 @@ export function viewRows(db: D1Database, today: string, look: number, call: Dail
  * After the views are recorded: tell Telegram, then buy the picks or queue them for approval.
  * Returns the symbols actually bought.
  */
-export async function actOnPicks(c: CallCtx, today: string, call: DailyCall, title: string): Promise<string[]> {
+export async function actOnPicks(c: CallCtx, today: string, call: DailyCall, title: string, after = ""): Promise<string[]> {
+  const tail = after ? `\n\n${after}` : "";
   const nowIso = c.now.toISOString();
   const views = call.candidates.map((v) => `${v.symbol} ${v.expected} (${v.confidence}/5)`).join(", ");
   if (call.picks.length === 0) {
-    await c.notify("daily_call", `${title}: no bet.\n${call.marketRead}\nViews: ${views}`);
+    await c.notify("daily_call", `${title}\nNo news bet from Claude.\n\n${call.marketRead}\n\nViews: ${views}${tail}`);
     return [];
   }
 
@@ -327,7 +328,7 @@ export async function actOnPicks(c: CallCtx, today: string, call: DailyCall, tit
     // Keep today's earlier bets on the list: a midday look must not wipe a morning pick still waiting.
     const earlier = ((Array.isArray(c.settings.pending_bets) ? c.settings.pending_bets : []) as PendingBet[]).filter((b) => b.date === today && !pending.some((p) => p.id === b.id));
     await setStatus(c.db, "pending_bets", [...earlier, ...pending]);
-    await c.notify("daily_call", `${title}\n${call.marketRead}\n\nViews: ${views}\n\n${pending.length} pick${pending.length === 1 ? "" : "s"} waiting for your tap below.`);
+    await c.notify("daily_call", `${title}\n${call.marketRead}\n\nViews: ${views}\n\n${pending.length} pick${pending.length === 1 ? "" : "s"} waiting for your tap below.${tail}`);
     for (const p of pending) {
       await c.notify(
         "bet_waiting",
@@ -346,8 +347,25 @@ export async function actOnPicks(c: CallCtx, today: string, call: DailyCall, tit
     if (res.placed) bought.push(p.symbol);
     lines.push(`${verb(p)} ${p.symbol}, ${plan(p)}. ${p.thesis}\nWrong if: ${p.wrongIf}\n${res.outcome}`);
   }
-  await c.notify("daily_call", `${title}\n${call.marketRead}\n\n${lines.join("\n\n")}\n\nViews: ${views}`);
+  await c.notify("daily_call", `${title}\n${call.marketRead}\n\n${lines.join("\n\n")}\n\nViews: ${views}${tail}`);
   return bought;
+}
+
+/**
+ * Claude's call covers news bets only. The price rules trade on their own, so the morning message
+ * says what they did: otherwise "no news bet" next to three buys reads as a contradiction.
+ */
+export async function rulesLine(c: CallCtx, today: string): Promise<string> {
+  const marks = MECHANICAL_SLEEVES.map(() => "?").join(", ");
+  const { results } = await c.db
+    .prepare(`SELECT symbol, side FROM trades WHERE mode = ? AND shadow = 0 AND status != 'cancelled' AND sleeve IN (${marks}) AND substr(created_at, 1, 10) = ? ORDER BY id`)
+    .bind(c.mode, ...MECHANICAL_SLEEVES, today)
+    .all<{ symbol: string; side: string }>();
+  const lead = "Separate from this, the price rules trade on their own.";
+  if (results.length === 0) return `${lead} Nothing from them so far today.`;
+  const names = (side: string) => results.filter((t) => t.side === side).map((t) => t.symbol).join(", ");
+  const did = [names("long") && `bought ${names("long")}`, names("short") && `shorted ${names("short")}`].filter(Boolean).join(" and ");
+  return `${lead} So far today they ${did}.`;
 }
 
 /** The exit plan in a few words: "target +4.0%, stop -3.0%, 2 days at most". */

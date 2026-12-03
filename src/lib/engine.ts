@@ -171,7 +171,7 @@ async function syncOrders(c: EngineCtx): Promise<void> {
           .prepare("UPDATE trades SET status = 'open', qty = ?, entry_cents = ?, stop_cents = ?, target_cents = ?, notional_cents = ?, broker_order_id = ?, opened_at = ? WHERE id = ?")
           .bind(filled, entryCents, stopCents, targetCents, notional, order.id, nowIso, t.id)
           .run();
-        await c.notify("trade_opened", `${short ? "SHORTED" : "BOUGHT"} ${filled} ${t.symbol} at ${money(entryCents)} (${money(notional)}). ${t.label ?? "Rule C: uptrend, 3 down closes"}.${targetCents ? ` Target ${money(targetCents)}.` : ""} Stop ${money(stopCents)}${short ? " (above the entry: a short loses when the price rises)" : ""}. ${c.mode.toUpperCase()}.`, "info", [[{ text: `${short ? "Cover" : "Sell"} ${t.symbol} now`, data: `sell:${t.id}` }]]);
+        await c.notify("trade_opened", `${short ? "SHORTED" : "BOUGHT"} ${filled} ${t.symbol} at ${money(entryCents)} (${money(notional)}). ${t.label ?? "Dip rule: in an uptrend, down 3 days in a row"}.${targetCents ? ` Target ${money(targetCents)}.` : ""} Stop ${money(stopCents)}${short ? " (above the entry: a short loses when the price rises)" : ""}. ${c.mode.toUpperCase()}.`, "info", [[{ text: `${short ? "Cover" : "Sell"} ${t.symbol} now`, data: `sell:${t.id}` }]]);
       } else {
         await c.db.prepare("UPDATE trades SET status = 'cancelled', exit_reason = 'unfilled', broker_order_id = ?, closed_at = ? WHERE id = ?").bind(order.id, nowIso, t.id).run();
         await logEvent(c.db, "info", "entry_unfilled", { symbol: t.symbol, orderStatus: order.status });
@@ -331,11 +331,11 @@ async function scanStep(c: EngineCtx): Promise<void> {
     if (trend === null) continue;
     const base = { symbol, age: barAge(b[i].t, today), close: b[i].c, trend };
     if (etfs.has(symbol)) {
-      if (scan.marketUp && pullbackSignal(b, i) === "long") entries.push({ ...base, side: "long", sleeve: C.sleeve, label: "Rule C: uptrend, 3 down closes", rule: "C" });
+      if (scan.marketUp && pullbackSignal(b, i) === "long") entries.push({ ...base, side: "long", sleeve: C.sleeve, label: "Dip rule: ETF in an uptrend, down 3 days in a row", rule: "C" });
     } else if (stockDipsOn && scan.marketUp && pullbackSignal(b, i) === "long") {
-      entries.push({ ...base, side: "long", sleeve: STOCK_RULES.longSleeve, label: "Rule C on a stock: uptrend, 3 down closes", rule: "C_stocks" });
+      entries.push({ ...base, side: "long", sleeve: STOCK_RULES.longSleeve, label: "Dip rule: stock in an uptrend, down 3 days in a row", rule: "C_stocks" });
     } else if (stockShortsOn && scan.marketDown === true && fadeSignal(b, i) === "short") {
-      entries.push({ ...base, side: "short", sleeve: STOCK_RULES.shortSleeve, label: "Rule C mirror (short): downtrend, 3 up closes", rule: "C_short" });
+      entries.push({ ...base, side: "short", sleeve: STOCK_RULES.shortSleeve, label: "Rally rule: stock in a downtrend, up 3 days in a row", rule: "C_short" });
     }
   }
 

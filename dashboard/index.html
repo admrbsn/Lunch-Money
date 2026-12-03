@@ -413,9 +413,9 @@ var FORM = [
   ['weekly_loss_limit_cents', 'Weekly loss limit', 'No new bets for the week once lost.'],
   ['kill_switch_drawdown_cents', 'Kill switch drop', 'Below the peak. Stops new bets until reset.'],
   ['claude_budget_cents', 'Claude monthly budget', 'Calls stop for the month once reached.'],
-  ['rule_c_on', 'Rule C on ETFs', 'Buys dips in 20 ETFs. The one rule that passed its backtest.'],
-  ['stock_dips_on', 'Rule C on stocks', 'Buys the same dips in the 151 watched stocks. An experiment: not backtested.'],
-  ['stock_shorts_on', 'Rule C mirror (shorts)', 'Shorts rallies in falling stocks. Needs Shorting on. An experiment: not backtested.'],
+  ['rule_c_on', 'Dip buys: ETFs', 'Buys 3-day dips in 20 ETFs that are in an uptrend. The one rule that passed its backtest.'],
+  ['stock_dips_on', 'Dip buys: stocks', 'Buys the same dips in the 151 watched stocks. An experiment: not backtested.'],
+  ['stock_shorts_on', 'Rally shorts', 'Shorts 3-day rallies in falling stocks. Needs Shorting on. An experiment: not backtested.'],
   ['news_bets_on', 'News bets', "Claude's daily call."],
   ['approve_news_bets', 'Approve news bets', 'On: each pick waits for your tap in Telegram.'],
   ['shorts_on', 'Shorting', 'The master switch for every short. Whole shares only, so pricey stocks are skipped.']
@@ -558,7 +558,7 @@ drivers: [
 ],
 setBets: [{ label: 'Bet size', value: '$100', color: 'var(--text)' }, { label: 'Max open positions', value: '2', color: 'var(--text)' }, { label: 'New bets a day', value: '3', color: 'var(--text)' }],
 setLimits: [{ label: 'Weekly loss limit', value: '$60', color: 'var(--text)' }, { label: 'Kill switch drop', value: '$300', color: 'var(--text)' }, { label: 'Claude monthly budget', value: '$20', color: 'var(--text)' }],
-setSwitches: [{ label: 'Rule C', value: 'ON', color: up }, { label: 'News bets', value: 'ON', color: up }, { label: 'Shorting', value: 'OFF', color: 'var(--text-dim)' }]
+setSwitches: [{ label: 'Dip buys: ETFs', value: 'ON', color: up }, { label: 'News bets', value: 'ON', color: up }, { label: 'Shorting', value: 'OFF', color: 'var(--text-dim)' }]
 };
 }
 
@@ -653,7 +653,7 @@ function liveVals(s, v) {
   var row = function (t) {
     var isClosed = t.status === 'closed';
     return { etf: t.symbol, name: '', side: t.side === 'short' ? 'SHORT' : 'LONG', sideColor: t.side === 'short' ? down : up,
-      rule: ({ rule_c: 'Rule C', rule_c_stocks: 'Rule C stocks', rule_c_short: 'Rule C mirror', news_bet: 'News bet' })[t.sleeve] || t.sleeve,
+      rule: ({ rule_c: 'Dip buy, ETF', rule_c_stocks: 'Dip buy, stock', rule_c_short: 'Rally short', news_bet: 'News bet' })[t.sleeve] || t.sleeve,
       size: usd(t.notional_cents || 0), stop: t.stop_cents ? usd(t.stop_cents) : NA, target: t.target_cents ? usd(t.target_cents) : NA,
       day: isClosed ? (why[t.exit_reason] || t.exit_reason || 'Closed') : statusWord[t.status] || t.status,
       pl: isClosed ? signed(t.pnl_cents || 0) : openPnl(t) === null ? NA : signed(openPnl(t)),
@@ -692,7 +692,7 @@ function liveVals(s, v) {
   var sc = s.score || {};
   var ret = function (x) { return x == null ? NA : (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%'; };
   var lastCall = (s.callDays || [])[0];
-  var callNote = !s.claudeReady ? 'Claude has no API key yet, so there is no daily call. Every bet so far is rule C.'
+  var callNote = !s.claudeReady ? 'Claude has no API key yet, so there is no daily call. Every bet so far came from the price rules.'
     : !lastCall ? 'No daily call yet. The first one comes shortly after the next market open.'
     : lastCall.for_date + ': ' + (lastCall.picks ? 'PICKS ' + (s.calls || []).filter(function (x) { return x.picked && x.for_date === lastCall.for_date && !x.look; }).map(function (x) { return (x.verdict === 'short' ? 'short ' : 'buy ') + x.symbol; }).join(', ') + '. ' + (s.calls || []).filter(function (x) { return x.picked && x.for_date === lastCall.for_date; }).map(function (x) { return x.symbol + ': ' + (x.thesis || ''); }).join(' ') : 'No bet. ' + (lastCall.note || lastCall.market_read || ''));
   if (sc.dir_graded) callNote += ' Direction right on ' + sc.dir_right + ' of ' + sc.dir_graded + ' graded views.';
@@ -730,7 +730,7 @@ function liveVals(s, v) {
       { label: 'Profit factor', value: grossLoss > 0 ? (grossWin / grossLoss).toFixed(1) : NA, color: 'var(--text)' },
       { label: 'Worst drop', value: worst ? signed(-worst) : NA, color: worst ? down : quiet }
     ],
-    rules: [ruleCard('rule_c', 'Rule C: ETF dips'), ruleCard('rule_c_stocks', 'Rule C: stock dips'), ruleCard('rule_c_short', 'Rule C mirror: shorts', set.shorts_on === true ? null : 'SHORTING OFF'), ruleCard('news_bet', 'News bets (Claude)', s.claudeReady ? null : 'NO KEY')],
+    rules: [ruleCard('rule_c', 'Dip buys: ETFs'), ruleCard('rule_c_stocks', 'Dip buys: stocks'), ruleCard('rule_c_short', 'Rally shorts', set.shorts_on === true ? null : 'SHORTING OFF'), ruleCard('news_bet', 'News bets (Claude)', s.claudeReady ? null : 'NO KEY')],
     bets: shown, tabs: tabs, dayHead: tab === 'open' ? 'Status' : 'Exit',
     donutLong: (frac * C).toFixed(1) + ' ' + (C - frac * C).toFixed(1), donutShort: '0 ' + C, donutShortOff: '0',
     cashPct: Math.round((1 - frac) * 100) + '%', cashAmt: usd(book - longOut), longAmt: usd(sum(open, function (t) { return t.side === 'short' ? 0 : t.notional_cents || 0; })), shortAmt: usd(sum(open, function (t) { return t.side === 'short' ? t.notional_cents || 0 : 0; })),

@@ -26,6 +26,8 @@ It is not an income plan, and nothing here is investment advice.
 
 ### 1. Rule C: the mechanical baseline
 
+**Names.** The app and Telegram use plain names: **Dip buys** (ETFs, stocks) and **Rally shorts** are the price rules, and **Claude's call** is the news bet. "Rule C" is the lab name for the dip rule: it was the third of three versions (A, B, C) in the second round of backtests, and the one that passed. The code, sleeves (`rule_c`, `rule_c_stocks`, `rule_c_short`) and backtest write-ups keep that name.
+
 The one rule out of twelve that passed its backtest.
 
 - **Universe:** 20 broad ETFs (JETS, XLE, XOP, ITB, KRE, XRT, XLU, XLP, XLV, XLK, XLF, XLI, XLY, XLB, XLRE, XLC, SPY, QQQ, IWM, SMH).

@@ -118,6 +118,8 @@ A headline or a sudden move starts a look at once. A big move on its own waits u
 
 A trigger never buys anything by itself. It only decides when Claude is asked. Looks are capped at 5 a day (`midday_looks_per_day`, 0 to 5, on the settings form). The last two are kept for headlines and sudden moves: a big move on its own can use at most three. A trigger that arrives after the cap is written to the bot log as "not looked at" with what set it off, so the triggers can be tuned from what they would have caught. Each stock sets off one trigger a day, and no look starts after 3:30 PM Eastern.
 
+**Names.** The app and Telegram use plain names: **Dip buys** (ETFs, stocks) and **Rally shorts** are the price rules, and **Claude's call** is the news bet. "Rule C" is the lab name for the dip rule: it was the third of three versions (A, B, C) in the second round of backtests, and the one that passed. The code, sleeves (`rule_c`, `rule_c_stocks`, `rule_c_short`) and backtest write-ups keep that name.
+
 #### Rule C on individual stocks, and its mirror
 
 Two more mechanical rules run on the 151 watched stocks. Both went on paper on Dec 1, 2026 **before any backtest of them was run**, by Adam's call. They are experiments: their paper results are the test. Each has its own sleeve, switch and score, so they never mix with rule C on ETFs, which did pass its backtest.

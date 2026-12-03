@@ -222,7 +222,9 @@ describe("the daily call", () => {
     await run(6, { answer: (p) => ({ market_read: "Nothing clear.", candidates: p.map((x) => ({ symbol: x.symbol, verdict: "pass", expected: "unclear", confidence: 2, reason: "priced in" })), picks: [] }) });
     expect(placed).toEqual([]);
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM calls").first<{ n: number }>())!.n).toBe(2);
-    expect(said.at(-1)!.text).toContain("TODAY'S CALL: no bet.");
+    expect(said.at(-1)!.text).toContain("CLAUDE'S MORNING CALL\nNo news bet from Claude.");
+    // The rules trade without Claude, and the message says so.
+    expect(said.at(-1)!.text).toContain("the price rules trade on their own. Nothing from them so far today.");
   });
 
   it("does not buy while paused, and says why", async () => {

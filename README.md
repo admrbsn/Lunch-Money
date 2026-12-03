@@ -141,6 +141,8 @@ Shorts are whole shares, so the size is the nearest whole number of shares to th
 
 Two risks a long does not have: a short's loss is not capped (a stock can gap up overnight past the stop, and the stop is only checked while the market is open), and paper trading fills shorts more easily than a real market would.
 
+Planned for later, once shorts have a few weeks of results: when Claude calls a stock down and it can't be shorted, buy a put instead. The loss is capped at what the put cost. Not built yet. Alpaca paper accounts already allow options.
+
 #### Chart readings
 
 Each packet carries a few textbook chart readings by name (`src/lib/technicals.ts`): the 50 and 200-day moving averages and any golden or death cross, RSI, Bollinger Bands, MACD, 20-day breakout levels (Donchian channel), and the 52-week range. Claude may cite them. It is told they describe where the price sits and are not forecasts, because rules built on signals like these mostly failed our own backtests, and that the stock's own history after similar moves outranks a textbook reading.

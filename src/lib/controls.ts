@@ -17,9 +17,9 @@ export const EDITABLE: Record<string, Range | Flag> = {
   kill_switch_drawdown_cents: { kind: "number", min: 5_000, max: 100_000, label: "Kill switch drop" },
   claude_budget_cents: { kind: "number", min: 100, max: 10_000, label: "Claude monthly budget" },
   approve_news_bets: { kind: "flag", label: "News bets wait for approval" },
-  rule_c_on: { kind: "flag", label: "Rule C on ETFs" },
-  stock_dips_on: { kind: "flag", label: "Rule C on stocks" },
-  stock_shorts_on: { kind: "flag", label: "Rule C mirror (shorts)" },
+  rule_c_on: { kind: "flag", label: "Dip buys: ETFs" },
+  stock_dips_on: { kind: "flag", label: "Dip buys: stocks" },
+  stock_shorts_on: { kind: "flag", label: "Rally shorts" },
   news_bets_on: { kind: "flag", label: "News bets" },
   shorts_on: { kind: "flag", label: "Shorting" },
 };

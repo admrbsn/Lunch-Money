@@ -319,7 +319,7 @@ export default {
           // Later in the day: another look when a headline lands or a stock moves suddenly. Capped per day.
           await runMidday({ ...ctx, anthropicKey: env.ANTHROPIC_API_KEY, finnhubKey: env.FINNHUB_API_KEY });
         } catch (err) {
-          await notifyThrottled(env, "call_failed", `The daily call hit an error: ${err instanceof Error ? err.message : String(err)}. Rule C is not affected.`, 6 * 60, "warn").catch(() => {});
+          await notifyThrottled(env, "call_failed", `The daily call hit an error: ${err instanceof Error ? err.message : String(err)}. The price rules are not affected.`, 6 * 60, "warn").catch(() => {});
         }
       }
 

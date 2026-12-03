@@ -117,6 +117,8 @@ async function status(c: ControlCtx): Promise<Reply> {
   return { text: lines.join("\n"), buttons: s.kill_switch_tripped === true ? [[{ text: "Reset kill switch", data: "reset_kill" }], row] : [row] };
 }
 
+const SLEEVE_WORDS: Record<string, string> = { rule_c: "dip rule, ETF", rule_c_stocks: "dip rule, stock", rule_c_short: "rally rule, short", news_bet: "Claude's news bet" };
+
 async function positions(c: ControlCtx): Promise<Reply> {
   const { results } = await c.db
     .prepare("SELECT id, symbol, side, status, sleeve, entry_cents, stop_cents, notional_cents FROM trades WHERE mode = ? AND shadow = 0 AND status IN ('pending_entry', 'open', 'pending_exit') ORDER BY id")
@@ -124,7 +126,7 @@ async function positions(c: ControlCtx): Promise<Reply> {
     .all<{ id: number; symbol: string; side: string; status: string; sleeve: string; entry_cents: number | null; stop_cents: number | null; notional_cents: number | null }>();
   if (results.length === 0) return { text: "No open positions." };
   const word: Record<string, string> = { pending_entry: "opening", open: "holding", pending_exit: "closing" };
-  const text = results.map((t) => `${t.symbol}${t.side === "short" ? " (short)" : ""}: ${word[t.status]}, ${money(t.notional_cents ?? 0)}${t.entry_cents ? ` at ${money(t.entry_cents)}` : ""}${t.stop_cents ? `, stop ${money(t.stop_cents)}` : ""} (${t.sleeve === "news_bet" ? "news bet" : "rule C"})`).join("\n");
+  const text = results.map((t) => `${t.symbol}${t.side === "short" ? " (short)" : ""}: ${word[t.status]}, ${money(t.notional_cents ?? 0)}${t.entry_cents ? ` at ${money(t.entry_cents)}` : ""}${t.stop_cents ? `, stop ${money(t.stop_cents)}` : ""} (${SLEEVE_WORDS[t.sleeve] ?? t.sleeve})`).join("\n");
   const buttons = results.filter((t) => t.status === "open").map((t) => [{ text: `${t.side === "short" ? "Cover" : "Sell"} ${t.symbol}`, data: `sell:${t.id}` }]);
   return { text, buttons };
 }

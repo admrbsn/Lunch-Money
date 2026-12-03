@@ -118,6 +118,7 @@ The lesson: buying dips in uptrends has a small edge on broad ETFs. Shorting ral
 | Soon | Loosen the watchlist if headlines rarely match. What an 8-K actually says (needs SEC's own feed). Expert sources |
 | After a few weeks of calls | Weekly review: which kinds of context predicted anything. Tune candidate ranking |
 | At 40+ closed trades | Compare paper results to the backtest. Decide on real money |
+| Once shorts have a few weeks of results | Puts instead of shorts: when Claude calls a stock down and it can't be shorted (over $150 a share, hard to borrow), buy a put instead. Its own sleeve, switch and score, paper only |
 | Parked | Kalshi, a second broker |
 
 ## Decisions on record
@@ -128,3 +129,4 @@ The lesson: buying dips in uptrends has a small edge on broad ETFs. Shorting ral
 - Claude's paper bets execute automatically. Real-money bets will need a fresh decision.
 - Pace: a trade or two a day across both kinds of bet.
 - Intraday timing is not used. Both intraday rules failed their backtest.
+- Shares only for now, no options (Dec 3, 2026). At $100 a bet, options mean cheap short-dated contracts that lose to time decay, wide spreads and the price drop after news. No backtest is possible without paid option history. The one fit kept for later: puts in place of shorts.

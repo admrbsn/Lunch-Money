@@ -11,6 +11,7 @@ avoid_when: Fewer than three points (say it in words). Anything that needs axes 
 variants:
   kind: "Line with area (book value), drop from peak, daily bars, donut (where the money is)."
   color: "Gain green for the bot's line and up bars, loss pink for drawdown and down bars, info teal for a second series."
+  open_bets: "Open bets are never drawn like closed ones: a dashed tail on a line, a hatched bar for a day still in progress. Green or pink by their sign at current prices."
 a11y:
   name: role="img" and an aria-label on every chart.
   text: The headline value is always also written as text beside the chart.

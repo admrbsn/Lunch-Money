@@ -12,7 +12,7 @@
 // (3 unless changed), and a trigger that arrives after the cap is logged, not looked at, so the
 // triggers can be tuned from what they would have done.
 
-import { actOnPicks, buildPacket, decide, marketLines, monthSpendCents, NEWS_BET, pct, pricesFor, viewRows, type CallCtx, type CallState, type Candidate, type Decision } from "./call";
+import { actOnPicks, buildPacket, todayOpen, decide, marketLines, monthSpendCents, NEWS_BET, pct, pricesFor, viewRows, type CallCtx, type CallState, type Candidate, type Decision } from "./call";
 import type { Packet } from "./claude";
 import { logEvent, setStatus } from "./db";
 import { freshPrice } from "./engine";
@@ -137,7 +137,7 @@ export async function runMidday(c: CallCtx): Promise<void> {
     if (Math.abs(excess) >= MIDDAY.bigMovePct && !viewed.has(symbol)) (why.push(`a big move not looked at yet today, ${pct(excess)} against the S&P 500`), (score += 1 + Math.min(2, Math.abs(excess) / MIDDAY.bigMovePct)));
     if (why.length === 0) continue;
     if (move !== null) why.push(`${pct(move)} today`);
-    found.push({ symbol, price: p.price, why: why.join("; "), score, urgent });
+    found.push({ symbol, price: p.price, why: why.join("; "), open: todayOpen(p, eastern(c.now.getTime()).date), prevClose: p.prevClose, score, urgent });
   }
   if (anchorAge >= MIDDAY.anchorMinutes) st.anchor = { at: c.now.getTime(), prices: fresh };
 
@@ -149,7 +149,7 @@ export async function runMidday(c: CallCtx): Promise<void> {
   if (sinceLook < MIDDAY.bigMoveGapMinutes && !found.some((x) => x.urgent)) return save(c, st);
 
   found.sort((a, b) => b.score - a.score);
-  const chosen = found.slice(0, MIDDAY.perLook).map(({ symbol, price, why }) => ({ symbol, price, why }));
+  const chosen = found.slice(0, MIDDAY.perLook).map(({ symbol, price, why, open, prevClose }) => ({ symbol, price, why, open, prevClose }));
   st.flagged.push(...chosen.map((x) => x.symbol));
   const reason = chosen.map((x) => `${x.symbol} (${x.why})`).join("; ");
 

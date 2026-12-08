@@ -79,6 +79,9 @@ export interface PricePoint {
   at: number;
   /** Yesterday's close, when the feed has it. */
   prevClose?: number;
+  /** The latest daily bar's opening price and the start of that bar (UTC ms), when the feed has it. */
+  open?: number;
+  openAt?: number;
 }
 
 export interface OrderRequest {
@@ -237,11 +240,12 @@ export function alpacaClient(env: AlpacaEnv, fetchFn: typeof fetch = fetch) {
     async latestPrices(symbols: string[], feed: "sip" | "iex" = "iex"): Promise<Record<string, PricePoint>> {
       if (symbols.length === 0) return {};
       const q = new URLSearchParams({ symbols: symbols.join(","), feed });
-      const body = await get<Record<string, { latestTrade?: { t: string; p: number }; prevDailyBar?: { c: number } } | null>>(`${DATA}/v2/stocks/snapshots?${q}`, "snapshots");
+      const body = await get<Record<string, { latestTrade?: { t: string; p: number }; prevDailyBar?: { c: number }; dailyBar?: { t: string; o: number } } | null>>(`${DATA}/v2/stocks/snapshots?${q}`, "snapshots");
       const out: Record<string, PricePoint> = {};
       for (const [sym, snap] of Object.entries(body ?? {})) {
         const t = snap?.latestTrade;
-        if (t && t.p > 0) out[sym] = { price: t.p, at: Date.parse(t.t), prevClose: snap?.prevDailyBar?.c };
+        const d = snap?.dailyBar;
+        if (t && t.p > 0) out[sym] = { price: t.p, at: Date.parse(t.t), prevClose: snap?.prevDailyBar?.c, ...(d && d.o > 0 ? { open: d.o, openAt: Date.parse(d.t) } : {}) };
       }
       return out;
     },

@@ -105,9 +105,20 @@
 <polyline fill="none" stroke="{{up}}" stroke-width="3" stroke-linejoin="round" points="{{eqLine}}"></polyline>
 <polyline fill="none" stroke="{{openColor}}" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round" points="{{openLine}}"></polyline>
 </svg>
+<sc-for list="{{eqCols}}" as="c" hint-placeholder-count="6">
+<div class="lm-chart-hover" style="left: {{c.left}}; width: {{c.width}}">
+<div class="lm-chart-hover__line" style="left: {{c.at}}"></div>
+<div class="lm-chart-hover__dot" style="left: {{c.at}}; top: {{c.top}}; background: {{c.color}}"></div>
+<div class="lm-chart-hover__tip" style="left: {{c.at}}; top: {{c.tipTop}}; bottom: {{c.tipBottom}}; transform: {{c.shift}}"><div style="color: var(--text-muted)">{{c.date}}</div><div style="color: {{c.color}}">{{c.total}}</div><div style="color: {{c.dayColor}}">{{c.day}}</div></div>
+</div>
+</sc-for>
 <div style="display: {{eqTipShow}}; position: absolute; right: {{eqTipRight}}; top: 2px; padding: 8px 12px; border-radius: var(--radius-control); background: var(--surface-raised); border: 1px solid var(--line-strong); box-shadow: 0 10px 20px -8px rgba(0,0,0,0.8); font-family: var(--font-mono); font-size: 12px"><span style="color: {{eqTipColor}}">{{eqTip}}</span> <span style="color: var(--text-muted)">{{eqTipDate}}</span></div>
 </div>
-<div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)"><span>{{ax0}}</span><span>{{ax1}}</span><span>{{ax2}}</span><span>{{ax3}}</span><span>{{ax4}}</span></div>
+<div style="position: relative; height: 14px; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted)">
+<sc-for list="{{eqAxis}}" as="a" hint-placeholder-count="5">
+<span style="position: absolute; left: {{a.left}}; transform: {{a.shift}}; white-space: nowrap">{{a.text}}</span>
+</sc-for>
+</div>
 <div style="display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line-row)">
 <div style="display: flex; justify-content: space-between"><span class="lm-label">Drop from peak</span><span style="font-family: var(--font-mono); font-size: 11px; color: {{down}}">{{ddWorst}}</span></div>
 <svg viewBox="0 0 1200 44" preserveAspectRatio="none" role="img" aria-label="Sample chart: drop from the account's peak over the month" style="width: 100%; height: 28px; display: block"><polygon fill="{{down}}" fill-opacity="0.3" stroke="{{down}}" stroke-width="2" points="{{ddArea}}"></polygon></svg>
@@ -531,7 +542,7 @@ eqTitle: 'Bot vs. doing nothing', holdShow: 'inline', eqMarkX: 1120, eqTipRight:
 eqLine: '0,180 80,176 160,164 240,170 320,150 400,156 480,134 560,142 640,116 720,124 800,100 880,108 960,82 1040,90 1120,66 1200,54',
 eqArea: '0,180 80,176 160,164 240,170 320,150 400,156 480,134 560,142 640,116 720,124 800,100 880,108 960,82 1040,90 1120,66 1200,54 1200,240 0,240',
 holdLine: '0,180 80,170 160,192 240,200 320,182 400,166 480,188 560,194 640,170 720,154 800,174 880,164 960,146 1040,160 1120,140 1200,144',
-ax0: 'NOV 2', ax1: 'NOV 9', ax2: 'NOV 16', ax3: 'NOV 23', ax4: 'NOV 30',
+eqCols: [], eqAxis: ['NOV 2', 'NOV 9', 'NOV 16', 'NOV 23', 'NOV 30'].map((text, i) => ({ text, left: (i * 25) + '%', shift: i === 0 ? 'none' : i === 4 ? 'translateX(-100%)' : 'translateX(-50%)' })),
 ddWorst: 'WORST -$11.40', ddArea: '0,0 80,5 160,0 240,12 320,0 400,9 480,0 560,16 640,0 720,10 800,0 880,14 960,0 1040,20 1120,0 1200,0',
 winRate: '63', winUnit: '%', winOf: '12 of 19 bets',
 donutLong: '13.6 325.7', donutShort: '13.4 325.9', donutShortOff: '-15.6', cashPct: '92%', cashAmt: '$2,324.50', longAmt: '$99.80', shortAmt: '$98.80',
@@ -611,27 +622,76 @@ function liveVals(s, v) {
   var unrealized = sum(open, function (t) { return openPnl(t) || 0; });
   var GOAL = 40;
 
-  // Book value after each closed trade, as chart points.
-  // The range buttons choose how far back the chart looks.
-  var days = { '1W': 7, '1M': 30, '3M': 90 }[state.range];
-  var since = days ? new Date(Date.now() - days * 86400000).toISOString() : '';
+  // Book value at the end of each trading day, from closed bets. The range buttons choose how far
+  // back the chart looks; within a range the line starts at zero.
+  var rangeDays = { '1W': 7, '1M': 30, '3M': 90 }[state.range];
+  var since = rangeDays ? new Date(Date.now() - rangeDays * 86400000).toISOString() : '';
   var charted = closed.filter(function (t) { return t.closed_at >= since; });
+  var dayPnl = {}, dayCount = {};
+  charted.forEach(function (t) { var k = dayOf(t.closed_at); dayPnl[k] = (dayPnl[k] || 0) + (t.pnl_cents || 0); dayCount[k] = (dayCount[k] || 0) + 1; });
+  var chartDays = [];
+  for (var cd = new Date((charted.length ? dayOf(charted[0].closed_at) : today) + 'T12:00:00Z'); cd.toISOString().slice(0, 10) <= today; cd.setUTCDate(cd.getUTCDate() + 1)) {
+    var ck = cd.toISOString().slice(0, 10);
+    if ((cd.getUTCDay() !== 0 && cd.getUTCDay() !== 6) || dayPnl[ck]) chartDays.push(ck);
+  }
+  // curve[0] is the start, curve[i] the end of chartDays[i - 1].
   var curve = [0];
-  charted.forEach(function (t) { curve.push(curve[curve.length - 1] + (t.pnl_cents || 0)); });
-  // Open bets: a dashed tail from the last closed point to where the book would stand if they all
-  // closed at current prices. It gets the right tenth of the chart, so closed bets keep their shape.
+  chartDays.forEach(function (k) { curve.push(curve[curve.length - 1] + (dayPnl[k] || 0)); });
+  // Open bets: a dashed tail from the last day to where the book would stand if they all closed at
+  // current prices. It gets the right tenth of the chart, so closed bets keep their shape.
   var priced = open.filter(function (t) { return openPnl(t) !== null; });
   var withOpen = priced.length ? curve[curve.length - 1] + unrealized : null;
   var closedW = withOpen === null ? 1200 : 1080;
   var lo = Math.min.apply(null, curve.concat(withOpen === null ? [] : [withOpen])), hi = Math.max.apply(null, curve.concat(withOpen === null ? [] : [withOpen]));
   var span = hi - lo || 1;
   var yOf = function (val) { return Math.round(220 - (val - lo) / span * 200); };
-  var xy = function (list, y, w) { w = w || 1200; return list.map(function (val, i) { return Math.round(list.length < 2 ? 0 : i / (list.length - 1) * w) + ',' + y(val); }); };
-  var eqPts = curve.length < 2 ? ['0,' + yOf(0), closedW + ',' + yOf(0)] : xy(curve, yOf, closedW);
+  var xOf = function (i, n, w) { return n < 2 ? 0 : Math.round(i / (n - 1) * w); };
+  var xy = function (list, y, w) { w = w || 1200; return list.map(function (val, i) { return xOf(i, list.length, w) + ',' + y(val); }); };
+  var eqPts = xy(curve, yOf, closedW);
   var openPts = withOpen === null ? [] : [eqPts[eqPts.length - 1], '1200,' + yOf(withOpen)];
   var peak = 0, worst = 0;
   var dd = curve.map(function (val) { peak = Math.max(peak, val); worst = Math.max(worst, peak - val); return peak - val; });
-  var ddPts = worst === 0 ? ['0,0', '1200,0'] : xy(dd, function (val) { return Math.round(val / worst * 40); });
+  var ddPts = worst === 0 ? ['0,0', '1200,0'] : xy(dd, function (val) { return Math.round(val / worst * 40); }, closedW);
+
+  // Hover: one invisible column per day (and one for the open tail), each with its own guide,
+  // dot and note. Pure CSS, so it survives the page redrawing itself.
+  var pctOf = function (x) { return (x / 12).toFixed(2) + '%'; };
+  var shortDate = function (k, opts) { return new Date(k + 'T12:00:00Z').toLocaleDateString('en-US', Object.assign({ month: 'short', day: 'numeric', timeZone: 'UTC' }, opts || {})); };
+  var eqCols = [];
+  var addCol = function (x, prevX, nextX, y, note) {
+    var left = (prevX + x) / 2, right = (x + nextX) / 2;
+    note.left = pctOf(left); note.width = pctOf(right - left);
+    note.at = ((x - left) / (right - left || 1) * 100).toFixed(2) + '%';
+    note.top = (y / 240 * 100).toFixed(2) + '%';
+    note.shift = x > 600 ? 'translateX(calc(-100% - 12px))' : 'translateX(12px)';
+    // A point near the top gets its note at the bottom of the chart, so it doesn't cover the line.
+    note.tipTop = y < 110 ? 'auto' : '4px'; note.tipBottom = y < 110 ? '4px' : 'auto';
+    eqCols.push(note);
+  };
+  chartDays.forEach(function (k, j) {
+    var i = j + 1, n = curve.length, x = xOf(i, n, closedW);
+    var nextX = i < n - 1 ? xOf(i + 1, n, closedW) : (withOpen === null ? 1200 : closedW);
+    var got = dayPnl[k] || 0, cnt = dayCount[k] || 0;
+    addCol(x, xOf(i - 1, n, closedW), nextX, yOf(curve[i]), {
+      date: shortDate(k, { weekday: 'short' }) + (k === today ? ', today' : ''),
+      total: 'Total ' + signed(curve[i]) + (rangeDays ? ' this range' : ''), color: curve[i] < 0 ? down : up,
+      day: cnt ? 'That day ' + signed(got) + ', ' + cnt + ' closed' : 'No bets closed', dayColor: cnt ? (got < 0 ? down : up) : 'var(--text-muted)',
+    });
+  });
+  if (withOpen !== null) addCol(1200, closedW, 1200 + (1200 - closedW), yOf(withOpen), {
+    date: 'Now, with ' + priced.length + ' open ' + (priced.length === 1 ? 'bet' : 'bets'),
+    total: 'Total ' + signed(withOpen) + ' if closed now', color: withOpen < 0 ? down : up,
+    day: 'Open bets ' + signed(unrealized) + ' at current prices', dayColor: unrealized < 0 ? down : up,
+  });
+
+  // Axis: a date under each day, thinned to about eight, plus NOW over the open tail.
+  var every = Math.max(1, Math.ceil(chartDays.length / 8));
+  var eqAxis = chartDays.map(function (k, j) { return { k: k, j: j }; }).filter(function (o) { return o.j % every === 0 || o.j === chartDays.length - 1; }).map(function (o) {
+    var x = xOf(o.j + 1, curve.length, closedW);
+    return { text: shortDate(o.k).toUpperCase(), left: pctOf(x), shift: x < 40 ? 'none' : x > 1160 ? 'translateX(-100%)' : 'translateX(-50%)' };
+  });
+  if (eqAxis.length > 1 && withOpen !== null && closedW - parseFloat(eqAxis[eqAxis.length - 1].left) * 12 < 1) eqAxis[eqAxis.length - 1].shift = 'translateX(-50%)';
+  if (withOpen !== null) eqAxis.push({ text: 'NOW', left: '100%', shift: 'translateX(-100%)' });
 
   // Last 20 weekdays of realized profit.
   var byDay = {};
@@ -745,7 +805,6 @@ function liveVals(s, v) {
 
   var bookStr = split(usd(book)), todayStr = split(signed(todayPnl + unrealized));
   var chartNet = curve[curve.length - 1];
-  var firstCharted = charted.length ? new Date(Date.parse(charted[0].closed_at)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase() : (state.range === 'ALL' ? 'START' : state.range + ' AGO');
   var frac = book > 0 ? Math.min(1, longOut / book) : 0, C = 339.3;
   var avg = function (list) { return list.length ? Math.round(sum(list, function (t) { return t.pnl_cents || 0; }) / list.length) : null; };
   var avgWin = avg(wins), avgLoss = avg(losses);
@@ -762,14 +821,14 @@ function liveVals(s, v) {
     betSize: usd(betCents).replace('.00', ''), betNote: 'per bet, ' + maxOpen + ' open max',
     rampPct: Math.min(100, closed.length / GOAL * 100) + '%',
     rampLine: closed.length >= GOAL ? GOAL + ' closed bets reached. Time to review against the backtest.' : (GOAL - closed.length) + ' more closed bets before real money is on the table.',
-    eqTitle: 'Book value, bet by bet', holdShow: 'none', holdLine: '', eqMarkX: closedW, eqTipRight: '1%',
+    eqTitle: 'Book value, day by day', holdShow: 'none', holdLine: '', eqMarkX: closedW, eqTipRight: '1%',
     eqLine: eqPts.join(' '), eqArea: eqPts.join(' ') + ' ' + closedW + ',240 0,240',
     openShow: priced.length ? 'block' : 'none', openLine: openPts.join(' '), openColor: unrealized < 0 ? down : up,
     eqTipShow: 'none',
     eqLegend: charted.length ? 'Closed bets ' + signed(chartNet) + (state.range === 'ALL' ? '' : ', last ' + state.range) : 'No closed bets in this range',
     openLegend: 'With ' + priced.length + ' open ' + (priced.length === 1 ? 'bet ' : 'bets ') + (withOpen === null ? '' : signed(withOpen)) + ' (' + signed(unrealized) + ' at current prices)',
     eqTipColor: chartNet < 0 ? down : up, eqTip: charted.length ? signed(chartNet) : 'No closed bets in this range', eqTipDate: charted.length ? (priced.length ? 'closed' : state.range === 'ALL' ? 'so far' : 'last ' + state.range) : '',
-    ax0: firstCharted, ax1: '', ax2: '', ax3: '', ax4: 'NOW',
+    eqCols: eqCols, eqAxis: eqAxis,
     ddWorst: 'WORST ' + (worst ? signed(-worst) : '$0.00'), ddArea: ddPts.join(' '),
     winRate: closed.length ? String(Math.round(wins.length / closed.length * 100)) : NA, winUnit: closed.length ? '%' : '',
     winOf: closed.length ? wins.length + ' of ' + closed.length + ' bets' : 'No closed bets yet',

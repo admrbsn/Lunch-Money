@@ -169,3 +169,10 @@ html:has(.lm-modal[open]) { overflow: hidden; }
 main > section { scroll-margin-top: 96px; }
 .lm-swap { animation: lm-fade-in 180ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .lm-swap { animation: none; } }
+
+/* Chart hover: an invisible column per point, showing a guide, a dot and a note on hover. */
+.lm-chart-hover { position: absolute; top: 0; bottom: 0; }
+.lm-chart-hover__line { display: none; position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line-strong); }
+.lm-chart-hover__dot { display: none; position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--surface-card-bottom); }
+.lm-chart-hover__tip { display: none; position: absolute; top: 4px; z-index: 2; pointer-events: none; white-space: nowrap; padding: 8px 10px; border-radius: var(--radius-control); background: var(--surface-raised); border: 1px solid var(--line-strong); font-family: var(--font-mono); font-size: 11.5px; line-height: 1.6; color: var(--text-body); }
+.lm-chart-hover:hover .lm-chart-hover__line, .lm-chart-hover:hover .lm-chart-hover__dot, .lm-chart-hover:hover .lm-chart-hover__tip { display: block; }

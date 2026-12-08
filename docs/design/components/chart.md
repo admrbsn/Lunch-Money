@@ -3,7 +3,7 @@ name: Chart
 status: beta
 summary: A small inline SVG drawn from the bot's own numbers.
 implementation: dashboard/index.html
-classes: []
+classes: [lm-chart-hover, lm-chart-hover__line, lm-chart-hover__dot, lm-chart-hover__tip]
 tokens: [--color-gain, --color-loss, --color-info, --surface-raised, --line-strong]
 usage: '<svg viewBox="0 0 1200 240" role="img" aria-label="Book value: up $16.70 over the last month"><polyline stroke="{{up}}" points="{{eqLine}}"></polyline></svg>'
 use_when: A trend or a split that a number alone cannot show.
@@ -11,6 +11,7 @@ avoid_when: Fewer than three points (say it in words). Anything that needs axes 
 variants:
   kind: "Line with area (book value), drop from peak, daily bars, donut (where the money is)."
   color: "Gain green for the bot's line and up bars, loss pink for drawdown and down bars, info teal for a second series."
+  hover: "The book chart has one point per trading day. Hovering a day shows a guide, a dot, the running total and what that day added. Notes flip to the left past the middle."
   open_bets: "Open bets are never drawn like closed ones: a dashed tail on a line, a hatched bar for a day still in progress. Green or pink by their sign at current prices."
 a11y:
   name: role="img" and an aria-label on every chart.

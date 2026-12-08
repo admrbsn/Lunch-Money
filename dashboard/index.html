@@ -62,7 +62,7 @@
 <div role="img" aria-label="{{stripLabel}}" style="display: flex; align-items: stretch; gap: 4px; height: 56px">
 <sc-for list="{{strip}}" as="d" hint-placeholder-count="10">
 <div title="{{d.tip}}" style="flex: 1 1 0; display: flex; flex-direction: column">
-<div style="flex: 1 1 0; display: flex; align-items: flex-end; border-bottom: 1px solid var(--line-strong)"><div style="width: 100%; display: flex; flex-direction: column; border-radius: 2px 2px 0 0; overflow: hidden"><div style="height: {{d.upOpenH}}; background: {{d.upOpenBg}}"></div><div style="height: {{d.upH}}; background: {{d.upBg}}"></div></div></div>
+<div style="flex: 1 1 0; display: flex; align-items: flex-end; border-bottom: {{d.base}}"><div style="width: 100%; display: flex; flex-direction: column; border-radius: 2px 2px 0 0; overflow: hidden"><div style="height: {{d.upOpenH}}; background: {{d.upOpenBg}}"></div><div style="height: {{d.upH}}; background: {{d.upBg}}"></div></div></div>
 <div style="flex: 1 1 0"><div style="width: 100%; display: flex; flex-direction: column; border-radius: 0 0 2px 2px; overflow: hidden"><div style="height: {{d.downH}}; background: {{d.downBg}}"></div><div style="height: {{d.downOpenH}}; background: {{d.downOpenBg}}"></div></div></div>
 </div>
 </sc-for>
@@ -73,7 +73,8 @@
 <div class="lm-card lm-span-2">
 <div class="lm-label">Account</div>
 <div class="lm-stat">{{bookWhole}}<span style="color: var(--text-dim)">.{{bookCents}}</span></div>
-<div style="font-size: 14px; color: var(--text-body)"><span style="font-family: var(--font-mono); color: {{sinceColor}}">{{sinceStart}}</span> since start. {{bookNote}}</div>
+<div style="font-size: 14px; color: var(--text-body)"><span style="font-family: var(--font-mono); color: {{sinceColor}}">{{sinceStart}}</span> since start, closed bets only. {{bookNote}}</div>
+<div style="display: {{bookOpenShow}}; font-size: 14px; color: var(--text-body); padding-top: 10px; border-top: 1px solid var(--line-row)">Counting open bets: <span style="font-family: var(--font-mono); color: var(--text)">{{bookOpen}}</span>, <span style="font-family: var(--font-mono); color: {{bookOpenColor}}">{{bookOpenSince}}</span> since start. That's the number Alpaca shows.</div>
 </div>
 <div class="lm-card lm-span-2">
 <div style="display: flex; justify-content: space-between; align-items: center"><span class="lm-label">{{rampLabel}}</span><span style="font-family: var(--font-mono); font-size: 12px; color: {{up}}">{{rampCount}}</span></div>
@@ -96,15 +97,15 @@
 <div style="position: relative; flex: 1 1 170px; min-height: 170px">
 <svg viewBox="0 0 1200 240" preserveAspectRatio="none" role="img" aria-label="Sample chart: the bot's line ends above the buy and hold line" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block">
 <defs><linearGradient id="lmfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{up}}" stop-opacity="0.28"></stop><stop offset="1" stop-color="{{up}}" stop-opacity="0"></stop></linearGradient></defs>
-<line x1="0" y1="60" x2="1200" y2="60" stroke="var(--surface-raised)" stroke-width="1"></line>
-<line x1="0" y1="120" x2="1200" y2="120" stroke="var(--surface-raised)" stroke-width="1"></line>
-<line x1="0" y1="180" x2="1200" y2="180" stroke="var(--surface-raised)" stroke-width="1"></line>
 <line x1="{{eqMarkX}}" y1="0" x2="{{eqMarkX}}" y2="240" stroke="var(--line-strong)" stroke-width="1" stroke-dasharray="4 5"></line>
 <polygon fill="url(#lmfill)" points="{{eqArea}}"></polygon>
 <polyline fill="none" stroke="var(--color-info)" stroke-width="2" stroke-dasharray="6 6" points="{{holdLine}}"></polyline>
 <polyline fill="none" stroke="{{up}}" stroke-width="3" stroke-linejoin="round" points="{{eqLine}}"></polyline>
 <polyline fill="none" stroke="{{openColor}}" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round" points="{{openLine}}"></polyline>
 </svg>
+<sc-for list="{{eqGrid}}" as="g" hint-placeholder-count="4">
+<div style="position: absolute; left: 0; right: 0; top: {{g.top}}; border-top: 1px {{g.style}} {{g.color}}; pointer-events: none"><span style="position: absolute; left: 0; bottom: 3px; font-family: var(--font-mono); font-size: 10px; color: {{g.text}}">{{g.label}}</span></div>
+</sc-for>
 <sc-for list="{{eqCols}}" as="c" hint-placeholder-count="6">
 <div class="lm-chart-hover" style="left: {{c.left}}; width: {{c.width}}">
 <div class="lm-chart-hover__line" style="left: {{c.at}}"></div>
@@ -121,13 +122,15 @@
 </div>
 <div style="display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line-row)">
 <div style="display: flex; justify-content: space-between"><span class="lm-label">Drop from peak</span><span style="font-family: var(--font-mono); font-size: 11px; color: {{down}}">{{ddWorst}}</span></div>
-<svg viewBox="0 0 1200 44" preserveAspectRatio="none" role="img" aria-label="Sample chart: drop from the account's peak over the month" style="width: 100%; height: 28px; display: block"><polygon fill="{{down}}" fill-opacity="0.3" stroke="{{down}}" stroke-width="2" points="{{ddArea}}"></polygon></svg>
+<div style="display: {{ddEmptyShow}}; font-size: 13px; color: var(--text-muted)">No drop from peak yet: the total has only gone up.</div>
+<svg viewBox="0 0 1200 44" preserveAspectRatio="none" role="img" aria-label="Sample chart: drop from the account's peak over the month" style="display: {{ddShow}}; width: 100%; height: 28px"><polygon fill="{{down}}" fill-opacity="0.3" stroke="{{down}}" stroke-width="2" points="{{ddArea}}"></polygon></svg>
 </div>
 </div>
 
 <div class="lm-card lm-span-2">
 <div class="lm-label">Win rate</div>
-<div style="display: flex; align-items: baseline; gap: 10px"><span class="lm-stat">{{winRate}}{{winUnit}}</span><span style="font-size: 14px; color: var(--text-body)">{{winOf}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="lm-stat" style="color: {{winColor}}">{{winRate}}{{winUnit}}</span><span style="font-size: 14px; color: var(--text-body)">{{winOf}}</span></div>
+<div style="display: {{winNoteShow}}; font-size: 13px; color: var(--text-muted)">{{winNote}}</div>
 <div role="img" aria-label="{{weeksLabel}}" style="display: flex; align-items: flex-end; gap: 10px; height: 92px">
 <sc-for list="{{weeks}}" as="w" hint-placeholder-count="4">
 <div title="{{w.tip}}" style="flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: flex-end; height: 100%">
@@ -173,7 +176,7 @@
 </div>
 <div style="overflow-x: auto">
 <table>
-<thead><tr><th>Symbol</th><th>Side</th><th>Rule</th><th>Size</th><th>Stop</th><th>Target</th><th>{{dayHead}}</th><th style="text-align: right">P/L</th><th style="padding-right: 0"></th></tr></thead>
+<thead><tr><th>Symbol</th><th>Side</th><th>Rule</th><th>Size</th><th style="display: {{stopHead}}">Stop</th><th style="display: {{stopHead}}">Target</th><th style="display: {{progHead}}">Stop to target</th><th>{{dayHead}}</th><th style="text-align: right">P/L</th><th style="padding-right: 0"></th></tr></thead>
 <tbody>
 <sc-for list="{{bets}}" as="b" hint-placeholder-count="3">
 <tr>
@@ -181,8 +184,9 @@
 <td><span style="font-family: var(--font-mono); font-size: 10.5px; padding: 4px 8px; border-radius: 6px; border: 1px solid {{b.sideColor}}; color: {{b.sideColor}}">{{b.side}}</span></td>
 <td style="color: var(--text-body)">{{b.rule}}</td>
 <td style="font-family: var(--font-mono)">{{b.size}}</td>
-<td style="font-family: var(--font-mono)">{{b.stop}}</td>
-<td style="font-family: var(--font-mono)">{{b.target}}</td>
+<td style="display: {{stopHead}}; font-family: var(--font-mono)">{{b.stop}}</td>
+<td style="display: {{stopHead}}; font-family: var(--font-mono)">{{b.target}}</td>
+<td title="{{b.progTip}}" style="display: {{b.progShow}}; min-width: 170px"><div style="position: relative; height: 14px"><div style="position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: {{b.progTrack}}"></div><div style="position: absolute; left: {{b.progEntry}}; top: 2px; width: 1px; height: 10px; background: var(--text-muted)"></div><div style="position: absolute; left: {{b.progAt}}; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: {{b.progColor}}"></div></div><div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10px; color: var(--text-muted)"><span>{{b.stop}}</span><span>{{b.progEnd}}</span></div></td>
 
 <td style="font-family: var(--font-mono); color: var(--text-body)">{{b.day}}</td>
 <td style="font-family: var(--font-mono); text-align: right; color: {{b.plColor}}">{{b.pl}}</td>
@@ -269,7 +273,7 @@
 <div role="img" aria-label="Sample chart: profit or loss for each of the last 20 trading days, 13 up and 7 down" style="display: flex; align-items: stretch; gap: 6px; height: 150px">
 <sc-for list="{{days}}" as="d" hint-placeholder-count="20">
 <div title="{{d.tip}}" style="flex: 1 1 0; display: flex; flex-direction: column">
-<div style="flex: 1 1 0; display: flex; align-items: flex-end; border-bottom: 1px solid var(--line-strong)"><div style="width: 100%; display: flex; flex-direction: column; border-radius: 4px 4px 0 0; overflow: hidden"><div style="height: {{d.upOpenH}}; background: {{d.upOpenBg}}"></div><div style="height: {{d.upH}}; background: {{d.upBg}}"></div></div></div>
+<div style="flex: 1 1 0; display: flex; align-items: flex-end; border-bottom: {{d.base}}"><div style="width: 100%; display: flex; flex-direction: column; border-radius: 4px 4px 0 0; overflow: hidden"><div style="height: {{d.upOpenH}}; background: {{d.upOpenBg}}"></div><div style="height: {{d.upH}}; background: {{d.upBg}}"></div></div></div>
 <div style="flex: 1 1 0"><div style="width: 100%; display: flex; flex-direction: column; border-radius: 0 0 4px 4px; overflow: hidden"><div style="height: {{d.downH}}; background: {{d.downBg}}"></div><div style="height: {{d.downOpenH}}; background: {{d.downOpenBg}}"></div></div></div>
 </div>
 </sc-for>
@@ -502,7 +506,7 @@ const closed = [
 { etf: 'JETS', name: 'Airlines', side: 'LONG', rule: 'Driver lag', size: '$99.90', stop: '-3.5%', target: '+4%', day: 'Hit target', pl: '+$4.00' }
 ];
 const tab = state.tab;
-const bets = (tab === 'open' ? open : closed).map((b) => ({ ...b, sideColor: b.side === 'LONG' ? up : down, plColor: pl(b.pl), sellShow: 'none' }));
+const bets = (tab === 'open' ? open : closed).map((b) => ({ ...b, sideColor: b.side === 'LONG' ? up : down, plColor: pl(b.pl), sellShow: 'none', progShow: 'none' }));
 const tabs = [['open', 'Open (2)'], ['closed', 'Closed (19)']].map(([id, label]) => ({ label, on: tab === id ? 'true' : 'false', bg: tab === id ? 'var(--line-card)' : 'transparent', fg: tab === id ? 'var(--text)' : quiet, shadow: tab === id ? 'inset 0 1px 0 rgba(255,255,255,0.1)' : 'none', pick: () => setState({ tab: id }) }));
 const verdictLook = { OK: { bg: up, fg: 'var(--text-on-accent)' }, REDUCE: { bg: 'var(--color-warn)', fg: 'var(--text-on-accent)' }, 'STAND ASIDE': { bg: down, fg: 'var(--text-on-accent)' } };
 const brief = [
@@ -519,8 +523,8 @@ const rules = [
 { name: 'Claude side bets', trades: 0, wins: '0 of 0', side: 'Either', net: '$0.00', status: 'WAITING' }
 ].map((r) => ({ ...r, w: (r.trades / 20 * 100) + '%', netColor: r.net === '$0.00' ? quiet : pl(r.net), barColor: r.net.startsWith('-') ? down : up, statusColor: r.status === 'ON' ? up : quiet }));
 const dayVals = [2.1, -3.4, 4.8, 1.2, -7.2, 3.3, 5.6, -1.8, 8.9, 2.4, -4.1, 0.9, 3.7, -2.6, 6.2, 1.5, -5.3, 4.4, -0.8, 6.4];
-const days = dayVals.map((v) => ({ upH: (v > 0 ? Math.round(v / 8.9 * 70) : 0) + 'px', downH: (v < 0 ? Math.round(-v / 8.9 * 70) : 0) + 'px', upBg: 'var(--color-gain)', downBg: 'var(--color-loss)', upOpenH: '0px', downOpenH: '0px', upOpenBg: 'none', downOpenBg: 'none', tip: '' }));
-const strip = dayVals.slice(-10).map((v) => ({ upH: (v > 0 ? Math.round(v / 8.9 * 18) : 0) + 'px', downH: (v < 0 ? Math.round(-v / 8.9 * 18) : 0) + 'px', upBg: 'var(--color-gain)', downBg: 'var(--color-loss)', upOpenH: '0px', downOpenH: '0px', upOpenBg: 'none', downOpenBg: 'none', tip: '' }));
+const days = dayVals.map((v) => ({ upH: (v > 0 ? Math.round(v / 8.9 * 70) : 0) + 'px', downH: (v < 0 ? Math.round(-v / 8.9 * 70) : 0) + 'px', upBg: 'var(--color-gain)', downBg: 'var(--color-loss)', upOpenH: '0px', downOpenH: '0px', upOpenBg: 'none', downOpenBg: 'none', base: '1px solid var(--line-strong)', tip: '' }));
+const strip = dayVals.slice(-10).map((v) => ({ upH: (v > 0 ? Math.round(v / 8.9 * 18) : 0) + 'px', downH: (v < 0 ? Math.round(-v / 8.9 * 18) : 0) + 'px', upBg: 'var(--color-gain)', downBg: 'var(--color-loss)', upOpenH: '0px', downOpenH: '0px', upOpenBg: 'none', downOpenBg: 'none', base: '1px solid var(--line-strong)', tip: '' }));
 const etfs = [['JETS', 9.4], ['XLE', 6.2], ['ITB', 5.3], ['KRE', 3.1], ['XRT', 1.2], ['XOP', -2.1]].map(([etf, v]) => ({ etf, w: Math.round(Math.abs(v) / 9.4 * 100) + '%', color: v < 0 ? down : up, net: (v < 0 ? '-$' : '+$') + Math.abs(v).toFixed(2) }));
 const weeks = [['WK 1', 2], ['WK 2', 3], ['WK 3', 3], ['WK 4', 4]].map(([label, n]) => ({ label, count: String(n), tip: '', h: (n * 13) + 'px', bg: 'var(--color-gain)', openH: '0px', openBg: 'none' }));
 const paused = state.paused;
@@ -544,6 +548,7 @@ eqArea: '0,180 80,176 160,164 240,170 320,150 400,156 480,134 560,142 640,116 72
 holdLine: '0,180 80,170 160,192 240,200 320,182 400,166 480,188 560,194 640,170 720,154 800,174 880,164 960,146 1040,160 1120,140 1200,144',
 eqCols: [], eqAxis: ['NOV 2', 'NOV 9', 'NOV 16', 'NOV 23', 'NOV 30'].map((text, i) => ({ text, left: (i * 25) + '%', shift: i === 0 ? 'none' : i === 4 ? 'translateX(-100%)' : 'translateX(-50%)' })),
 ddWorst: 'WORST -$11.40', ddArea: '0,0 80,5 160,0 240,12 320,0 400,9 480,0 560,16 640,0 720,10 800,0 880,14 960,0 1040,20 1120,0 1200,0',
+winColor: 'var(--text)', winNote: '', winNoteShow: 'none', bookOpenShow: 'none', bookOpen: '', bookOpenSince: '', bookOpenColor: 'var(--color-gain)', ddEmptyShow: 'none', ddShow: 'block', eqGrid: [],
 winRate: '63', winUnit: '%', winOf: '12 of 19 bets',
 donutLong: '13.6 325.7', donutShort: '13.4 325.9', donutShortOff: '-15.6', cashPct: '92%', cashAmt: '$2,324.50', longAmt: '$99.80', shortAmt: '$98.80',
 killAt: '$2,223.10', floorLabel: 'Shorting floor', floorAmt: '$2,100.00',
@@ -551,7 +556,7 @@ briefTitle: "This morning's brief", logToolsShow: 'none', logFilters: [], logFil
 claudeChartShow: 'block', claudeL1: 'With Claude', claudeL2: 'Rules alone', claudeL3: 'Token cost', withClaude: '+$23.10', rulesAlone: '+$19.40', tokenCost: '$1.12',
 claudeLineA: '0,64 70,61 140,52 210,54 280,42 350,38 420,30 490,26 560,18', claudeLineB: '0,64 70,60 140,54 210,57 280,46 350,44 420,36 490,34 560,28',
 claudeNote: 'Net effect +$2.58 after cost. Too early to call: 19 trades.', exitNote: 'Average loss -$4.67 against a $4 risk per bet.', driversNote: '',
-dayHead: tab === 'open' ? 'Day' : 'Exit',
+dayHead: tab === 'open' ? 'Day' : 'Exit', progHead: 'none', stopHead: 'table-cell',
 pauseLabel: paused ? 'Resume bot' : 'Pause bot',
 statusLabel: ({ off: 'SWITCHED OFF', kill_switch: 'KILL SWITCH TRIPPED', paused: 'PAUSED', running: 'RUNNING' })[botStatus],
 statusColor: botStatus === 'running' ? up : botStatus === 'off' ? 'var(--color-warn)' : down,
@@ -642,12 +647,19 @@ function liveVals(s, v) {
   var priced = open.filter(function (t) { return openPnl(t) !== null; });
   var withOpen = priced.length ? curve[curve.length - 1] + unrealized : null;
   var closedW = withOpen === null ? 1200 : 1080;
-  var lo = Math.min.apply(null, curve.concat(withOpen === null ? [] : [withOpen])), hi = Math.max.apply(null, curve.concat(withOpen === null ? [] : [withOpen]));
-  var span = hi - lo || 1;
+  // The scale always includes $0, so the line shows plainly whether the total is above or below
+  // where it started, and gridlines sit on round dollar amounts.
+  var lo = Math.min.apply(null, curve.concat(withOpen === null ? [] : [withOpen], [0])), hi = Math.max.apply(null, curve.concat(withOpen === null ? [] : [withOpen], [0]));
+  var step = [25, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000].filter(function (st) { return (hi - lo) / st <= 4; })[0] || 100000;
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  if (hi === lo) hi = lo + step;
+  var span = hi - lo;
   var yOf = function (val) { return Math.round(220 - (val - lo) / span * 200); };
   var xOf = function (i, n, w) { return n < 2 ? 0 : Math.round(i / (n - 1) * w); };
   var xy = function (list, y, w) { w = w || 1200; return list.map(function (val, i) { return xOf(i, list.length, w) + ',' + y(val); }); };
   var eqPts = xy(curve, yOf, closedW);
+  var eqGrid = [];
+  for (var gv = lo; gv <= hi; gv += step) eqGrid.push({ top: (yOf(gv) / 240 * 100).toFixed(2) + '%', label: gv === 0 ? '$0' : (gv < 0 ? '-' : '') + usd(Math.abs(gv)).replace('.00', ''), style: 'solid', color: gv === 0 ? 'var(--line-strong)' : 'var(--surface-raised)', text: gv === 0 ? 'var(--text-body)' : 'var(--text-muted)' });
   var openPts = withOpen === null ? [] : [eqPts[eqPts.length - 1], '1200,' + yOf(withOpen)];
   var peak = 0, worst = 0;
   var dd = curve.map(function (val) { peak = Math.max(peak, val); worst = Math.max(worst, peak - val); return peak - val; });
@@ -674,13 +686,13 @@ function liveVals(s, v) {
     var got = dayPnl[k] || 0, cnt = dayCount[k] || 0;
     addCol(x, xOf(i - 1, n, closedW), nextX, yOf(curve[i]), {
       date: shortDate(k, { weekday: 'short' }) + (k === today ? ', today' : ''),
-      total: 'Total ' + signed(curve[i]) + (rangeDays ? ' this range' : ''), color: curve[i] < 0 ? down : up,
+      total: (rangeDays ? 'Total this range ' : 'Total since start ') + signed(curve[i]), color: curve[i] < 0 ? down : up,
       day: cnt ? 'That day ' + signed(got) + ', ' + cnt + ' closed' : 'No bets closed', dayColor: cnt ? (got < 0 ? down : up) : 'var(--text-muted)',
     });
   });
   if (withOpen !== null) addCol(1200, closedW, 1200 + (1200 - closedW), yOf(withOpen), {
     date: 'Now, with ' + priced.length + ' open ' + (priced.length === 1 ? 'bet' : 'bets'),
-    total: 'Total ' + signed(withOpen) + ' if closed now', color: withOpen < 0 ? down : up,
+    total: (rangeDays ? 'Total this range ' : 'Total since start ') + signed(withOpen) + ', if all closed now', color: withOpen < 0 ? down : up,
     day: 'Open bets ' + signed(unrealized) + ' at current prices', dayColor: unrealized < 0 ? down : up,
   });
 
@@ -707,16 +719,19 @@ function liveVals(s, v) {
   // Today's bar is two pieces: closed bets solid next to the baseline, open bets hatched beyond
   // them (or on the other side, when they point the other way).
   var parts = function (i, keys) { var k = keys[i], c = byDay[k] || 0, o = liveToday && k === today ? unrealized : 0; return [c, o]; };
+  var startedOn = trades.length ? dayOf(trades.map(function (t) { return t.created_at || t.opened_at || t.closed_at || ''; }).filter(Boolean).sort()[0] || today) : today;
   var stackMax = function (keys) { return Math.max.apply(null, keys.map(function (k, i) { var p = parts(i, keys); return Math.max(Math.max(p[0], 0) + Math.max(p[1], 0), -Math.min(p[0], 0) - Math.min(p[1], 0)); })) || 1; };
   var bars = function (list, keys, max, px) {
     var h = function (v) { return (v > 0 ? Math.max(2, Math.round(v / max * px)) : 0) + 'px'; };
     return list.map(function (val, i) {
-      var p = parts(i, keys), c = p[0], o = p[1];
+      var p = parts(i, keys), c = p[0], o = p[1], pre = keys[i] < startedOn;
       var label = new Date(keys[i] + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
       return {
         upH: h(c), downH: h(-c), upOpenH: h(o), downOpenH: h(-o),
         upBg: up, downBg: down, upOpenBg: hatch(up), downOpenBg: hatch(down),
-        tip: label + ': ' + (o ? 'closed ' + signed(c) + ' (solid), open ' + signed(o) + ' (hatched)' : signed(c)),
+        // Days before the first bet get a faint dotted baseline, so they don't read as flat $0 days.
+        base: pre ? '1px dotted var(--line-row)' : '1px solid var(--line-strong)',
+        tip: label + ': ' + (pre ? 'before the bot started trading' : o ? 'closed ' + signed(c) + ' (solid), open ' + signed(o) + ' (hatched)' : signed(c)),
       };
     });
   };
@@ -756,17 +771,41 @@ function liveVals(s, v) {
   };
 
   var statusWord = { pending_entry: 'Opening', open: 'Holding', pending_exit: 'Closing' };
-  var row = function (t) {
+  var rowHead = function (t) {
     var isClosed = t.status === 'closed';
     return { etf: t.symbol, name: '', side: t.side === 'short' ? 'SHORT' : 'LONG', sideColor: t.side === 'short' ? down : up,
       rule: ({ rule_c: 'Dip buy, ETF', rule_c_stocks: 'Dip buy, stock', rule_c_short: 'Rally short', news_bet: 'News bet' })[t.sleeve] || t.sleeve,
       size: usd(t.notional_cents || 0), stop: t.stop_cents ? usd(t.stop_cents) : NA, target: t.target_cents ? usd(t.target_cents) : NA,
+      progShow: isClosed ? 'none' : 'table-cell'
+    };
+  };
+  // Where an open bet sits between its stop (left) and its target (right). Dip buys have no target
+  // (they sell on a bounce or run out of time), so their right end is as far above entry as the
+  // stop is below it, and it says so.
+  var progress = function (t) {
+    var q = quotes[t.symbol], e = t.entry_cents, st = t.stop_cents;
+    if (!q || !e || !st || t.status === 'pending_entry') return { progShow: 'table-cell', progTrack: 'var(--surface-raised)', progEntry: '50%', progAt: '50%', progColor: 'transparent', progEnd: 'NO PRICE YET', progTip: 'Waiting for a price' };
+    var sign = t.side === 'short' ? -1 : 1, now = q * 100;
+    var tg = t.target_cents || e + (e - st);
+    var f = function (v) { return Math.max(0, Math.min(1, (v - st) * sign / ((tg - st) * sign || 1))); };
+    var gain = (now - e) * sign;
+    return {
+      progShow: 'table-cell', progTrack: t.target_cents ? 'var(--line-strong)' : 'linear-gradient(90deg, var(--line-strong) 50%, var(--surface-raised) 50%)',
+      progEntry: (f(e) * 100).toFixed(1) + '%', progAt: (f(now) * 100).toFixed(1) + '%', progColor: gain < 0 ? down : up,
+      progEnd: t.target_cents ? usd(t.target_cents) : 'NO TARGET',
+      progTip: 'Stop ' + usd(st) + ', bought at ' + usd(e) + ', now ' + usd(Math.round(now)) + (t.target_cents ? ', target ' + usd(t.target_cents) : '. No target: sells on a bounce or when time runs out'),
+    };
+  };
+  var rowTail = function (t) {
+    var isClosed = t.status === 'closed';
+    return {
       day: isClosed ? (why[t.exit_reason] || t.exit_reason || 'Closed') : statusWord[t.status] || t.status,
       pl: isClosed ? signed(t.pnl_cents || 0) : openPnl(t) === null ? NA : signed(openPnl(t)),
       plColor: isClosed ? ((t.pnl_cents || 0) < 0 ? down : up) : openPnl(t) === null ? quiet : openPnl(t) < 0 ? down : up,
       sellShow: t.status === 'open' && !t.close_requested ? 'inline-block' : 'none', sellLabel: state.confirmSell === t.id ? 'Confirm sell' : 'Sell',
       sellClass: state.confirmSell === t.id ? 'lm-btn--danger-quiet' : '', sell: function () { sell(t.id); } };
   };
+  var row = function (t) { return Object.assign(rowHead(t), rowTail(t), t.status === 'closed' ? {} : progress(t)); };
   var tab = state.tab;
   var shown = (tab === 'open' ? open : closed.slice().reverse()).map(row);
   var tabs = [['open', 'Open (' + open.length + ')'], ['closed', 'Closed (' + closed.length + ')']].map(function (x) {
@@ -814,7 +853,7 @@ function liveVals(s, v) {
   return {
     todayColor: todayPnl + unrealized < 0 ? down : up, todayWhole: todayStr[0], todayCents: todayStr[1],
     openChip: open.length + ' OPEN',
-    todayLine: open.length ? 'Closed today ' + signed(todayPnl) + ', open bets ' + signed(unrealized) + ' at current prices.' : 'Bets closed today. Nothing is open.',
+    todayLine: open.length ? 'Closed today ' + signed(todayPnl) + '. Open bets ' + signed(unrealized) + ' since they were bought, at current prices.' : 'Closed today ' + signed(todayPnl) + '. Nothing is open.',
     bookWhole: bookStr[0], bookCents: bookStr[1], sinceColor: realized < 0 ? down : up, sinceStart: signed(realized),
     bookNote: (s.mode === 'live' ? 'Real money.' : 'Paper money.') + ' ' + closed.length + ' closed ' + (closed.length === 1 ? 'bet.' : 'bets.'),
     rampLabel: s.mode === 'live' ? 'Ramp stage ' + s.rampStage + ' of 3' : 'Paper phase', rampCount: closed.length + ' / ' + GOAL,
@@ -825,13 +864,16 @@ function liveVals(s, v) {
     eqLine: eqPts.join(' '), eqArea: eqPts.join(' ') + ' ' + closedW + ',240 0,240',
     openShow: priced.length ? 'block' : 'none', openLine: openPts.join(' '), openColor: unrealized < 0 ? down : up,
     eqTipShow: 'none',
-    eqLegend: charted.length ? 'Closed bets ' + signed(chartNet) + (state.range === 'ALL' ? '' : ', last ' + state.range) : 'No closed bets in this range',
-    openLegend: 'With ' + priced.length + ' open ' + (priced.length === 1 ? 'bet ' : 'bets ') + (withOpen === null ? '' : signed(withOpen)) + ' (' + signed(unrealized) + ' at current prices)',
+    eqLegend: charted.length ? 'Closed bets ' + signed(chartNet) + (state.range === 'ALL' ? ' since start' : ', last ' + state.range) : 'No closed bets in this range',
+    openLegend: 'With ' + priced.length + ' open ' + (priced.length === 1 ? 'bet ' : 'bets ') + (withOpen === null ? '' : signed(withOpen)) + ' (' + signed(unrealized) + ' of it open)',
     eqTipColor: chartNet < 0 ? down : up, eqTip: charted.length ? signed(chartNet) : 'No closed bets in this range', eqTipDate: charted.length ? (priced.length ? 'closed' : state.range === 'ALL' ? 'so far' : 'last ' + state.range) : '',
-    eqCols: eqCols, eqAxis: eqAxis,
-    ddWorst: 'WORST ' + (worst ? signed(-worst) : '$0.00'), ddArea: ddPts.join(' '),
+    eqCols: eqCols, eqAxis: eqAxis, eqGrid: eqGrid,
+    ddWorst: worst ? 'WORST ' + signed(-worst) : '', ddArea: ddPts.join(' '), ddShow: worst ? 'block' : 'none', ddEmptyShow: worst ? 'none' : 'block',
     winRate: closed.length ? String(Math.round(wins.length / closed.length * 100)) : NA, winUnit: closed.length ? '%' : '',
-    winOf: closed.length ? wins.length + ' of ' + closed.length + ' bets' : 'No closed bets yet',
+    winOf: closed.length ? wins.length + ' of ' + closed.length + ' closed bets' : 'No closed bets yet',
+    winColor: closed.length >= 20 ? 'var(--text)' : 'var(--text-dim)',
+    winNote: closed.length && closed.length < 20 ? 'Too few bets to judge. It means something at 20 (' + (20 - closed.length) + ' to go).' : '', winNoteShow: closed.length && closed.length < 20 ? 'block' : 'none',
+    bookOpenShow: priced.length ? 'block' : 'none', bookOpen: usd(book + unrealized), bookOpenSince: signed(realized + unrealized), bookOpenColor: realized + unrealized < 0 ? down : up,
     weeks: weekWins.map(function (n, i) {
       var o = i === 3 ? openUp : 0, scale = function (x) { return Math.round(x / weekMax * 52); };
       return {
@@ -846,11 +888,12 @@ function liveVals(s, v) {
     kpis: [
       { label: 'Average win', value: avgWin === null ? NA : signed(avgWin), color: avgWin === null ? quiet : up },
       { label: 'Average loss', value: avgLoss === null ? NA : signed(avgLoss), color: avgLoss === null ? quiet : down },
+      { label: 'Win rate needed to break even', value: avgWin !== null && avgLoss !== null ? Math.round(-avgLoss / (avgWin - avgLoss) * 100) + '%' : NA, color: 'var(--text)' },
       { label: 'Profit factor', value: grossLoss > 0 ? (grossWin / grossLoss).toFixed(1) : NA, color: 'var(--text)' },
       { label: 'Worst drop', value: worst ? signed(-worst) : NA, color: worst ? down : quiet }
     ],
     rules: [ruleCard('rule_c', 'Dip buys: ETFs'), ruleCard('rule_c_stocks', 'Dip buys: stocks'), ruleCard('rule_c_short', 'Rally shorts', set.shorts_on === true ? null : 'SHORTING OFF'), ruleCard('news_bet', 'News bets (Claude)', s.claudeReady ? null : 'NO KEY')],
-    bets: shown, tabs: tabs, dayHead: tab === 'open' ? 'Status' : 'Exit',
+    bets: shown, tabs: tabs, dayHead: tab === 'open' ? 'Status' : 'Exit', progHead: tab === 'open' ? 'table-cell' : 'none', stopHead: tab === 'open' ? 'none' : 'table-cell',
     donutLong: (frac * C).toFixed(1) + ' ' + (C - frac * C).toFixed(1), donutShort: '0 ' + C, donutShortOff: '0',
     cashPct: Math.round((1 - frac) * 100) + '%', cashAmt: usd(book - longOut), longAmt: usd(sum(open, function (t) { return t.side === 'short' ? 0 : t.notional_cents || 0; })), shortAmt: usd(sum(open, function (t) { return t.side === 'short' ? t.notional_cents || 0 : 0; })),
     killAt: usd(Number(set.peak_equity_cents || start) - Number(set.kill_switch_drawdown_cents || 30000)),

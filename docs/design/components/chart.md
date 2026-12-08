@@ -12,6 +12,8 @@ variants:
   kind: "Line with area (book value), drop from peak, daily bars, donut (where the money is)."
   color: "Gain green for the bot's line and up bars, loss pink for drawdown and down bars, info teal for a second series."
   hover: "The book chart has one point per trading day. Hovering a day shows a guide, a dot, the running total and what that day added. Notes flip to the left past the middle."
+  scale: "Money charts always include $0, drawn as a labeled solid line, with gridlines on round dollar amounts, so a small move never looks like a cliff and above or below the start is plain."
+  scope: "Every number says what period it covers: today, since start, or this range."
   open_bets: "Open bets are never drawn like closed ones: a dashed tail on a line, a hatched bar for a day still in progress. Green or pink by their sign at current prices."
 a11y:
   name: role="img" and an aria-label on every chart.

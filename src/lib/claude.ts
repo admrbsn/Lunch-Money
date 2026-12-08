@@ -17,6 +17,11 @@ export interface Packet {
   technicals: string[];
   /** Scheduled events in the next few days: earnings for this stock, big economic releases. */
   calendar: string[];
+  /**
+   * How today's move splits around the 9:30 open: what happened overnight and before the bell,
+   * and what has happened since. Missing when today's opening price isn't known.
+   */
+  beforeOpen?: string;
 }
 
 export interface CandidateView {
@@ -66,6 +71,7 @@ How to think:
 - Weigh the history. If similar moves in this stock usually reversed, a continuation thesis needs a strong reason.
 - You may cite the chart readings by name ("RSI is oversold", "a breakout above the 20-day high", "a golden cross") when they bear on your view, and say which way the textbook reads them. Treat them as a description of where the price sits, not a forecast: in this project's own backtests, mechanical rules built on signals like these mostly failed. Where a textbook reading and the stock's own history after similar moves disagree, the history wins.
 - A small sample (under about 10 similar days) is weak evidence. Say so.
+- Check beforeOpen when it is there. Since December 2026 the main exchanges trade overnight, so news that broke after yesterday's close may have moved the price before the open. A move that came mostly before the open has had hours for the market to digest it: ask what is left to catch.
 - Earnings or a major economic release inside the holding period is a coin flip you did not choose. Avoid it or shorten the hold.
 - Use the backdrop to tell a stock moving on its own from one moving with the whole market. The rate, VIX, oil, dollar and credit readings are end-of-day and dated: they are context, not today's news.
 - A filing line tells you that something was filed and what kind, not what it says. Do not guess its contents.

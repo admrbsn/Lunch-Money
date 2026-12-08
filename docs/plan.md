@@ -89,6 +89,7 @@ Real money needs two config changes that have not been made: `MODE="live"` and `
 | Calendar | Finnhub (earnings), FRED (economic releases), the Fed's published meeting dates (`config/fomc.json`, updated by hand each year) | Free |
 | Market backdrop | FRED end-of-day readings (10-year and 2-year yields, VIX, crude, the dollar, junk bond spread), plus SPY, QQQ and IWM today from Alpaca | Free |
 | Second news source and SEC filings | Finnhub, asked only for the day's candidates. Filings show the form and date, not the contents | Free |
+| Move before the open | Each candidate's move split at the 9:30 open, from Alpaca's snapshot: how much came overnight and pre-market (the main exchanges trade overnight since Dec 6, 2026) and how much since. Uses the IEX opening price, close to but not exactly the official open | Free |
 | Code and deploys | GitHub `admrbsn/Lunch-Money`, Cloudflare Workers Builds | Free |
 
 ## What the backtests said

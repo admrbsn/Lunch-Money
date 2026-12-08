@@ -56,6 +56,26 @@ export interface Candidate {
   symbol: string;
   price: number;
   why: string;
+  /** Today's opening price, when known. */
+  open?: number;
+  prevClose?: number;
+}
+
+/**
+ * Splits today's move around the open, for Claude: "Opened +3.1% from yesterday's close
+ * (overnight and pre-market trading). +0.9% since the open."
+ */
+/** Today's opening price from a snapshot. Before the open the snapshot still holds yesterday's bar, so that one doesn't count. */
+export function todayOpen(p: { open?: number; openAt?: number }, today: string): number | undefined {
+  return p.open && p.openAt && eastern(p.openAt + 12 * 3_600_000).date === today ? p.open : undefined;
+}
+
+export function beforeOpenLine(prevClose: number | undefined, open: number | undefined, price: number): string | undefined {
+  if (!(prevClose && prevClose > 0) || !(open && open > 0) || !(price > 0)) return undefined;
+  const sign = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
+  const gap = open / prevClose - 1, since = price / open - 1, total = price / prevClose - 1;
+  const share = Math.abs(total) >= 0.005 && Math.sign(gap) === Math.sign(total) ? ` About ${Math.min(100, Math.round((gap / total) * 100))}% of today's move came before the open.` : "";
+  return `Opened ${sign(gap)} from yesterday's close (overnight and pre-market trading). ${sign(since)} since the open.${share}`;
 }
 
 export interface CallState {
@@ -138,10 +158,11 @@ async function pick(c: CallCtx, today: string): Promise<void> {
     const moving = Math.abs(move) >= NEWS_BET.minMovePct;
     if (!n && !moving) continue;
     const why = [n?.why, `${pct(move)} today`].filter(Boolean).join("; ");
-    ranked.push({ symbol, price: p.price, why, score: (n?.score ?? 0) + Math.min(3, Math.abs(move) / NEWS_BET.minMovePct) });
+    const open = todayOpen(p, today);
+    ranked.push({ symbol, price: p.price, why, open, prevClose: p.prevClose, score: (n?.score ?? 0) + Math.min(3, Math.abs(move) / NEWS_BET.minMovePct) });
   }
   ranked.sort((a, b) => b.score - a.score);
-  const candidates = ranked.slice(0, NEWS_BET.maxCandidates).map(({ symbol, price, why }) => ({ symbol, price, why }));
+  const candidates = ranked.slice(0, NEWS_BET.maxCandidates).map(({ symbol, price, why, open, prevClose }) => ({ symbol, price, why, open, prevClose }));
   if (candidates.length === 0) return finish(c, today, "Nothing on the watchlist is in the news or moving 2% or more.");
 
   const market = await marketLines(c);
@@ -243,7 +264,8 @@ export async function buildPacket(c: CallCtx, cand: Candidate, today: string): P
       }
     }
 
-    return { symbol: cand.symbol, price: cand.price, why: cand.why, headlines, filings, history, technicals: buildTechnicals(bars, cand.price), calendar };
+    const beforeOpen = beforeOpenLine(cand.prevClose, cand.open, cand.price);
+    return { symbol: cand.symbol, price: cand.price, why: cand.why, headlines, filings, history, technicals: buildTechnicals(bars, cand.price), calendar, ...(beforeOpen ? { beforeOpen } : {}) };
   }
 }
 

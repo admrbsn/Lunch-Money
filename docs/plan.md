@@ -35,6 +35,10 @@ The one rule out of twelve that passed its backtest.
 - **Sell when:** it closes back above its 5-day average (sell next morning), or it falls 8% from the fill, or 10 trading days pass.
 - **Edge:** thin. About +0.25% a trade in the held-back test, and about half of that from one ETF (SMH). Expect roughly two trades a week.
 
+### 1b. Candle buys: an experiment
+
+Added Dec 9, 2026, on paper and before its backtest, by Adam's call. A hammer or bullish engulfing candle after a pullback, stock and market in uptrends, with rule C's exits. Its own sleeve and switch, so its score never mixes with the dip rule's. The version 5 backtest (each pattern alone, the live rule, and hammers as a filter on rule C dips) is ready to run locally. Paper only, like every untested rule.
+
 ### 2. News bets: Claude's daily call
 
 Each market day, starting 15 minutes after the open:

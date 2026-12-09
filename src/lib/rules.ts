@@ -262,4 +262,93 @@ export const STOCK_RULES = {
 } as const;
 
 /** Sleeves whose positions are closed by rule C's "back over the 5-day average" exit. */
-export const MECHANICAL_SLEEVES: readonly string[] = [RULE_C_LIVE.sleeve, STOCK_RULES.longSleeve, STOCK_RULES.shortSleeve];
+export const MECHANICAL_SLEEVES: readonly string[] = [RULE_C_LIVE.sleeve, STOCK_RULES.longSleeve, STOCK_RULES.shortSleeve, "candles"];
+
+// ---------------------------------------------------------------------------------------------
+// Version 5, written on Dec 9, 2026, before running it. Question: do the two best-known bullish
+// candlestick patterns predict anything, alone or as a filter on rule C's dips? Live on paper from
+// the same day by Adam's call, before the backtest was run: its paper results are the test.
+// Universe: the 20 rule C ETFs and the 151 watched stocks, as the live scan sees them.
+// Four results are judged, so the bar rises from a t-stat of 2.5 to 2.7.
+//
+// Definitions (o, h, l, c are the day's open, high, low, close; range = h - l; body = |c - o|):
+//   - Pullback before the candle: the day before it closed below the close 5 trading days earlier.
+//   - Hammer: a small body at the top of the day's range with a long lower wick. Body at most 35% of
+//     the range, lower wick at least twice the body and at least half the range, upper wick at most
+//     10% of the range. Sellers pushed it down and buyers pushed it back.
+//   - Bullish engulfing: a red day, then a green day whose body covers the red one (opens at or
+//     below the red close, closes at or above the red open, and is the bigger body).
+// Every version buys the next open and uses rule C's exits: 8% stop, out once the close is back over
+// its 5-day average, or after 10 days.
+// ---------------------------------------------------------------------------------------------
+
+export const RULES_V5 = {
+  betDollars: 100,
+  pullbackDays: 5,
+  hammerMaxBody: 0.35,
+  hammerMinLowerToBody: 2,
+  hammerMinLower: 0.5,
+  hammerMaxUpper: 0.1,
+  // H1. Hammer after a pullback, nothing else.
+  // H2. Bullish engulfing after a pullback, nothing else.
+  // H3. The live candle rule: either pattern after a pullback, stock above its 200-day average,
+  //     market in an uptrend.
+  // H4. Rule C's dip, taken only when the third down day is also a hammer. Compared against rule C
+  //     on the same symbols, which is shown for reference and not judged.
+  minTStat: 2.7,
+} as const;
+
+export const CANDLE_RULES = {
+  sleeve: "candles",
+  symbols: [...RULE_C_LIVE.symbols, ...WATCHED] as readonly string[],
+} as const;
+
+/** The day before bar `i` closed below the close `pullbackDays` earlier. */
+export function pulledBack(bars: Bar[], i: number): boolean {
+  const k = i - 1 - RULES_V5.pullbackDays;
+  return k >= 0 && bars[i - 1].c < bars[k].c;
+}
+
+/** Bar `i` is a hammer: small body on top, long lower wick, little or no upper wick. */
+export function isHammer(b: Bar): boolean {
+  const range = b.h - b.l;
+  if (!(range > 0)) return false;
+  const body = Math.abs(b.c - b.o);
+  const lower = Math.min(b.o, b.c) - b.l;
+  const upper = b.h - Math.max(b.o, b.c);
+  return body <= RULES_V5.hammerMaxBody * range && lower >= RULES_V5.hammerMinLowerToBody * body && lower >= RULES_V5.hammerMinLower * range && upper <= RULES_V5.hammerMaxUpper * range;
+}
+
+/** Bar `i` is a green day whose body swallows the red body of the day before. */
+export function isBullishEngulfing(bars: Bar[], i: number): boolean {
+  if (i < 1) return false;
+  const a = bars[i - 1], b = bars[i];
+  return a.c < a.o && b.c > b.o && b.o <= a.c && b.c >= a.o && b.c - b.o > a.o - a.c;
+}
+
+/** H1. Hammer after a pullback. */
+export function hammerSignal(bars: Bar[], i: number): Side | null {
+  return pulledBack(bars, i) && isHammer(bars[i]) ? "long" : null;
+}
+
+/** H2. Bullish engulfing after a pullback. */
+export function engulfingSignal(bars: Bar[], i: number): Side | null {
+  return pulledBack(bars, i) && isBullishEngulfing(bars, i) ? "long" : null;
+}
+
+/** Which pattern bar `i` shows, if either: the hammer is checked first. */
+export function candleKind(bars: Bar[], i: number): "hammer" | "engulfing" | null {
+  return hammerSignal(bars, i) ? "hammer" : engulfingSignal(bars, i) ? "engulfing" : null;
+}
+
+/** H3. The live candle rule: either pattern after a pullback, stock in an uptrend, market in an uptrend. */
+export function candleSignal(bars: Bar[], i: number, marketUp: Set<string>): Side | null {
+  const trend = sma(bars, i, RULE_PARAMS.trendDays);
+  if (trend === null || !(bars[i].c > trend) || !marketUp.has(bars[i].t)) return null;
+  return candleKind(bars, i) ? "long" : null;
+}
+
+/** H4. Rule C's dip, only when the signal day is also a hammer. */
+export function hammerDipSignal(bars: Bar[], i: number, marketUp: Set<string>): Side | null {
+  return filteredPullbackSignal(bars, i, marketUp) && isHammer(bars[i]) ? "long" : null;
+}

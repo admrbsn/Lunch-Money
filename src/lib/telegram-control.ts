@@ -117,7 +117,7 @@ async function status(c: ControlCtx): Promise<Reply> {
   return { text: lines.join("\n"), buttons: s.kill_switch_tripped === true ? [[{ text: "Reset kill switch", data: "reset_kill" }], row] : [row] };
 }
 
-const SLEEVE_WORDS: Record<string, string> = { rule_c: "dip rule, ETF", rule_c_stocks: "dip rule, stock", rule_c_short: "rally rule, short", news_bet: "Claude's news bet" };
+const SLEEVE_WORDS: Record<string, string> = { rule_c: "dip rule, ETF", rule_c_stocks: "dip rule, stock", rule_c_short: "rally rule, short", candles: "candle rule", news_bet: "Claude's news bet" };
 
 async function positions(c: ControlCtx): Promise<Reply> {
   const { results } = await c.db

@@ -19,13 +19,14 @@ export const EDITABLE: Record<string, Range | Flag> = {
   approve_news_bets: { kind: "flag", label: "News bets wait for approval" },
   rule_c_on: { kind: "flag", label: "Dip buys: ETFs" },
   stock_dips_on: { kind: "flag", label: "Dip buys: stocks" },
+  candles_on: { kind: "flag", label: "Candle buys" },
   stock_shorts_on: { kind: "flag", label: "Rally shorts" },
   news_bets_on: { kind: "flag", label: "News bets" },
   shorts_on: { kind: "flag", label: "Shorting" },
 };
 
 /** Sleeve switches live inside one settings value. These two names map onto it. */
-const SLEEVE: Record<string, string> = { rule_c_on: "rule_c", news_bets_on: "news_bet", stock_dips_on: "rule_c_stocks", stock_shorts_on: "rule_c_short" };
+const SLEEVE: Record<string, string> = { rule_c_on: "rule_c", news_bets_on: "news_bet", stock_dips_on: "rule_c_stocks", stock_shorts_on: "rule_c_short", candles_on: "candles" };
 
 export interface ChangeResult {
   applied: string[];

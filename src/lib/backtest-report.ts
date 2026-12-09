@@ -2,7 +2,7 @@
 
 import type { Bar } from "./alpaca";
 import { buyAndHoldPct, capConcurrent, DEFAULT_SIM, simulate, simulateMomentum, stats, verdict, type SimParams, type Trade } from "./backtest";
-import { deepDipSignal, driverLagSignal, eventGapSignal, fadeSignal, filteredPullbackSignal, dipShortSignal, filteredFadeSignal, MORE_ETFS, pullbackSignal, RULE_PARAMS, RULES_V2, RULES_V3, RULES_V4, STOCKS, trendKnownDates, uptrendDates, WATCHED } from "./rules";
+import { CANDLE_RULES, candleSignal, engulfingSignal, hammerDipSignal, hammerSignal, RULES_V5, deepDipSignal, driverLagSignal, eventGapSignal, fadeSignal, filteredPullbackSignal, dipShortSignal, filteredFadeSignal, MORE_ETFS, pullbackSignal, RULE_PARAMS, RULES_V2, RULES_V3, RULES_V4, STOCKS, trendKnownDates, uptrendDates, WATCHED } from "./rules";
 
 export const UNIVERSE = ["JETS", "XLE", "XOP", "ITB", "KRE", "XRT"] as const;
 
@@ -271,6 +271,69 @@ export function buildReportV3(bars: Record<string, Bar[]>, opts: ReportOptions =
   };
 }
 
+/**
+ * The report shared by version 4 and later: each sleeve's held-back results, its best and worst
+ * symbols, each year by itself, and buy-and-hold of the same symbols for comparison.
+ */
+function multiReport(
+  bars: Record<string, Bar[]>, opts: ReportOptions, market: Bar[], universe: readonly string[],
+  runs: Record<string, { label: string; change: string; trades: Trade[]; judged?: boolean }>,
+  head: { version: number; rules: unknown; betDollars: number; minTStat: number; benchmarkNote: string; caveats: string[] },
+) {
+  const axis = market.map((b) => b.t);
+  const first = axis[0] ?? opts.splitDate;
+  const last = axis[axis.length - 1] ?? opts.splitDate;
+  const heldDays = axis.filter((d) => d >= opts.splitDate).length;
+  const heldYears = yearsBetween(opts.splitDate, last);
+  const holds = universe.map((s) => buyAndHoldPct(bars[s] ?? [], opts.splitDate, last)).filter((x): x is number => x !== null);
+  const holdPerYear = holds.length ? round(((1 + holds.reduce((a, b) => a + b, 0) / holds.length / 100) ** (1 / heldYears) - 1) * 100) : null;
+
+  const sleeves: Record<string, unknown> = {};
+  for (const [name, run] of Object.entries(runs)) {
+    const heldBack = run.trades.filter((t) => t.entryDate >= opts.splitDate);
+    const held = stats(heldBack, head.betDollars);
+    // The best and worst five stocks, so one name carrying the result is easy to spot.
+    const per = [...new Set(heldBack.map((t) => t.symbol))].map((sym) => {
+      const st = stats(heldBack.filter((t) => t.symbol === sym), head.betDollars);
+      return [sym, { trades: st.trades, expectancyPct: st.expectancyPct }] as const;
+    }).sort((a, b) => (b[1].expectancyPct ?? 0) - (a[1].expectancyPct ?? 0));
+    const avgOpen = heldDays > 0 ? heldBack.reduce((a, t) => a + t.days, 0) / heldDays : 0;
+    // Each year by itself: a rule that only worked in one year is not a rule.
+    const byYear: Record<string, { trades: number; expectancyPct: number | null }> = {};
+    for (const y of [...new Set(heldBack.map((t) => t.entryDate.slice(0, 4)))].sort()) {
+      const st = stats(heldBack.filter((t) => t.entryDate.startsWith(y)), head.betDollars);
+      byYear[y] = { trades: st.trades, expectancyPct: st.expectancyPct };
+    }
+    sleeves[name] = {
+      label: run.label,
+      change: run.change,
+      betDollars: head.betDollars,
+      verdict: run.judged === false ? "info" : verdict(held, head.minTStat),
+      inSample: stats(run.trades.filter((t) => t.entryDate < opts.splitDate), head.betDollars),
+      heldBack: held,
+      heldBackBySymbol: Object.fromEntries([...per.slice(0, 5), ...per.slice(-5)]),
+      heldBackByYear: byYear,
+      heldBackDollarsPerYear: round(held.totalPnlDollars / heldYears),
+      heldBackTradesPerYear: round(held.trades / heldYears, 0),
+      heldBackAvgPositionsOpen: round(avgOpen, 1),
+      heldBackTimeInMarketPct: round((avgOpen / universe.length) * 100, 1),
+      holdDollarsPerYearOnSameExposure: holdPerYear === null ? null : round((head.betDollars * avgOpen * holdPerYear) / 100),
+    };
+  }
+
+  return {
+    generatedAt: new Date().toISOString(),
+    version: head.version,
+    rules: head.rules,
+    options: opts,
+    data: { feed: opts.feed, from: first, to: last, symbols: universe.length, missing: universe.filter((s) => (bars[s] ?? []).length === 0) },
+    sleeves,
+    benchmark: { note: head.benchmarkNote, heldBackAvgPct: null, heldBackAvgPctPerYear: holdPerYear },
+    gate: `A sleeve passes with 30+ held-back trades, a positive average after costs, and a t-stat of ${head.minTStat} or more.`,
+    caveats: head.caveats,
+  };
+}
+
 /** Version 4: rule C on individual stocks, long and short, and its mirror image. */
 export function buildReportV4(bars: Record<string, Bar[]>, opts: ReportOptions = DEFAULT_REPORT) {
   const market = bars[RULES_V2.marketSymbol] ?? [];
@@ -287,56 +350,9 @@ export function buildReportV4(bars: Record<string, Bar[]>, opts: ReportOptions =
     stock_rally_short: { label: "G3. Mirror image (short the rally)", change: "Stock in a downtrend, 3 up closes, market in a downtrend. Short the next open. 8% stop, out when the close is back under its 5-day average, or after 10 days.", trades: each("stock_rally_short", (bs, i) => filteredFadeSignal(bs, i, marketUp, marketKnown), ruleC) },
   };
 
-  const axis = market.map((b) => b.t);
-  const first = axis[0] ?? opts.splitDate;
-  const last = axis[axis.length - 1] ?? opts.splitDate;
-  const heldDays = axis.filter((d) => d >= opts.splitDate).length;
-  const heldYears = yearsBetween(opts.splitDate, last);
-  const holds = universe.map((s) => buyAndHoldPct(bars[s] ?? [], opts.splitDate, last)).filter((x): x is number => x !== null);
-  const holdPerYear = holds.length ? round(((1 + holds.reduce((a, b) => a + b, 0) / holds.length / 100) ** (1 / heldYears) - 1) * 100) : null;
-
-  const sleeves: Record<string, unknown> = {};
-  for (const [name, run] of Object.entries(runs)) {
-    const heldBack = run.trades.filter((t) => t.entryDate >= opts.splitDate);
-    const held = stats(heldBack, RULES_V4.betDollars);
-    // The best and worst five stocks, so one name carrying the result is easy to spot.
-    const per = [...new Set(heldBack.map((t) => t.symbol))].map((sym) => {
-      const st = stats(heldBack.filter((t) => t.symbol === sym), RULES_V4.betDollars);
-      return [sym, { trades: st.trades, expectancyPct: st.expectancyPct }] as const;
-    }).sort((a, b) => (b[1].expectancyPct ?? 0) - (a[1].expectancyPct ?? 0));
-    const avgOpen = heldDays > 0 ? heldBack.reduce((a, t) => a + t.days, 0) / heldDays : 0;
-    // Each year by itself: a rule that only worked in one year is not a rule.
-    const byYear: Record<string, { trades: number; expectancyPct: number | null }> = {};
-    for (const y of [...new Set(heldBack.map((t) => t.entryDate.slice(0, 4)))].sort()) {
-      const st = stats(heldBack.filter((t) => t.entryDate.startsWith(y)), RULES_V4.betDollars);
-      byYear[y] = { trades: st.trades, expectancyPct: st.expectancyPct };
-    }
-    sleeves[name] = {
-      label: run.label,
-      change: run.change,
-      betDollars: RULES_V4.betDollars,
-      verdict: verdict(held, RULES_V4.minTStat),
-      inSample: stats(run.trades.filter((t) => t.entryDate < opts.splitDate), RULES_V4.betDollars),
-      heldBack: held,
-      heldBackBySymbol: Object.fromEntries([...per.slice(0, 5), ...per.slice(-5)]),
-      heldBackByYear: byYear,
-      heldBackDollarsPerYear: round(held.totalPnlDollars / heldYears),
-      heldBackTradesPerYear: round(held.trades / heldYears, 0),
-      heldBackAvgPositionsOpen: round(avgOpen, 1),
-      heldBackTimeInMarketPct: round((avgOpen / universe.length) * 100, 1),
-      holdDollarsPerYearOnSameExposure: holdPerYear === null ? null : round((RULES_V4.betDollars * avgOpen * holdPerYear) / 100),
-    };
-  }
-
-  return {
-    generatedAt: new Date().toISOString(),
-    version: 4,
-    rules: RULES_V4,
-    options: opts,
-    data: { feed: opts.feed, from: first, to: last, symbols: universe.length, missing: universe.filter((s) => (bars[s] ?? []).length === 0) },
-    sleeves,
-    benchmark: { note: "Buy and hold of the same 151 stocks over the held-back period, average per year.", heldBackAvgPct: null, heldBackAvgPctPerYear: holdPerYear },
-    gate: `A sleeve passes with 30+ held-back trades, a positive average after costs, and a t-stat of ${RULES_V4.minTStat} or more.`,
+  return multiReport(bars, opts, market, universe, runs, {
+    version: 4, rules: RULES_V4, betDollars: RULES_V4.betDollars, minTStat: RULES_V4.minTStat,
+    benchmarkNote: "Buy and hold of the same 151 stocks over the held-back period, average per year.",
     caveats: [
       "The stock list is today's survivors. Companies that failed or were bought are missing. That flatters buying dips and understates shorting them.",
       "Shorts assume shares can always be borrowed at no fee, and that a whole-share position of about $100 exists. With $100 bets the live bot cannot short a stock over $150.",
@@ -345,5 +361,34 @@ export function buildReportV4(bars: Record<string, Bar[]>, opts: ReportOptions =
       `Costs are a flat ${opts.costBps} basis points per side.`,
       "G1 and G2 trade the same days in opposite directions, so they are not two independent results.",
     ],
+  });
+}
+
+/** Version 5: candlestick patterns, alone and as a filter on rule C's dips. */
+export function buildReportV5(bars: Record<string, Bar[]>, opts: ReportOptions = DEFAULT_REPORT) {
+  const market = bars[RULES_V2.marketSymbol] ?? [];
+  const marketUp = uptrendDates(market);
+  const ruleC: SimParams = { stopPct: RULES_V2.disasterStopPct, targetPct: null, maxHoldDays: RULES_V2.maxHoldDays, bounceDays: RULES_V2.bounceDays, costBps: opts.costBps };
+  const universe: readonly string[] = CANDLE_RULES.symbols;
+  const each = (sleeve: string, signal: (bs: Bar[], i: number) => "long" | "short" | null) => universe.flatMap((sym) => simulate(sleeve, sym, bars[sym] ?? [], signal, ruleC));
+  const exits = "Buy the next open. 8% stop, out when the close is back over its 5-day average, or after 10 days.";
+  const runs = {
+    hammer: { label: "H1. Hammer after a pullback", change: `A hammer (small body on top, long lower wick) on a day after the stock fell over the past 5 days. Nothing else. ${exits}`, trades: each("hammer", hammerSignal) },
+    engulfing: { label: "H2. Bullish engulfing after a pullback", change: `A green day whose body swallows the red day before, after a 5-day fall. Nothing else. ${exits}`, trades: each("engulfing", engulfingSignal) },
+    candle_live: { label: "H3. The live candle rule", change: `Either pattern after a pullback, stock above its 200-day average, market in an uptrend. This is what trades on paper. ${exits}`, trades: each("candle_live", (bs, i) => candleSignal(bs, i, marketUp)) },
+    hammer_dip: { label: "H4. Rule C dips that end in a hammer", change: `Rule C's dip (uptrend, 3 down closes, market up), only when the third down day is a hammer. Compare with the reference row below. ${exits}`, trades: each("hammer_dip", (bs, i) => hammerDipSignal(bs, i, marketUp)) },
+    rule_c_reference: { label: "Reference: rule C dips, same symbols", change: `Rule C unchanged on the same 171 symbols, so H4 has something to beat. Not judged. ${exits}`, trades: each("rule_c_reference", (bs, i) => filteredPullbackSignal(bs, i, marketUp)), judged: false },
   };
+  return multiReport(bars, opts, market, universe, runs, {
+    version: 5, rules: RULES_V5, betDollars: RULES_V5.betDollars, minTStat: RULES_V5.minTStat,
+    benchmarkNote: "Buy and hold of the same 171 symbols over the held-back period, average per year.",
+    caveats: [
+      "The stock list is today's survivors. Companies that failed or were bought are missing, which flatters any buy rule.",
+      "Candles are read from daily bars adjusted for splits and dividends. On an adjustment day a candle's shape can be slightly off.",
+      "With 171 symbols the rules fire far more often than the bot could trade. These are the results of every signal.",
+      "Fills assume the next day's opening price is obtainable.",
+      `Costs are a flat ${opts.costBps} basis points per side.`,
+      "H3 overlaps H1 and H2 (it is their union with two filters), and H4 is a subset of the reference row, so the results are not independent.",
+    ],
+  });
 }

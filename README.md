@@ -129,6 +129,15 @@ Two more mechanical rules run on the 151 watched stocks. Both went on paper on D
 
 Both use rule C's exits: an 8% stop, out once the close crosses back over the 5-day average, or after 10 days. Each rule may open up to "Rule bets a day" (3) a day. The daily scan now covers the 20 ETFs and then the 151 stocks, five a minute, starting at a different stock each day so the same names are not always first in line. `npm run dev` and `/backtest.html?rules=v4` runs the backtest of both whenever you want the numbers.
 
+#### Candle buys
+
+Added Dec 9, 2026, on paper and **before its backtest was run**, by Adam's call: the experiment is whether candlestick patterns, which many chart traders swear by, predict anything. Its paper results are the test, and it has its own sleeve (`candles`) and switch (Candle buys).
+
+- **Buy when:** after a pullback (the day before closed below the close 5 days earlier), the day forms a **hammer** (small body at the top of the range, lower wick at least twice the body and at least half the range, almost no upper wick) or a **bullish engulfing** pair (a green day whose body covers the red day before). The stock must be above its 200-day average and the market in an uptrend.
+- **Exits:** rule C's: 8% stop, out once the close is back over the 5-day average, or after 10 days.
+- **Covers** the same 171 symbols the scan reads. It looks last, so a stock another rule is already buying isn't bought twice.
+- **Backtest:** version 5 (`/backtest.html?rules=v5`, run locally with `npm run dev`) tests each pattern alone, the live rule, and rule C dips that end in a hammer against plain rule C dips. Four results, so the bar is a t-stat of 2.7. Definitions are in `src/lib/rules.ts` (`RULES_V5`), written before the test.
+
 #### Shorting
 
 Off by default. The Shorting switch on the settings form (`shorts_on`) lets Claude bet on a stock falling as well as rising. Rule C never shorts.

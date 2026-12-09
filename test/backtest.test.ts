@@ -374,3 +374,48 @@ describe("version 4: rule C on stocks, both ways", () => {
     expect(Object.keys(long.heldBackByYear).length).toBeGreaterThan(0);
   });
 });
+
+import { buildReportV5 } from "../src/lib/backtest-report";
+import { CANDLE_RULES } from "../src/lib/rules";
+
+describe("version 5: candlesticks", () => {
+  const rising = (n: number, start = 100, step = 0.2) => {
+    const out: Bar[] = [];
+    const d = new Date(Date.UTC(2021, 0, 4));
+    while (out.length < n) {
+      if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) {
+        const c = start + out.length * step;
+        out.push({ t: d.toISOString().slice(0, 10), o: c, h: c + 0.3, l: c - 0.3, c });
+      }
+      d.setUTCDate(d.getUTCDate() + 1);
+    }
+    return out;
+  };
+  /** Rule C's dip (six falling days, the last three of them down closes), and the last day is a hammer. */
+  const hammerDip = (bars: Bar[], at: number) => {
+    const b = bars.map((x) => ({ ...x }));
+    const top = b[at - 6].c;
+    for (let k = 5; k >= 1; k--) { const c = top - (6 - k) * 0.5; Object.assign(b[at - k], { o: c + 0.1, h: c + 0.3, l: c - 0.3, c }); }
+    const c = top - 3.2;
+    Object.assign(b[at], { o: c - 0.02, h: c + 0.02, l: c - 1.2, c }); // small body on top, long lower wick
+    return b;
+  };
+
+  it("builds four judged results and a reference row over the 171 symbols", () => {
+    const market = rising(600);
+    const all: Record<string, Bar[]> = { SPY: market };
+    const base = rising(600);
+    for (const s of CANDLE_RULES.symbols.slice(0, 3)) all[s] = hammerDip(base, 590);
+    const r = buildReportV5(all, { splitDate: "2022-01-01", notionalDollars: 250, maxOpen: 4, costBps: 5, feed: "test" });
+    expect(r.version).toBe(5);
+    expect(Object.keys(r.sleeves)).toEqual(["hammer", "engulfing", "candle_live", "hammer_dip", "rule_c_reference"]);
+    expect(r.data.symbols).toBe(171);
+    const trades = (k: string) => (r.sleeves[k] as { heldBack: { trades: number } }).heldBack.trades;
+    expect(trades("hammer")).toBe(3);
+    expect(trades("candle_live")).toBe(3);
+    expect(trades("hammer_dip")).toBe(3);
+    expect(trades("rule_c_reference")).toBe(3);
+    expect((r.sleeves.rule_c_reference as { verdict: string }).verdict).toBe("info");
+    expect((r.sleeves.hammer as { verdict: string }).verdict).toBe("too_few_trades");
+  });
+});

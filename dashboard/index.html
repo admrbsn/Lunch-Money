@@ -151,7 +151,7 @@
 
 <section class="lm-card" id="rules">
 <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="lm-title">Rule sets</h2><span style="font-size: 13px; color: var(--text-muted)">Each gets reviewed at 20 trades</span></div>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px">
 <sc-for list="{{rules}}" as="r" hint-placeholder-count="5">
 <div class="lm-well">
 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="font-weight: 600; font-size: 15px">{{r.name}}</span><span class="lm-chip" style="padding: 4px 8px; border-color: {{r.statusColor}}; color: {{r.statusColor}}">{{r.status}}</span></div>
@@ -444,6 +444,7 @@ var FORM = [
   ['claude_budget_cents', 'Claude monthly budget', 'Calls stop for the month once reached.'],
   ['rule_c_on', 'Dip buys: ETFs', 'Buys 3-day dips in 20 ETFs that are in an uptrend. The one rule that passed its backtest.'],
   ['stock_dips_on', 'Dip buys: stocks', 'Buys the same dips in the 151 watched stocks. An experiment: not backtested.'],
+  ['candles_on', 'Candle buys', 'Buys a hammer or bullish engulfing candle after a pullback, in an uptrend. An experiment: not backtested.'],
   ['stock_shorts_on', 'Rally shorts', 'Shorts 3-day rallies in falling stocks. Needs Shorting on. An experiment: not backtested.'],
   ['news_bets_on', 'News bets', "Claude's daily call."],
   ['approve_news_bets', 'Approve news bets', 'On: each pick waits for your tap in Telegram.'],
@@ -455,6 +456,7 @@ function currentValue(key) {
   if (key === 'news_bets_on') return (set.sleeves || {}).news_bet === true;
   if (key === 'stock_dips_on') return (set.sleeves || {}).rule_c_stocks === true;
   if (key === 'stock_shorts_on') return (set.sleeves || {}).rule_c_short === true;
+  if (key === 'candles_on') return (set.sleeves || {}).candles === true;
   // Any other switch is stored under its own name.
   if (((state.live || {}).editable || {})[key] && state.live.editable[key].kind === 'flag') return set[key] === true;
   return /_cents$/.test(key) ? Number(set[key] || 0) / 100 : Number(set[key] || 0);
@@ -774,7 +776,7 @@ function liveVals(s, v) {
   var rowHead = function (t) {
     var isClosed = t.status === 'closed';
     return { etf: t.symbol, name: '', side: t.side === 'short' ? 'SHORT' : 'LONG', sideColor: t.side === 'short' ? down : up,
-      rule: ({ rule_c: 'Dip buy, ETF', rule_c_stocks: 'Dip buy, stock', rule_c_short: 'Rally short', news_bet: 'News bet' })[t.sleeve] || t.sleeve,
+      rule: ({ rule_c: 'Dip buy, ETF', rule_c_stocks: 'Dip buy, stock', rule_c_short: 'Rally short', candles: 'Candle buy', news_bet: 'News bet' })[t.sleeve] || t.sleeve,
       size: usd(t.notional_cents || 0), stop: t.stop_cents ? usd(t.stop_cents) : NA, target: t.target_cents ? usd(t.target_cents) : NA,
       progShow: isClosed ? 'none' : 'table-cell'
     };
@@ -892,7 +894,7 @@ function liveVals(s, v) {
       { label: 'Profit factor', value: grossLoss > 0 ? (grossWin / grossLoss).toFixed(1) : NA, color: 'var(--text)' },
       { label: 'Worst drop', value: worst ? signed(-worst) : NA, color: worst ? down : quiet }
     ],
-    rules: [ruleCard('rule_c', 'Dip buys: ETFs'), ruleCard('rule_c_stocks', 'Dip buys: stocks'), ruleCard('rule_c_short', 'Rally shorts', set.shorts_on === true ? null : 'SHORTING OFF'), ruleCard('news_bet', 'News bets (Claude)', s.claudeReady ? null : 'NO KEY')],
+    rules: [ruleCard('rule_c', 'Dip buys: ETFs'), ruleCard('rule_c_stocks', 'Dip buys: stocks'), ruleCard('candles', 'Candle buys'), ruleCard('rule_c_short', 'Rally shorts', set.shorts_on === true ? null : 'SHORTING OFF'), ruleCard('news_bet', 'News bets (Claude)', s.claudeReady ? null : 'NO KEY')],
     bets: shown, tabs: tabs, dayHead: tab === 'open' ? 'Status' : 'Exit', progHead: tab === 'open' ? 'table-cell' : 'none', stopHead: tab === 'open' ? 'none' : 'table-cell',
     donutLong: (frac * C).toFixed(1) + ' ' + (C - frac * C).toFixed(1), donutShort: '0 ' + C, donutShortOff: '0',
     cashPct: Math.round((1 - frac) * 100) + '%', cashAmt: usd(book - longOut), longAmt: usd(sum(open, function (t) { return t.side === 'short' ? 0 : t.notional_cents || 0; })), shortAmt: usd(sum(open, function (t) { return t.side === 'short' ? t.notional_cents || 0 : 0; })),
@@ -946,7 +948,7 @@ function liveVals(s, v) {
     // Every setting on the form as it stands now, in three groups.
     setBets: settingRows(['position_cents', 'max_open', 'max_new_trades_per_day', 'news_bets_per_day', 'midday_looks_per_day']),
     setLimits: settingRows(['weekly_loss_limit_cents', 'kill_switch_drawdown_cents', 'claude_budget_cents']),
-    setSwitches: settingRows(['rule_c_on', 'stock_dips_on', 'stock_shorts_on', 'news_bets_on', 'approve_news_bets', 'shorts_on'])
+    setSwitches: settingRows(['rule_c_on', 'stock_dips_on', 'candles_on', 'stock_shorts_on', 'news_bets_on', 'approve_news_bets', 'shorts_on'])
   };
 }
 function vals() {

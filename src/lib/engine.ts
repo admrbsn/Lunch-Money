@@ -6,7 +6,7 @@ import type { AlpacaClock, AlpacaOrder, Bar, OrderRequest, PricePoint } from "./
 import { logEvent, setStatus } from "./db";
 import { checkEntry, tradingDaysHeld, type GuardLimits, type GuardState } from "./guardrails";
 import { stageFor } from "./ramp";
-import { fadeSignal, MECHANICAL_SLEEVES, pullbackSignal, RULE_C_LIVE as C, RULE_PARAMS, sma, STOCK_RULES } from "./rules";
+import { CANDLE_RULES, candleKind, fadeSignal, MECHANICAL_SLEEVES, pullbackSignal, RULE_C_LIVE as C, RULE_PARAMS, sma, STOCK_RULES } from "./rules";
 import { eastern, easternDayStart, easternWeekStart } from "./time";
 
 /** The parts of the Alpaca client the engine uses. Tests pass a fake. */
@@ -301,6 +301,7 @@ async function scanStep(c: EngineCtx): Promise<void> {
   const stockDipsOn = sleeves[STOCK_RULES.longSleeve] === true;
   // The short rule is only looked for when it could trade: its own switch and the Shorting switch.
   const stockShortsOn = sleeves[STOCK_RULES.shortSleeve] === true && c.settings.shorts_on === true;
+  const candlesOn = sleeves[CANDLE_RULES.sleeve] === true;
   const betCents = Number(c.settings.position_cents ?? stageFor(Number(c.settings.ramp_stage)).positionCents);
 
   const batch = list.slice(scan.next, scan.next + C.batch);
@@ -336,6 +337,12 @@ async function scanStep(c: EngineCtx): Promise<void> {
       entries.push({ ...base, side: "long", sleeve: STOCK_RULES.longSleeve, label: "Dip rule: stock in an uptrend, down 3 days in a row", rule: "C_stocks" });
     } else if (stockShortsOn && scan.marketDown === true && fadeSignal(b, i) === "short") {
       entries.push({ ...base, side: "short", sleeve: STOCK_RULES.shortSleeve, label: "Rally rule: stock in a downtrend, up 3 days in a row", rule: "C_short" });
+    }
+    // The candle rule looks last, so a stock another rule already wants is never bought twice.
+    // Same test as the backtest's H3: either pattern after a pullback, stock and market in uptrends.
+    if (candlesOn && scan.marketUp && b[i].c > trend && !entries.some((e) => e.symbol === symbol)) {
+      const kind = candleKind(b, i);
+      if (kind) entries.push({ ...base, side: "long", sleeve: CANDLE_RULES.sleeve, label: kind === "hammer" ? "Candle rule: a hammer after a pullback, in an uptrend" : "Candle rule: bullish engulfing after a pullback, in an uptrend", rule: kind === "hammer" ? "candle_hammer" : "candle_engulfing" });
     }
   }
 

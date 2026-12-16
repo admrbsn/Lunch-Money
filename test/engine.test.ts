@@ -168,6 +168,7 @@ describe("paper engine: entries", () => {
   });
 
   it("opens at most 3 new trades in a day", async () => {
+    await env.DB.prepare("UPDATE settings SET value = '3' WHERE key = 'max_new_trades_per_day'").run();
     const f = fakeBroker({ bars: { SPY: UP(), JETS: DIP(), XLE: DIP(), XOP: DIP(), ITB: DIP(), KRE: DIP() }, prices: { JETS: 124.5, XLE: 124.5, XOP: 124.5, ITB: 124.5, KRE: 124.5 } });
     await tick(f, min(0));
     await tick(f, min(1));

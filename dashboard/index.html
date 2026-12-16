@@ -768,6 +768,13 @@ function liveVals(s, v) {
     var net = sum(mine, function (t) { return t.pnl_cents || 0; });
     var won = mine.filter(function (t) { return (t.pnl_cents || 0) > 0; }).length;
     var status = note || (sleeves[id] ? 'ON' : 'OFF');
+    // Live mode: an untested rule set runs as shadow bets (recorded, no orders), so its numbers are those.
+    var shadowRow = (s.shadow || []).find(function (r) { return r.sleeve === id; });
+    if (s.mode === 'live' && (s.testedSleeves || []).indexOf(id) < 0) {
+      var sh = shadowRow || { closed: 0, won: 0, pnl: 0 };
+      net = sh.pnl || 0; won = sh.won || 0; mine = { length: sh.closed || 0 };
+      if (status === 'ON') status = 'SHADOW';
+    }
     return { name: name, trades: mine.length, wins: won + ' of ' + mine.length, side: id === 'rule_c_short' ? 'Short' : id === 'news_bet' && set.shorts_on === true ? 'Long or short' : 'Long', net: mine.length ? signed(net) : '$0.00', status: status,
       w: Math.min(100, mine.length / 20 * 100) + '%', netColor: !mine.length ? quiet : net < 0 ? down : up, barColor: net < 0 ? down : up, statusColor: status === 'ON' ? up : quiet };
   };

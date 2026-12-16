@@ -49,3 +49,22 @@ export async function fetchFilings(apiKey: string, symbol: string, from: string,
   if (lines.length === 0) lines.push("No notable SEC filings in the last 14 days.");
   return lines;
 }
+
+/**
+ * The last few quarters' earnings against what analysts expected: one line each, newest first. Big beats
+ * matter because of post-earnings drift: stocks that beat by a wide margin have tended to keep rising for
+ * weeks, and big misses to keep falling. The effect is documented but has weakened as more traders know it.
+ */
+export async function fetchEarningsSurprises(apiKey: string, symbol: string, fetchFn: typeof fetch = fetch): Promise<string[]> {
+  const items = await get<{ period?: string; actual?: number | null; estimate?: number | null; surprisePercent?: number | null }[]>(apiKey, `/stock/earnings?symbol=${encodeURIComponent(symbol)}&limit=4`, fetchFn);
+  const lines: string[] = [];
+  for (const e of Array.isArray(items) ? items : []) {
+    if (!e.period || typeof e.actual !== "number" || typeof e.estimate !== "number") continue;
+    const pct = typeof e.surprisePercent === "number" ? e.surprisePercent : e.estimate !== 0 ? ((e.actual - e.estimate) / Math.abs(e.estimate)) * 100 : null;
+    const word = pct === null ? "" : pct >= 0 ? `, beat by ${pct.toFixed(1)}%` : `, missed by ${Math.abs(pct).toFixed(1)}%`;
+    lines.push(`Quarter ending ${e.period}: earnings per share ${e.actual.toFixed(2)} vs ${e.estimate.toFixed(2)} expected${word}.`);
+    if (lines.length >= 4) break;
+  }
+  if (lines.length === 0) lines.push("No earnings history available.");
+  return lines;
+}

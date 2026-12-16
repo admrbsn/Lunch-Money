@@ -94,6 +94,15 @@ export interface OrderRequest {
   clientOrderId: string;
 }
 
+/** A stop order held at Alpaca: it becomes a market order once the price reaches `stopPrice`. */
+export interface StopOrderRequest {
+  symbol: string;
+  qty: number;
+  side: "buy" | "sell";
+  stopPrice: number;
+  clientOrderId: string;
+}
+
 export interface AlpacaOrder {
   id: string;
   client_order_id: string;
@@ -229,6 +238,22 @@ export function alpacaClient(env: AlpacaEnv, fetchFn: typeof fetch = fetch) {
         throw err;
       }
     },
+
+    /**
+     * A stop order Alpaca holds for us, good for the day (fractional shares only allow day orders).
+     * It fires even if the bot is down, which is the point.
+     */
+    placeStopOrder(req: StopOrderRequest): Promise<AlpacaOrder> {
+      if (!(req.qty > 0) || !(req.stopPrice > 0)) throw new Error("Stop order needs a positive quantity and stop price.");
+      return post<AlpacaOrder>(
+        `${base}/v2/orders`,
+        { symbol: req.symbol, qty: String(req.qty), side: req.side, type: "stop", time_in_force: "day", stop_price: req.stopPrice.toFixed(2), client_order_id: req.clientOrderId },
+        "stop order",
+      );
+    },
+
+    /** Every order still working at Alpaca: one call, so checking stops costs the same with 1 trade or 20. */
+    openOrders: () => get<AlpacaOrder[]>(`${base}/v2/orders?status=open&limit=500`, "open orders"),
 
     /** Asks Alpaca to cancel an order. An order that already finished (422) is not an error. */
     async cancelOrder(id: string): Promise<void> {

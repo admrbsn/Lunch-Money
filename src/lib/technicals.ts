@@ -117,3 +117,19 @@ export function buildTechnicals(bars: Bar[], price: number): string[] {
 
   return out;
 }
+
+/**
+ * Average true range over `days`, as a fraction of the last close: how far the stock typically moves in a
+ * day, gaps included. Null without enough bars.
+ */
+export function atrPct(bars: Bar[], days = 14): number | null {
+  const n = bars.length;
+  if (n < days + 1) return null;
+  let total = 0;
+  for (let i = n - days; i < n; i++) {
+    const b = bars[i], prev = bars[i - 1].c;
+    total += Math.max(b.h - b.l, Math.abs(b.h - prev), Math.abs(b.l - prev));
+  }
+  const last = bars[n - 1].c;
+  return last > 0 ? total / days / last : null;
+}

@@ -9,21 +9,30 @@
 // Progress is saved after each step, so the work spreads over a few one-minute ticks
 // and a crash never repeats a step that already finished.
 
-import type { AlpacaNewsItem } from "./alpaca";
+import type { AlpacaNewsItem, Bar } from "./alpaca";
 import { calendarFor } from "./calendar";
 import { askClaude, costCents, type ClaudeResult, type DailyCall, type Packet } from "./claude";
 import { logEvent, setStatus } from "./db";
 import { backdropLines, loadDrivers } from "./drivers";
-import { fetchCompanyNews, fetchFilings } from "./finnhub";
+import { fetchCompanyNews, fetchEarningsSurprises, fetchFilings } from "./finnhub";
 import { enter, freshPrice, loadBars, type Broker, type EngineCtx } from "./engine";
 import { buildHistory, forwardReturn } from "./history";
 import { MECHANICAL_SLEEVES, WATCHED } from "./rules";
-import { buildTechnicals } from "./technicals";
+import { atrPct, buildTechnicals } from "./technicals";
 import { eastern } from "./time";
 
 export const NEWS_BET = {
   sleeve: "news_bet",
+  /** The most a news bet may lose at its stop, as a fraction of a full bet: $5 on a $100 bet. */
   stopPct: 0.05,
+  /**
+   * Volatility-aware stops (Dec 16, 2026). Two of the first four news bets (AMD, AVGO) were stopped out
+   * by ordinary daily swings, one on its first day. The stop now sits at least 1.5 times the stock's
+   * typical daily range away, up to 8%, and the bet shrinks so the dollars lost at the stop stay at most
+   * $5. Wide-swinging stocks get room to move; the risk per bet does not grow.
+   */
+  atrStopMultiple: 1.5,
+  maxStopPct: 0.08,
   maxCandidates: 8,
   /** A stock with no headline still makes the list if it has moved this much today. */
   minMovePct: 0.02,
@@ -245,6 +254,7 @@ export async function buildPacket(c: CallCtx, cand: Candidate, today: string): P
     // A second news source and the SEC filing list. Either can fail without stopping the call.
     const headlines = items.map((i) => i.headline).slice(0, 6);
     let filings = ["SEC filings unknown: no source connected."];
+    let earnings: string[] | undefined;
     if (c.finnhubKey) {
       try {
         const more = await fetchCompanyNews(c.finnhubKey, cand.symbol, addDays(today, -2), today, c.fetchFn);
@@ -262,10 +272,15 @@ export async function buildPacket(c: CallCtx, cand: Candidate, today: string): P
         filings = ["SEC filings unknown: the lookup failed."];
         await logEvent(c.db, "warn", "finnhub_filings_failed", { text: `${cand.symbol}: ${(err as Error).message}` });
       }
+      try {
+        earnings = await fetchEarningsSurprises(c.finnhubKey, cand.symbol, c.fetchFn);
+      } catch {
+        earnings = undefined; // optional context: a failed lookup is just left out
+      }
     }
 
     const beforeOpen = beforeOpenLine(cand.prevClose, cand.open, cand.price);
-    return { symbol: cand.symbol, price: cand.price, why: cand.why, headlines, filings, history, technicals: buildTechnicals(bars, cand.price), calendar, ...(beforeOpen ? { beforeOpen } : {}) };
+    return { symbol: cand.symbol, price: cand.price, why: cand.why, headlines, filings, history, technicals: buildTechnicals(bars, cand.price), calendar, ...(beforeOpen ? { beforeOpen } : {}), ...(earnings ? { earnings } : {}) };
   }
 }
 
@@ -313,10 +328,41 @@ export interface Decision {
 export async function decide(c: CallCtx, today: string, packets: Packet[], maxPicks: number, lead: string[]): Promise<Decision> {
   const model = String(c.settings.claude_model ?? "claude-opus-5-5");
   // A reading that failed to load is simply absent.
-  const backdrop = [...lead, ...backdropLines(await loadDrivers(c.db).catch(() => []))];
+  const backdrop = [...lead, ...backdropLines(await loadDrivers(c.db).catch(() => [])), ...(await recordLines(c.db, c.mode).catch(() => []))];
   const result = await (c.ask ?? askClaude)(c.anthropicKey as string, model, today, packets, maxPicks, backdrop, c.settings.shorts_on === true);
   const cost = costCents(result.inputTokens, result.outputTokens, Number(c.settings.claude_input_cents_per_mtok ?? 500), Number(c.settings.claude_output_cents_per_mtok ?? 2500));
   return { result, cost };
+}
+
+/**
+ * Claude's own graded results, shown to it on every call so it can calibrate: how often its direction
+ * calls were right after 3 days, how its picks did against the stocks it passed on, and its latest
+ * closed news bets. Left out until there are at least 5 graded views.
+ */
+export async function recordLines(db: D1Database, mode: string): Promise<string[]> {
+  const r = await db
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM calls WHERE expected IN ('up', 'down') AND ret_3d IS NOT NULL) AS graded,
+         (SELECT COUNT(*) FROM calls WHERE ret_3d IS NOT NULL AND ((expected = 'up' AND ret_3d > 0) OR (expected = 'down' AND ret_3d < 0))) AS right,
+         (SELECT AVG(CASE WHEN verdict = 'short' THEN -ret_3d ELSE ret_3d END) FROM calls WHERE picked = 1 AND ret_3d IS NOT NULL) AS pick_avg,
+         (SELECT COUNT(*) FROM calls WHERE picked = 1 AND ret_3d IS NOT NULL) AS picks,
+         (SELECT AVG(ret_3d) FROM calls WHERE picked = 0 AND ret_3d IS NOT NULL) AS pass_avg`,
+    )
+    .first<{ graded: number; right: number; pick_avg: number | null; picks: number; pass_avg: number | null }>();
+  if (!r || r.graded < 5) return [];
+  const pct = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
+  const out = [`Your record: your up-or-down calls were right ${r.right} of ${r.graded} times, judged 3 trading days later.`];
+  if (r.picks > 0 && r.pick_avg !== null && r.pass_avg !== null) out.push(`Your record: the ${r.picks} stocks you picked moved ${pct(r.pick_avg)} on average in your direction over 3 days; the ones you passed on moved ${pct(r.pass_avg)}.`);
+  const { results } = await db
+    .prepare("SELECT symbol, side, entry_cents, exit_cents, exit_reason, pnl_cents FROM trades WHERE mode = ? AND sleeve = 'news_bet' AND status = 'closed' ORDER BY closed_at DESC LIMIT 5")
+    .bind(mode)
+    .all<{ symbol: string; side: string; entry_cents: number; exit_cents: number; exit_reason: string; pnl_cents: number }>();
+  if (results.length) {
+    const words: Record<string, string> = { stop: "stopped out", target: "hit its target", time: "ran out of time", manual: "sold by hand" };
+    out.push(`Your record: latest news bets: ${results.map((t) => `${t.symbol} ${t.side}, ${words[t.exit_reason] ?? t.exit_reason}, ${pct(((t.exit_cents / t.entry_cents) - 1) * (t.side === "short" ? -1 : 1))}`).join("; ")}.`);
+  }
+  return out;
 }
 
 /** One row per view, picked or not, so every view is scored. `look` is 0 for the morning call, 1 and up for midday looks. */
@@ -414,20 +460,40 @@ export interface PendingBet {
   askedAt: string;
 }
 
+/**
+ * The stop and bet size for a news bet. The stop is Claude's, widened to at least 1.5 times the stock's
+ * typical daily range (capped at 8%). The bet shrinks to match, so a stop-out costs at most 5% of a full
+ * bet. Without price history it falls back to Claude's stop, capped at 5%, and a full bet.
+ */
+export async function newsBetStop(c: Pick<EngineCtx, "broker" | "now">, symbol: string, claudeStop: number | undefined): Promise<{ stopPct: number; betScale: number; atr: number | null }> {
+  const asked = claudeStop ?? NEWS_BET.stopPct;
+  const bars = (await loadBars(c, [symbol], 40).catch(() => ({}) as Record<string, Bar[]>))[symbol] ?? [];
+  const atr = atrPct(bars);
+  if (atr === null) return { stopPct: Math.min(NEWS_BET.stopPct, asked), betScale: 1, atr: null };
+  return sizeForStop(asked, atr);
+}
+
+/** The arithmetic behind newsBetStop, on its own so it can be tested. */
+export function sizeForStop(claudeStop: number, atr: number): { stopPct: number; betScale: number; atr: number } {
+  const stopPct = Math.min(NEWS_BET.maxStopPct, Math.max(claudeStop, NEWS_BET.atrStopMultiple * atr, 0.015));
+  const betScale = Math.min(1, NEWS_BET.stopPct / stopPct);
+  return { stopPct: Math.round(stopPct * 10000) / 10000, betScale: Math.round(betScale * 1000) / 1000, atr: Math.round(atr * 10000) / 10000 };
+}
+
 /** Places one pick (a buy, or a short) through the guardrails, at the price right now. */
 async function buyPick(c: EngineCtx, p: { symbol: string; side?: "long" | "short"; holdDays: number; targetPct?: number; stopPct?: number; thesis: string; wrongIf: string }): Promise<{ placed: boolean; outcome: string }> {
   const held = await c.db.prepare("SELECT 1 FROM trades WHERE mode = ? AND shadow = 0 AND symbol = ? AND status IN ('pending_entry', 'open', 'pending_exit') LIMIT 1").bind(c.mode, p.symbol).first();
   if (held) return { placed: false, outcome: "Not bought: already holding it." };
   const price = freshPrice(c, (await c.broker.latestPrices([p.symbol]))[p.symbol]);
   if (!price) return { placed: false, outcome: "Not bought: no fresh price." };
+  const { stopPct, betScale, atr } = await newsBetStop(c, p.symbol, p.stopPct);
   const res = await enter(
     c,
     {
       symbol: p.symbol, side: p.side ?? "long", sleeve: NEWS_BET.sleeve, dataAgeDays: 0,
-      // Claude's own stop, never looser than the 5% ceiling. Its target is optional: older queued bets have none.
-      stopPct: Math.min(NEWS_BET.stopPct, p.stopPct ?? NEWS_BET.stopPct), targetPct: p.targetPct, maxHoldDays: p.holdDays,
+      stopPct, betScale, targetPct: p.targetPct, maxHoldDays: p.holdDays,
       label: `News bet${p.side === "short" ? " (short)" : ""}, ${p.holdDays}-day hold: ${p.thesis}`.slice(0, 300),
-      signal: { rule: "news_bet", side: p.side ?? "long", thesis: p.thesis, wrongIf: p.wrongIf, holdDays: p.holdDays, targetPct: p.targetPct ?? null, stopPct: p.stopPct ?? null },
+      signal: { rule: "news_bet", side: p.side ?? "long", thesis: p.thesis, wrongIf: p.wrongIf, holdDays: p.holdDays, targetPct: p.targetPct ?? null, stopPct: p.stopPct ?? null, atrPct: atr, usedStopPct: stopPct, betScale },
     },
     price.price,
   );

@@ -22,6 +22,8 @@ export interface Packet {
    * and what has happened since. Missing when today's opening price isn't known.
    */
   beforeOpen?: string;
+  /** The last few quarters' earnings against analysts' estimates, newest first. */
+  earnings?: string[];
 }
 
 export interface CandidateView {
@@ -72,6 +74,8 @@ How to think:
 - You may cite the chart readings by name ("RSI is oversold", "a breakout above the 20-day high", "a golden cross") when they bear on your view, and say which way the textbook reads them. Treat them as a description of where the price sits, not a forecast: in this project's own backtests, mechanical rules built on signals like these mostly failed. Where a textbook reading and the stock's own history after similar moves disagree, the history wins.
 - A small sample (under about 10 similar days) is weak evidence. Say so.
 - Check beforeOpen when it is there. Since December 2026 the main exchanges trade overnight, so news that broke after yesterday's close may have moved the price before the open. A move that came mostly before the open has had hours for the market to digest it: ask what is left to catch.
+- Check earnings when it is there. A wide beat or miss in the latest quarter tends to keep pushing the price the same way for weeks (post-earnings drift), more for smaller companies. It is a documented tendency that has weakened over the years: a nudge to your view, never a reason on its own.
+- Lines in the backdrop starting "Your record" are your own graded results so far. Use them to calibrate how confident you are, not to chase or avoid any one stock.
 - Earnings or a major economic release inside the holding period is a coin flip you did not choose. Avoid it or shorten the hold.
 - Use the backdrop to tell a stock moving on its own from one moving with the whole market. The rate, VIX, oil, dollar and credit readings are end-of-day and dated: they are context, not today's news.
 - A filing line tells you that something was filed and what kind, not what it says. Do not guess its contents.

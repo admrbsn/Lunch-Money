@@ -116,6 +116,9 @@ The lesson: buying dips in uptrends has a small edge on broad ETFs. Shorting ral
 - Any error means "don't trade on this pass" and a Telegram message.
 - Claude only sees the context packet: no account details, no keys. Its answer must fit a fixed form, and anything malformed becomes "no bet".
 - A monthly spending guard on Claude ($20) and a daily cap on news alerts (12).
+- **Real money only behind tested rules, enforced in code.** `TESTED_SLEEVES` in `src/lib/rules.ts` lists the rule sets that passed a backtest (today: the ETF dip rule only). In live mode every other rule set, and Claude's news bets, run as **shadow bets**: recorded at the market price, closed by the same exit rules, scored on the dashboard, never sent to the broker.
+- **Live mode is held to the ramp stage** (stage 1: $100 bets, 2 open). The settings can make it smaller, never bigger.
+- **Stops are held at Alpaca too** (`broker_stops`, on). Each open trade gets a stop order every morning, so a stop fires even if the bot or Cloudflare is down. Before any other exit the bot cancels that stop and waits for Alpaca to confirm, so the same shares are never sold twice. If Alpaca refuses a stop, the bot's own stop check still applies.
 - Keys live in Worker secrets, never in the repo or in chat.
 
 ## What's next
@@ -124,11 +127,14 @@ The lesson: buying dips in uptrends has a small edge on broad ETFs. Shorting ral
 |---|---|
 | Soon | Loosen the watchlist if headlines rarely match. What an 8-K actually says (needs SEC's own feed). Expert sources |
 | After a few weeks of calls | Weekly review: which kinds of context predicted anything. Tune candidate ranking |
-| At 40+ closed trades | Compare paper results to the backtest. Decide on real money |
+| Until about Dec 30 | Paper scale-up for learning: 16 open (was 10) and 5 rule bets a day per rule (was 3), same $100 bet. Back to 10 and 3 after. Live mode ignores both |
+| At 40+ closed trades (early January) | Compare paper results to the backtest. Decide on real money: live at stage 1 with the ETF dip rule only, everything else as shadow bets. Each other rule set moves to real money only after its own 20-bet review |
 | Once shorts have a few weeks of results | Puts instead of shorts: when Claude calls a stock down and it can't be shorted (over $150 a share, hard to borrow), buy a put instead. Its own sleeve, switch and score, paper only |
 | Parked | Kalshi, a second broker |
 
 ## Decisions on record
+
+- Getting ready for real money (Dec 16, 2026), after 19 closed paper bets (+$24.46, 15 won): four safety fixes before any live trade (tested rules only, stage limits, stops at Alpaca, shadow bets), and three changes to Claude's bets. **Volatility-aware stops:** two of its first four bets were stopped out by ordinary swings, so the stop now sits at least 1.5 times the stock's typical daily range away (up to 8%) and the bet shrinks so a stop-out still costs at most $5. **Its own record:** every call now shows Claude its hit rate, its picks against its passes, and its latest bets. **Earnings surprises:** each stock's last four quarters against estimates, for post-earnings drift. Rule C itself is unchanged: it is the tested rule.
 
 - Alpaca over Robinhood and others: official API, free paper trading, built-in news.
 - ETFs for the rule, individual stocks for the news bets.

@@ -262,6 +262,13 @@ export const STOCK_RULES = {
 } as const;
 
 /** Sleeves whose positions are closed by rule C's "back over the 5-day average" exit. */
+/**
+ * The rule sets allowed near real money: only ones that passed a backtest. In live mode every other
+ * rule set (and Claude's news bets) runs as shadow bets: recorded and scored, no orders. A rule set
+ * joins this list only by a decision recorded in AGENTS.md, after its own review.
+ */
+export const TESTED_SLEEVES: readonly string[] = [RULE_C_LIVE.sleeve];
+
 export const MECHANICAL_SLEEVES: readonly string[] = [RULE_C_LIVE.sleeve, STOCK_RULES.longSleeve, STOCK_RULES.shortSleeve, "candles"];
 
 // ---------------------------------------------------------------------------------------------

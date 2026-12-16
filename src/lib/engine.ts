@@ -2,11 +2,11 @@
 // It runs once a minute. Every step is safe to repeat, so a crash halfway never doubles an order.
 // Nothing here decides whether the bot is on: the caller does that. Entries still pass every guardrail.
 
-import type { AlpacaClock, AlpacaOrder, Bar, OrderRequest, PricePoint } from "./alpaca";
+import type { AlpacaClock, AlpacaOrder, Bar, OrderRequest, PricePoint, StopOrderRequest } from "./alpaca";
 import { logEvent, setStatus } from "./db";
 import { checkEntry, tradingDaysHeld, type GuardLimits, type GuardState } from "./guardrails";
 import { stageFor } from "./ramp";
-import { CANDLE_RULES, candleKind, fadeSignal, MECHANICAL_SLEEVES, pullbackSignal, RULE_C_LIVE as C, RULE_PARAMS, sma, STOCK_RULES } from "./rules";
+import { CANDLE_RULES, candleKind, fadeSignal, MECHANICAL_SLEEVES, TESTED_SLEEVES, pullbackSignal, RULE_C_LIVE as C, RULE_PARAMS, sma, STOCK_RULES } from "./rules";
 import { eastern, easternDayStart, easternWeekStart } from "./time";
 
 /** The parts of the Alpaca client the engine uses. Tests pass a fake. */
@@ -18,6 +18,9 @@ export interface Broker {
   order(id: string): Promise<AlpacaOrder>;
   orderByClientId(clientOrderId: string): Promise<AlpacaOrder | null>;
   cancelOrder(id: string): Promise<void>;
+  /** Stop orders held at Alpaca. Optional: without them the bot's own stop check is the only stop. */
+  placeStopOrder?(req: StopOrderRequest): Promise<AlpacaOrder>;
+  openOrders?(): Promise<AlpacaOrder[]>;
   /** Needed only for shorts: the account's real equity, and whether the stock can be borrowed. */
   account?(): Promise<{ equity: string; shorting_enabled?: boolean }>;
   asset?(symbol: string): Promise<{ tradable?: boolean; shortable?: boolean; easy_to_borrow?: boolean }>;
@@ -58,6 +61,10 @@ interface TradeRow {
   max_hold_days: number | null;
   label: string | null;
   close_requested: number;
+  /** 1 = a shadow bet: recorded and scored, never sent to the broker. */
+  shadow?: number;
+  stop_order_id?: string | null;
+  stop_order_day?: string | null;
 }
 
 export type Button = { text: string; data: string };
@@ -79,6 +86,19 @@ export interface EntryPlan {
   label: string;
   /** Saved with the trade: the values behind the decision. */
   signal: Record<string, unknown>;
+  /** A fraction of the usual bet, for a bet with a wider stop: same dollars at risk. Left out means the full bet. */
+  betScale?: number;
+}
+
+/**
+ * Bet size and open-position limit. In live mode both are held to the ramp stage, whatever the settings
+ * say: the settings can make a stage smaller, never bigger.
+ */
+export function sizeLimits(c: Pick<EngineCtx, "mode" | "settings">): { betCents: number; maxOpen: number } {
+  const stage = stageFor(Number(c.settings.ramp_stage));
+  const betCents = Number(c.settings.position_cents ?? stage.positionCents);
+  const maxOpen = Number(c.settings.max_open ?? stage.maxOpen);
+  return c.mode === "live" ? { betCents: Math.min(betCents, stage.positionCents), maxOpen: Math.min(maxOpen, stage.maxOpen) } : { betCents, maxOpen };
 }
 
 export interface EntryResult {
@@ -207,11 +227,37 @@ async function syncOrders(c: EngineCtx): Promise<void> {
 // ---- 2. Open positions: stop and time exits, checked every minute ---------------------------
 
 async function manageExits(c: EngineCtx, minutesToClose: number): Promise<void> {
-  const { results } = await c.db.prepare("SELECT * FROM trades WHERE mode = ? AND shadow = 0 AND status = 'open'").bind(c.mode).all<TradeRow>();
+  const { results } = await c.db.prepare("SELECT * FROM trades WHERE mode = ? AND status = 'open'").bind(c.mode).all<TradeRow>();
   if (results.length === 0) return;
   const prices = await c.broker.latestPrices([...new Set(results.map((t) => t.symbol))]);
+  const today = eastern(c.now.getTime()).date;
+  const useStops = c.settings.broker_stops === true && !!c.broker.placeStopOrder && !!c.broker.openOrders;
+  // One call for every stop still working at Alpaca. A stop missing from it either filled or ended.
+  let working: Set<string> | null = null;
+  if (useStops && results.some((t) => t.shadow !== 1 && t.stop_order_id)) {
+    try {
+      working = new Set((await c.broker.openOrders!()).map((o) => o.id));
+    } catch {
+      working = null; // unknown this minute: leave the stops alone and let the bot's own check stand
+    }
+  }
 
   for (const t of results) {
+    const real = t.shadow !== 1;
+    // A stop that left Alpaca's working list: did it fill? If so the trade is closed and done.
+    let stopWorking = false;
+    if (real && useStops && working && t.stop_order_id) {
+      if (working.has(t.stop_order_id)) stopWorking = t.stop_order_day === today;
+      else {
+        const o = await c.broker.order(t.stop_order_id).catch(() => null);
+        if (o && o.status === "filled") {
+          await closeFromStop(c, t, o);
+          continue;
+        }
+        if (o && !GONE.includes(o.status)) stopWorking = true; // still settling: check again next minute
+        else await c.db.prepare("UPDATE trades SET stop_order_id = NULL WHERE id = ?").bind(t.id).run();
+      }
+    }
     const p = fresh(c, prices[t.symbol]);
     if (!p) {
       await logEvent(c.db, "warn", "stale_price", { symbol: t.symbol, tradeId: t.id });
@@ -226,7 +272,25 @@ async function manageExits(c: EngineCtx, minutesToClose: number): Promise<void> 
     // The quick win: the price reached the target set when the bet was made.
     const hitTarget = t.target_cents !== null && t.target_cents !== undefined && (short ? cents <= t.target_cents : cents >= t.target_cents);
     const reason = t.close_requested ? "manual" : stopped ? "stop" : hitTarget ? "target" : lastDay || held >= maxHold ? "time" : null;
-    if (reason) await sendExit(c, t, reason, p.price);
+    // Past the stop with Alpaca's stop order working: that order is already selling. Don't sell twice.
+    if (reason === "stop" && stopWorking) continue;
+    if (reason) {
+      await exitTrade(c, t, reason, p.price);
+      continue;
+    }
+    // No exit: make sure today's stop order is in place. Once a day: a rejected one is not retried until tomorrow.
+    if (real && useStops && t.stop_cents && t.stop_order_day !== today && !stopWorking) await placeStop(c, t, today);
+  }
+}
+
+/** Places today's stop order at Alpaca for an open trade. A failure is logged; the bot's own stop stays in force. */
+async function placeStop(c: EngineCtx, t: TradeRow, today: string): Promise<void> {
+  try {
+    const o = await c.broker.placeStopOrder!({ symbol: t.symbol, qty: t.qty, side: t.side === "short" ? "buy" : "sell", stopPrice: (t.stop_cents as number) / 100, clientOrderId: `lm-stop-${c.mode}-${t.id}-${today}` });
+    await c.db.prepare("UPDATE trades SET stop_order_id = ?, stop_order_day = ? WHERE id = ?").bind(o.id, today, t.id).run();
+  } catch (err) {
+    await c.db.prepare("UPDATE trades SET stop_order_day = ? WHERE id = ?").bind(today, t.id).run();
+    await logEvent(c.db, "info", "stop_order_failed", { symbol: t.symbol, tradeId: t.id, text: `Alpaca did not take the stop order for ${t.symbol} (${(err as Error).message}). The bot's own stop check still applies.` });
   }
 }
 
@@ -236,6 +300,15 @@ function fresh(c: EngineCtx, p: PricePoint | undefined): PricePoint | null {
 }
 
 async function sendExit(c: EngineCtx, t: TradeRow, reason: string, price: number): Promise<void> {
+  // A stop order at Alpaca holds the shares. Cancel it first and wait until Alpaca confirms, so the same
+  // shares are never sold twice (selling shares you no longer hold would open a short).
+  if (t.stop_order_id) {
+    await c.broker.cancelOrder(t.stop_order_id).catch(() => {});
+    const o = await c.broker.order(t.stop_order_id).catch(() => null);
+    if (o && o.status === "filled") return closeFromStop(c, t, o);
+    if (o && !GONE.includes(o.status)) return; // still cancelling: the exit check tries again next minute
+    await c.db.prepare("UPDATE trades SET stop_order_id = NULL WHERE id = ?").bind(t.id).run();
+  }
   const sentAt = c.now.toISOString();
   // Mark first, send second: if the Worker dies in between, syncOrders finds the order by its ID.
   await c.db.prepare("UPDATE trades SET status = 'pending_exit', exit_reason = ?, order_sent_at = ?, exit_order_id = NULL WHERE id = ?").bind(reason, sentAt, t.id).run();
@@ -302,12 +375,13 @@ async function scanStep(c: EngineCtx): Promise<void> {
   // The short rule is only looked for when it could trade: its own switch and the Shorting switch.
   const stockShortsOn = sleeves[STOCK_RULES.shortSleeve] === true && c.settings.shorts_on === true;
   const candlesOn = sleeves[CANDLE_RULES.sleeve] === true;
-  const betCents = Number(c.settings.position_cents ?? stageFor(Number(c.settings.ramp_stage)).positionCents);
+  const { betCents } = sizeLimits(c);
 
   const batch = list.slice(scan.next, scan.next + C.batch);
   const bars = await loadBars(c, [...batch]);
+  // Shadow bets count as held too, so they get the same bounce exit and are not bought twice.
   const { results: active } = await c.db
-    .prepare(`SELECT * FROM trades WHERE mode = ? AND shadow = 0 AND status IN ${ACTIVE}`)
+    .prepare(`SELECT * FROM trades WHERE mode = ? AND status IN ${ACTIVE}`)
     .bind(c.mode)
     .all<TradeRow>();
   const bySymbol = new Map(active.map((t) => [t.symbol, t]));
@@ -350,7 +424,7 @@ async function scanStep(c: EngineCtx): Promise<void> {
     const prices = await c.broker.latestPrices([...exits.map((t) => t.symbol), ...entries.map((e) => e.symbol)]);
     for (const t of exits) {
       const p = fresh(c, prices[t.symbol]);
-      if (p) await sendExit(c, t, "bounce", p.price);
+      if (p) await exitTrade(c, t, "bounce", p.price);
       else await logEvent(c.db, "warn", "stale_price", { symbol: t.symbol, tradeId: t.id });
     }
     for (const e of entries) {
@@ -380,13 +454,16 @@ async function scanStep(c: EngineCtx): Promise<void> {
 
 /** Sizes a position, runs every guardrail, and only then sends the order. Used by every kind of bet. */
 export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<EntryResult> {
-  const stage = stageFor(Number(c.settings.ramp_stage));
-  const betCents = Number(c.settings.position_cents ?? stage.positionCents);
+  const limitsNow = sizeLimits(c);
+  const betCents = Math.round(limitsNow.betCents * Math.min(1, Math.max(0.25, e.betScale ?? 1)));
   const priceCents = price * 100;
   const short = e.side === "short";
   // Longs can be a fraction of a share. Shorts must be whole shares, so the size is the nearest whole number.
   const qty = short ? Math.max(1, Math.round(betCents / priceCents)) : Math.floor((betCents / priceCents) * 1000) / 1000;
   const notional = Math.round(qty * priceCents);
+
+  // Real money only goes behind rule sets that passed a backtest. Everything else becomes a shadow bet.
+  if (c.mode === "live" && !TESTED_SLEEVES.includes(e.sleeve)) return enterShadow(c, e, price, qty, notional);
 
   // A short needs three more things checked first: the switch, the account, and that the shares can be borrowed.
   let accountEquityCents = 0;
@@ -437,7 +514,7 @@ export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<
     newTradesToday: counts?.new_today ?? 0,
   };
   const limits: GuardLimits = {
-    maxOpen: Number(c.settings.max_open ?? stage.maxOpen),
+    maxOpen: limitsNow.maxOpen,
     // Each kind of bet has its own daily allowance, so rule C can never use up Claude's, or the other way round.
     maxNewPerDay: e.sleeve === "news_bet" ? Number(c.settings.news_bets_per_day ?? 1) : Number(c.settings.max_new_trades_per_day ?? 3),
     weeklyLossLimitCents: Number(c.settings.weekly_loss_limit_cents ?? 6000),
@@ -483,5 +560,80 @@ export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<
   }
   return { placed: true, tradeId: row.id };
 }
+
+/**
+ * A shadow bet: what an untested rule set would have done with real money switched on. Recorded at the
+ * price right now, never sent to the broker, closed by the same exit rules at market prices. Its own
+ * light checks: the rule set's switch, no second shadow bet in the same stock, and its daily allowance.
+ */
+async function enterShadow(c: EngineCtx, e: EntryPlan, price: number, qty: number, notional: number): Promise<EntryResult> {
+  const short = e.side === "short";
+  const no: string[] = [];
+  if (((c.settings.sleeves ?? {}) as Record<string, boolean>)[e.sleeve] !== true) no.push(`sleeve ${e.sleeve} is switched off`);
+  if (short && c.settings.shorts_on !== true) no.push("shorting is switched off");
+  const now = c.now.getTime();
+  const counts = await c.db
+    .prepare(
+      `SELECT (SELECT COUNT(*) FROM trades WHERE mode = ?1 AND shadow = 1 AND status = 'open' AND symbol = ?2) AS held,
+              (SELECT COUNT(*) FROM trades WHERE mode = ?1 AND shadow = 1 AND sleeve = ?3 AND created_at >= ?4) AS today`,
+    )
+    .bind(c.mode, e.symbol, e.sleeve, easternDayStart(now).toISOString())
+    .first<{ held: number; today: number }>();
+  if ((counts?.held ?? 0) > 0) no.push(`already holding a shadow bet in ${e.symbol}`);
+  const allowance = e.sleeve === "news_bet" ? Number(c.settings.news_bets_per_day ?? 1) : Number(c.settings.max_new_trades_per_day ?? 3);
+  if ((counts?.today ?? 0) >= allowance) no.push(`${e.sleeve} already made ${allowance} shadow bets today`);
+  if (no.length) {
+    await logEvent(c.db, "info", "entry_refused", { symbol: e.symbol, shadow: true, reasons: no });
+    return { placed: false, reasons: no };
+  }
+  const nowIso = c.now.toISOString();
+  const entryCents = Math.round(price * 100);
+  const stopCents = Math.round(entryCents * (short ? 1 + e.stopPct : 1 - e.stopPct));
+  const targetCents = e.targetPct ? Math.round(entryCents * (short ? 1 - e.targetPct : 1 + e.targetPct)) : null;
+  const row = await c.db
+    .prepare(
+      "INSERT INTO trades (mode, shadow, sleeve, symbol, side, qty, entry_cents, stop_cents, target_cents, signal, status, order_sent_at, created_at, opened_at, notional_cents, stop_pct, max_hold_days, label, target_pct) " +
+        "VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+    )
+    .bind(c.mode, e.sleeve, e.symbol, short ? "short" : "long", qty, entryCents, stopCents, targetCents, JSON.stringify({ ...e.signal, price }), nowIso, nowIso, nowIso, notional, e.stopPct, e.maxHoldDays, e.label, e.targetPct ?? null)
+    .first<{ id: number }>();
+  if (!row) throw new Error("could not record the shadow bet");
+  await c.notify("shadow_opened", `SHADOW ${short ? "short" : "buy"} (no order, untested rule): ${e.symbol} at ${money(entryCents)}. ${e.label}.`);
+  return { placed: true, tradeId: row.id };
+}
+
+/** Closes a shadow bet at a market price. No order: it is bookkeeping only. */
+async function closeShadow(c: EngineCtx, t: TradeRow, reason: string, price: number): Promise<void> {
+  if (t.entry_cents === null) return;
+  const dir = t.side === "short" ? -1 : 1;
+  const exitCents = Math.round(price * 100);
+  const pnl = Math.round((exitCents - t.entry_cents) * t.qty * dir);
+  await c.db.prepare("UPDATE trades SET status = 'closed', exit_cents = ?, exit_reason = ?, pnl_cents = ?, closed_at = ? WHERE id = ?").bind(exitCents, reason, pnl, c.now.toISOString(), t.id).run();
+  await c.notify("shadow_closed", `SHADOW closed ${t.symbol} at ${money(exitCents)}: ${signed(pnl)}. Reason: ${reason}. No money moved.`);
+}
+
+/** Every exit goes through here: a shadow bet is closed on paper, a real one by an order. */
+async function exitTrade(c: EngineCtx, t: TradeRow, reason: string, price: number): Promise<void> {
+  if (t.shadow === 1) return closeShadow(c, t, reason, price);
+  return sendExit(c, t, reason, price);
+}
+
+/** Records a trade closed by its stop order at Alpaca. */
+async function closeFromStop(c: EngineCtx, t: TradeRow, order: AlpacaOrder): Promise<void> {
+  const price = Number(order.filled_avg_price) || 0;
+  const filled = Number(order.filled_qty) || 0;
+  if (!(price > 0) || !(filled > 0) || t.entry_cents === null) return;
+  const dir = t.side === "short" ? -1 : 1;
+  const exitCents = Math.round(price * 100);
+  const pnl = (t.pnl_cents ?? 0) + Math.round((exitCents - t.entry_cents) * filled * dir);
+  await c.db
+    .prepare("UPDATE trades SET status = 'closed', exit_cents = ?, exit_reason = 'stop', pnl_cents = ?, exit_order_id = ?, closed_at = ? WHERE id = ?")
+    .bind(exitCents, pnl, order.id, c.now.toISOString(), t.id)
+    .run();
+  const pct = ((exitCents / t.entry_cents - 1) * 100 * dir).toFixed(1);
+  await c.notify("trade_closed", `${dir < 0 ? "COVERED" : "SOLD"} ${t.symbol} at ${money(exitCents)}: ${signed(pnl)} (${pct}%). Reason: stop (Alpaca's stop order). ${c.mode.toUpperCase()}.`);
+}
+
+const GONE = ["canceled", "expired", "rejected", "replaced", "done_for_day"];
 
 export { fresh as freshPrice };

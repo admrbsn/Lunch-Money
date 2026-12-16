@@ -13,7 +13,7 @@ import { runMidday } from "./lib/midday";
 import { NEWS, pollNews } from "./lib/news";
 import { notify, notifyThrottled } from "./lib/notify";
 import { stageFor } from "./lib/ramp";
-import { CANDLE_RULES, MORE_ETFS, RULE_PARAMS, RULES_V2, STOCKS, WATCHED } from "./lib/rules";
+import { CANDLE_RULES, MORE_ETFS, TESTED_SLEEVES, RULE_PARAMS, RULES_V2, STOCKS, WATCHED } from "./lib/rules";
 import { botEnabled, botStatus, liveTrading } from "./lib/switches";
 import { eastern } from "./lib/time";
 import { checkTelegram, telegramClient } from "./lib/telegram";
@@ -140,6 +140,13 @@ export default {
           killSwitchTripped: settings.kill_switch_tripped === true,
           rampStage: settings.ramp_stage,
           stage: stageFor(Number(settings.ramp_stage)),
+          // Which rule sets may use real money, and how the others are doing as shadow bets (live mode only).
+          testedSleeves: TESTED_SLEEVES,
+          shadow: (
+            await env.DB.prepare(
+              "SELECT sleeve, COUNT(*) AS n, SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END) AS closed, SUM(CASE WHEN status = 'closed' AND pnl_cents > 0 THEN 1 ELSE 0 END) AS won, COALESCE(SUM(CASE WHEN status = 'closed' THEN pnl_cents END), 0) AS pnl FROM trades WHERE shadow = 1 AND mode = ? GROUP BY sleeve",
+            ).bind(liveTrading(env) ? "live" : "paper").all()
+          ).results,
           lastTick: settings.last_tick ?? null,
           settings,
           events: events.results.map((e) => ({ ...e, group: groupOf(String(e.kind)) })),

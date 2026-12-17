@@ -14,7 +14,8 @@ import { calendarFor } from "./calendar";
 import { askClaude, costCents, type ClaudeResult, type DailyCall, type Packet } from "./claude";
 import { logEvent, setStatus } from "./db";
 import { backdropLines, loadDrivers } from "./drivers";
-import { fetchCompanyNews, fetchEarningsSurprises, fetchFilings } from "./finnhub";
+import { fetchCompanyNews, fetchEarningsSurprises, fetchFilings, fetchInsiderLine } from "./finnhub";
+import { buzzLine, type SocialSnapshot } from "./social";
 import { enter, freshPrice, loadBars, type Broker, type EngineCtx } from "./engine";
 import { buildHistory, forwardReturn } from "./history";
 import { MECHANICAL_SLEEVES, WATCHED } from "./rules";
@@ -255,6 +256,7 @@ export async function buildPacket(c: CallCtx, cand: Candidate, today: string): P
     const headlines = items.map((i) => i.headline).slice(0, 6);
     let filings = ["SEC filings unknown: no source connected."];
     let earnings: string[] | undefined;
+    let insiders: string | undefined;
     if (c.finnhubKey) {
       try {
         const more = await fetchCompanyNews(c.finnhubKey, cand.symbol, addDays(today, -2), today, c.fetchFn);
@@ -277,10 +279,16 @@ export async function buildPacket(c: CallCtx, cand: Candidate, today: string): P
       } catch {
         earnings = undefined; // optional context: a failed lookup is just left out
       }
+      try {
+        insiders = await fetchInsiderLine(c.finnhubKey, cand.symbol, addDays(today, -90), c.fetchFn);
+      } catch {
+        insiders = undefined; // also optional: Finnhub's free plan may not include it
+      }
     }
 
     const beforeOpen = beforeOpenLine(cand.prevClose, cand.open, cand.price);
-    return { symbol: cand.symbol, price: cand.price, why: cand.why, headlines, filings, history, technicals: buildTechnicals(bars, cand.price), calendar, ...(beforeOpen ? { beforeOpen } : {}), ...(earnings ? { earnings } : {}) };
+    const reddit = buzzLine(c.settings.social as SocialSnapshot | undefined, cand.symbol);
+    return { symbol: cand.symbol, price: cand.price, why: cand.why, headlines, filings, history, technicals: buildTechnicals(bars, cand.price), calendar, ...(beforeOpen ? { beforeOpen } : {}), ...(earnings ? { earnings } : {}), ...(insiders ? { insiders } : {}), ...(reddit ? { reddit } : {}) };
   }
 }
 

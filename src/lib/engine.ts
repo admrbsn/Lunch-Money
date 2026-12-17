@@ -6,6 +6,9 @@ import type { AlpacaClock, AlpacaOrder, Bar, OrderRequest, PricePoint, StopOrder
 import { logEvent, setStatus } from "./db";
 import { checkEntry, tradingDaysHeld, type GuardLimits, type GuardState } from "./guardrails";
 import { stageFor } from "./ramp";
+import { CROWDED_DAYS_TO_COVER, loadShortInterest } from "./finra";
+import { groupOf, sameGroup } from "./sectors";
+import { crowdRisk, type SocialSnapshot } from "./social";
 import { CANDLE_RULES, candleKind, fadeSignal, MECHANICAL_SLEEVES, TESTED_SLEEVES, pullbackSignal, RULE_C_LIVE as C, RULE_PARAMS, sma, STOCK_RULES } from "./rules";
 import { eastern, easternDayStart, easternWeekStart } from "./time";
 
@@ -487,6 +490,11 @@ export async function enter(c: EngineCtx, e: EntryPlan, price: number): Promise<
       return { placed: false, reasons: no };
     }
   }
+  const risk = await riskChecks(c, e, false);
+  if (risk.length) {
+    await logEvent(c.db, "info", "entry_refused", { symbol: e.symbol, reasons: risk });
+    return { placed: false, reasons: risk };
+  }
 
   const now = c.now.getTime();
   const counts = await c.db
@@ -582,6 +590,7 @@ async function enterShadow(c: EngineCtx, e: EntryPlan, price: number, qty: numbe
   if ((counts?.held ?? 0) > 0) no.push(`already holding a shadow bet in ${e.symbol}`);
   const allowance = e.sleeve === "news_bet" ? Number(c.settings.news_bets_per_day ?? 1) : Number(c.settings.max_new_trades_per_day ?? 3);
   if ((counts?.today ?? 0) >= allowance) no.push(`${e.sleeve} already made ${allowance} shadow bets today`);
+  no.push(...(await riskChecks(c, e, true)));
   if (no.length) {
     await logEvent(c.db, "info", "entry_refused", { symbol: e.symbol, shadow: true, reasons: no });
     return { placed: false, reasons: no };
@@ -635,5 +644,29 @@ async function closeFromStop(c: EngineCtx, t: TradeRow, order: AlpacaOrder): Pro
 }
 
 const GONE = ["canceled", "expired", "rejected", "replaced", "done_for_day"];
+
+/**
+ * Risk filters every bet passes, real or shadow (Dec 16, 2026):
+ * - At most `max_per_sector` open bets in one group of stocks that move together.
+ * - No short in a crowded short (5+ days to cover, from FINRA) or in a stock Reddit is piling into.
+ * Missing data never blocks a bet: it only blocks when it knows.
+ */
+async function riskChecks(c: EngineCtx, e: EntryPlan, shadow: boolean): Promise<string[]> {
+  const no: string[] = [];
+  const cap = Number(c.settings.max_per_sector ?? 3);
+  const group = sameGroup(e.symbol);
+  const held = await c.db
+    .prepare(`SELECT COUNT(*) AS n FROM trades WHERE mode = ? AND shadow = ? AND status IN ${ACTIVE} AND symbol IN (${group.map(() => "?").join(", ")})`)
+    .bind(c.mode, shadow ? 1 : 0, ...group)
+    .first<{ n: number }>();
+  if ((held?.n ?? 0) >= cap) no.push(`already ${held?.n} open in ${groupOf(e.symbol)} (the cap is ${cap})`);
+  if (e.side === "short") {
+    const si = await loadShortInterest(c.db, e.symbol).catch(() => null);
+    if (si && si.days_to_cover >= CROWDED_DAYS_TO_COVER) no.push(`${e.symbol} is a crowded short: ${si.days_to_cover.toFixed(1)} days to cover (FINRA, ${si.settlement_date})`);
+    const crowd = crowdRisk(c.settings.social as SocialSnapshot | undefined, e.symbol);
+    if (crowd) no.push(`${crowd}: too hot to short`);
+  }
+  return no;
+}
 
 export { fresh as freshPrice };

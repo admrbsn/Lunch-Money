@@ -24,6 +24,10 @@ export interface Packet {
   beforeOpen?: string;
   /** The last few quarters' earnings against analysts' estimates, newest first. */
   earnings?: string[];
+  /** What insiders bought and sold in the last 90 days. */
+  insiders?: string;
+  /** How much Reddit's stock subreddits are talking about it (ApeWisdom). Missing when it isn't in the top 100. */
+  reddit?: string;
 }
 
 export interface CandidateView {
@@ -75,6 +79,8 @@ How to think:
 - A small sample (under about 10 similar days) is weak evidence. Say so.
 - Check beforeOpen when it is there. Since December 2026 the main exchanges trade overnight, so news that broke after yesterday's close may have moved the price before the open. A move that came mostly before the open has had hours for the market to digest it: ask what is left to catch.
 - Check earnings when it is there. A wide beat or miss in the latest quarter tends to keep pushing the price the same way for weeks (post-earnings drift), more for smaller companies. It is a documented tendency that has weakened over the years: a nudge to your view, never a reason on its own.
+- Check insiders when it is there. Several insiders buying on the open market with their own money is one of the better-documented bullish signs. Sales mean little: most are planned or for taxes.
+- Check reddit when it is there. Heavy or fast-rising chatter means a crowd is in the trade: moves can run further than the news justifies, and reverse hard. Treat it as a warning about risk, never as a reason to buy.
 - Lines in the backdrop starting "Your record" are your own graded results so far. Use them to calibrate how confident you are, not to chase or avoid any one stock.
 - Earnings or a major economic release inside the holding period is a coin flip you did not choose. Avoid it or shorten the hold.
 - Use the backdrop to tell a stock moving on its own from one moving with the whole market. The rate, VIX, oil, dollar and credit readings are end-of-day and dated: they are context, not today's news.

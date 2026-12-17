@@ -93,6 +93,8 @@ Real money needs two config changes that have not been made: `MODE="live"` and `
 | Calendar | Finnhub (earnings), FRED (economic releases), the Fed's published meeting dates (`config/fomc.json`, updated by hand each year) | Free |
 | Market backdrop | FRED end-of-day readings (10-year and 2-year yields, VIX, crude, the dollar, junk bond spread), plus SPY, QQQ and IWM today from Alpaca | Free |
 | Second news source and SEC filings | Finnhub, asked only for the day's candidates. Filings show the form and date, not the contents | Free |
+| Earnings, insiders and Reddit | Finnhub: last 4 quarters against estimates, and insider buys and sales over 90 days (open-market buys are the signal). ApeWisdom: Reddit mention rank and 24-hour change, hourly, no key (Reddit's own API is closed to new apps since Oct 31, 2026) | Free |
+| Short interest | FINRA consolidated short interest, daily check, published twice a month. Blocks shorts at 5+ days to cover. May need a free FINRA "Public" API credential (`FINRA_CLIENT_ID`, `FINRA_CLIENT_SECRET`) | Free |
 | Move before the open | Each candidate's move split at the 9:30 open, from Alpaca's snapshot: how much came overnight and pre-market (the main exchanges trade overnight since Dec 6, 2026) and how much since. Uses the IEX opening price, close to but not exactly the official open | Free |
 | Code and deploys | GitHub `admrbsn/Lunch-Money`, Cloudflare Workers Builds | Free |
 
@@ -133,6 +135,8 @@ The lesson: buying dips in uptrends has a small edge on broad ETFs. Shorting ral
 | Parked | Kalshi, a second broker |
 
 ## Decisions on record
+
+- Risk filters (Dec 16, 2026): at most 3 open bets per group of stocks that move together (`src/lib/sectors.ts`, setting `max_per_sector`). No shorts at 5+ days to cover (FINRA) or in a stock in Reddit's top 25 or with mentions tripling in a day (ApeWisdom). Claude also sees insider buying and Reddit chatter, the latter as a risk warning only. SEC 8-K details held back: they need a contact email on every request and the files can be large for the free plan's CPU limit.
 
 - Getting ready for real money (Dec 16, 2026), after 19 closed paper bets (+$24.46, 15 won): four safety fixes before any live trade (tested rules only, stage limits, stops at Alpaca, shadow bets), and three changes to Claude's bets. **Volatility-aware stops:** two of its first four bets were stopped out by ordinary swings, so the stop now sits at least 1.5 times the stock's typical daily range away (up to 8%) and the bet shrinks so a stop-out still costs at most $5. **Its own record:** every call now shows Claude its hit rate, its picks against its passes, and its latest bets. **Earnings surprises:** each stock's last four quarters against estimates, for post-earnings drift. Rule C itself is unchanged: it is the tested rule.
 

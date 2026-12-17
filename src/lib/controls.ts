@@ -10,6 +10,7 @@ type Flag = { kind: "flag"; label: string };
 export const EDITABLE: Record<string, Range | Flag> = {
   position_cents: { kind: "number", min: 1_000, max: 50_000, label: "Bet size" },
   max_open: { kind: "number", min: 1, max: 20, label: "Max open positions" },
+  max_per_sector: { kind: "number", min: 1, max: 10, label: "Max open per sector" },
   max_new_trades_per_day: { kind: "number", min: 0, max: 5, label: "Rule bets a day, per rule" },
   news_bets_per_day: { kind: "number", min: 0, max: 5, label: "News bets a day" },
   midday_looks_per_day: { kind: "number", min: 0, max: 5, label: "Midday looks a day" },

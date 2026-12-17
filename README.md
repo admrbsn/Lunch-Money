@@ -236,6 +236,7 @@ The full plan is in [`docs/plan.md`](docs/plan.md).
 - The brief's output is a fixed form, so news text can't steer the bot.
 - The bot never changes its own rules or ramp stage. A human approves every change.
 - **Real money only behind tested rules, enforced in code.** `TESTED_SLEEVES` in `src/lib/rules.ts` lists the rule sets that passed a backtest (today: the ETF dip rule only). In live mode every other rule set, and Claude's news bets, run as **shadow bets**: recorded at the market price, closed by the same exit rules, scored on the dashboard, never sent to the broker.
+- **Risk filters on every bet, real or shadow:** at most 3 open per group of stocks that move together (Max open per sector), no shorts in crowded shorts (5+ days to cover, from FINRA) or in stocks Reddit is piling into (ApeWisdom's top 25, or mentions tripling in a day). Missing data never blocks a bet.
 - **Live mode is held to the ramp stage** (stage 1: $100 bets, 2 open). The settings can make it smaller, never bigger.
 - **Stops are held at Alpaca too** (`broker_stops`, on). Each open trade gets a stop order every morning, so a stop fires even if the bot or Cloudflare is down. Before any other exit the bot cancels that stop and waits for Alpaca to confirm, so the same shares are never sold twice. If Alpaca refuses a stop, the bot's own stop check still applies.
 - Money is stored in cents, as integers.

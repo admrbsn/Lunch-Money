@@ -436,6 +436,7 @@ function sell(id) {
 var FORM = [
   ['position_cents', 'Bet size', 'Dollars per bet.'],
   ['max_open', 'Max open positions', 'Across both kinds of bet.'],
+  ['max_per_sector', 'Max open per sector', 'Stocks that move together, like six homebuilders, count as one group.'],
   ['max_new_trades_per_day', 'Rule bets a day', 'For each mechanical rule. 0 stops them.'],
   ['news_bets_per_day', 'News bets a day', "The most Claude may pick. 0 stops them."],
   ['midday_looks_per_day', 'Midday looks a day', 'Extra looks by Claude when news hits or a stock jumps. 0 stops them.'],
@@ -953,7 +954,7 @@ function liveVals(s, v) {
     driversNote: (s.drivers || []).length ? 'End-of-day readings from FRED, a day or so behind. Claude sees these with each daily call.'
       : s.driversReady ? 'No readings yet. They load from 6 AM Eastern, one a minute.' : 'No FRED key, so there are no number feeds.',
     // Every setting on the form as it stands now, in three groups.
-    setBets: settingRows(['position_cents', 'max_open', 'max_new_trades_per_day', 'news_bets_per_day', 'midday_looks_per_day']),
+    setBets: settingRows(['position_cents', 'max_open', 'max_per_sector', 'max_new_trades_per_day', 'news_bets_per_day', 'midday_looks_per_day']),
     setLimits: settingRows(['weekly_loss_limit_cents', 'kill_switch_drawdown_cents', 'claude_budget_cents']),
     setSwitches: settingRows(['rule_c_on', 'stock_dips_on', 'candles_on', 'stock_shorts_on', 'news_bets_on', 'approve_news_bets', 'shorts_on'])
   };

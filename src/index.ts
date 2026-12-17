@@ -13,6 +13,8 @@ import { runMidday } from "./lib/midday";
 import { NEWS, pollNews } from "./lib/news";
 import { notify, notifyThrottled } from "./lib/notify";
 import { stageFor } from "./lib/ramp";
+import { fetchShortInterest, saveShortInterest } from "./lib/finra";
+import { fetchBuzz, type SocialSnapshot } from "./lib/social";
 import { CANDLE_RULES, MORE_ETFS, TESTED_SLEEVES, RULE_PARAMS, RULES_V2, STOCKS, WATCHED } from "./lib/rules";
 import { botEnabled, botStatus, liveTrading } from "./lib/switches";
 import { eastern } from "./lib/time";
@@ -29,6 +31,9 @@ export interface Env extends Cloudflare.Env {
   ANTHROPIC_API_KEY?: string;
   FINNHUB_API_KEY?: string;
   FRED_API_KEY?: string;
+  /** Optional: a free FINRA "Public" API credential, only if FINRA's short interest data asks for one. */
+  FINRA_CLIENT_ID?: string;
+  FINRA_CLIENT_SECRET?: string;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -365,6 +370,26 @@ export default {
           }
           await setStatus(env.DB, "drivers_refresh", { round, next: next + 1 }).catch(() => {});
         }
+      }
+
+      // Reddit chatter from ApeWisdom, once an hour on weekdays from 6 AM to 6 PM Eastern.
+      if (now.getUTCMinutes() === 7 && et.minutes >= 360 && et.minutes <= 1080) {
+        try {
+          await setStatus(env.DB, "social", { at: now.toISOString(), items: await fetchBuzz() } satisfies SocialSnapshot);
+        } catch (err) {
+          await notifyThrottled(env, "social_failed", `Reddit chatter (ApeWisdom) failed: ${err instanceof Error ? err.message : String(err)}. Trading is not affected.`, 24 * 60, "warn").catch(() => {});
+        }
+      }
+
+      // Short interest from FINRA, once a day from 6:30 AM Eastern. FINRA publishes twice a month.
+      if (settings.short_interest_refreshed !== et.date && et.minutes >= 390) {
+        try {
+          const creds = env.FINRA_CLIENT_ID && env.FINRA_CLIENT_SECRET ? { id: env.FINRA_CLIENT_ID, secret: env.FINRA_CLIENT_SECRET } : undefined;
+          await saveShortInterest(env.DB, await fetchShortInterest([...new Set([...WATCHED, ...CANDLE_RULES.symbols])], et.date, fetch, creds), now.toISOString());
+        } catch (err) {
+          await notifyThrottled(env, "short_interest_failed", `Short interest (FINRA) failed: ${err instanceof Error ? err.message : String(err)}. Shorts still trade; the crowded-short check is skipped.`, 24 * 60, "warn").catch(() => {});
+        }
+        await setStatus(env.DB, "short_interest_refreshed", et.date).catch(() => {});
       }
 
       // News runs in its own try: a news failure must never look like a trading failure, or stop one.

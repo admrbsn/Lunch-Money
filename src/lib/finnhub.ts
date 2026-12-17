@@ -68,3 +68,20 @@ export async function fetchEarningsSurprises(apiKey: string, symbol: string, fet
   if (lines.length === 0) lines.push("No earnings history available.");
   return lines;
 }
+
+/**
+ * What insiders did in the last 90 days, in one line. Open-market purchases (code P) are the signal worth
+ * having: an executive spending their own money. Sales are much weaker: most are planned or for taxes.
+ */
+export async function fetchInsiderLine(apiKey: string, symbol: string, from: string, fetchFn: typeof fetch = fetch): Promise<string> {
+  const body = await get<{ data?: { name?: string; change?: number; transactionCode?: string; transactionPrice?: number }[] }>(apiKey, `/stock/insider-transactions?symbol=${encodeURIComponent(symbol)}&from=${from}`, fetchFn);
+  const rows = Array.isArray(body?.data) ? body.data : [];
+  const value = (r: { change?: number; transactionPrice?: number }) => Math.abs(Number(r.change) || 0) * (Number(r.transactionPrice) || 0);
+  const buys = rows.filter((r) => r.transactionCode === "P");
+  const sells = rows.filter((r) => r.transactionCode === "S");
+  const money = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${Math.round(n / 1e3)}K`);
+  const buyers = new Set(buys.map((r) => r.name)).size;
+  const buyText = buys.length ? `${buys.length} open-market ${buys.length === 1 ? "buy" : "buys"} by ${buyers} ${buyers === 1 ? "insider" : "insiders"} (${money(buys.reduce((n, r) => n + value(r), 0))})` : "no open-market buys";
+  const sellText = sells.length ? `${sells.length} ${sells.length === 1 ? "sale" : "sales"} (${money(sells.reduce((n, r) => n + value(r), 0))})` : "no sales";
+  return `Insiders, last 90 days: ${buyText}; ${sellText}.`;
+}
